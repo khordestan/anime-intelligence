@@ -71,4 +71,6 @@ Use the same command with `-retain-metadata` to preview the mapping IDs and obse
 
 A verified account can correct its own empty first-pass Planning entry by selecting the intended canonical title and reviewing the replacement. The operation uses the current entry version and creates a fresh entry ID, so stale controls for the original title cannot change the destination. It applies only to entries without notes, current scores, episode selections, progress or archived passes. The workflow changes a private Planning entry, while provider mappings and canonical merge reviews use the operator tools above.
 
-The impact report counts differing known predictions and differing known confirmed release timestamps separately. Each count compares the latest revision on both titles for the exact same episode and track. A missing timestamp or an older revision does not create a conflict.
+The impact report counts differing known predictions and differing known confirmed release timestamps separately. Each count compares the latest revision on both titles for the exact same episode and track. Each conflict requires two known timestamps.
+
+The report also flags an indirect prequel or sequel path in either direction that would become a cycle if the two titles were combined. Each affected direction contributes one count. Direct links are reported separately as self-references.

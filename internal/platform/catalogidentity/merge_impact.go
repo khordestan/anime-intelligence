@@ -189,6 +189,20 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
 	{"overlapping_follow_scope", `SELECT count(*) FROM public.user_follows a JOIN public.user_follows b USING(user_id,follow_scope)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
+	{"continuity_paths_becoming_cycles", `WITH RECURSIVE reachable(origin,node) AS (
+		VALUES ($1::uuid,$1::uuid),($2::uuid,$2::uuid)
+		UNION
+		SELECT r.origin,edge.destination FROM reachable r
+		CROSS JOIN LATERAL (
+			SELECT target_anime_id AS destination FROM public.anime_relations
+			WHERE source_anime_id=r.node AND relation_type='SEQUEL'
+			UNION ALL
+			SELECT source_anime_id FROM public.anime_relations
+			WHERE target_anime_id=r.node AND relation_type='PREQUEL'
+		) edge
+		WHERE NOT (r.node=r.origin AND edge.destination IN ($1,$2))
+	)
+	SELECT count(*) FROM reachable WHERE origin<>node AND node IN ($1,$2)`},
 	{"links_becoming_self_references", `SELECT count(*) FROM public.anime_relations
 		WHERE (source_anime_id=$1 AND target_anime_id=$2) OR (source_anime_id=$2 AND target_anime_id=$1)`},
 }

@@ -34,7 +34,9 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 			t.Fatalf("follow: %t %v", ok, err)
 		}
 	}
-	queueExec(t, owner, `INSERT INTO anime_relations(source_anime_id,target_anime_id,relation_type) VALUES($1,$2,'SEQUEL')`, a, b)
+	queueExec(t, owner, `INSERT INTO anime_relations(source_anime_id,target_anime_id,relation_type) VALUES
+		($1,$2,'SEQUEL'),($1,'10000000-0000-4000-8000-000000000003','SEQUEL'),
+		($2,'10000000-0000-4000-8000-000000000003','PREQUEL')`, a, b)
 	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload)
 		VALUES('30000000-0000-4000-8000-000000000010','synthetic-merge-review','EPISODE_RELEASED','ANIME',$1,'{}')`, a)
 	queueExec(t, owner, `INSERT INTO notifications(user_id,event_id,title,body)
@@ -78,7 +80,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	}
 	for dependency, expected := range map[string][2]int64{
 		"public.user_anime.anime_id": {1, 1}, "public.user_follows.anime_id": {1, 1},
-		"public.anime_relations.source_anime_id": {1, 0}, "public.anime_relations.target_anime_id": {0, 1},
+		"public.anime_relations.source_anime_id": {2, 1}, "public.anime_relations.target_anime_id": {0, 1},
 		"public.domain_events.aggregate_id (ANIME)": {1, 0}, "public.notifications.event_id": {1, 0},
 		"public.catalog_base_metadata (provider relation claim)": {2, 1},
 	} {
@@ -90,7 +92,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for _, conflict := range report.Conflicts {
 		conflicts[conflict.Kind] = conflict.Count
 	}
-	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times"} {
+	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles"} {
 		if conflicts[kind] != 1 {
 			t.Errorf("%s: got %d conflicts, want 1", kind, conflicts[kind])
 		}
