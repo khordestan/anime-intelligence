@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Verify the supplied images against a disposable PostgreSQL cluster.
 set -euo pipefail
-if [[ $# != 2 ]]; then
-  echo 'usage: check-bundle-migrations.sh <migrator-image> <api-image>' >&2
+if [[ $# != 2 && $# != 3 ]]; then
+  echo 'usage: check-bundle-migrations.sh <migrator-image> <api-image> [previous-api-image]' >&2
   exit 1
 fi
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -55,16 +55,27 @@ verify_ledger
 docker exec -i "$database" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$repo/deployments/runtime-role.sql"
 docker exec "$database" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
   -c "ALTER ROLE anime_runtime PASSWORD 'synthetic-bundle-runtime-password'"
-api=$(docker run --network "container:$database" -d \
-  -e REQUIRE_POSTGRES=true \
-  -e 'DATABASE_URL=postgres://anime_runtime:synthetic-bundle-runtime-password@127.0.0.1:5432/postgres?sslmode=disable' \
-  "$api_image")
-for ((i=0; i<30; i++)); do
-  if docker exec "$api" wget -Y off -qO /dev/null http://127.0.0.1:8080/readyz; then
-    echo 'Verified the bundled migrations and restricted runtime readiness.'
-    exit 0
-  fi
-  sleep 1
-done
-docker logs "$api" >&2
-exit 1
+check_api() {
+  api=$(docker run --network "container:$database" -d \
+    -e REQUIRE_POSTGRES=true \
+    -e 'DATABASE_URL=postgres://anime_runtime:synthetic-bundle-runtime-password@127.0.0.1:5432/postgres?sslmode=disable' \
+    "$1")
+  for ((i=0; i<30; i++)); do
+    if docker exec "$api" wget -Y off -qO /dev/null http://127.0.0.1:8080/readyz; then
+      docker rm -f "$api" >/dev/null
+      api=
+      return 0
+    fi
+    sleep 1
+  done
+  docker logs "$api" >&2
+  return 1
+}
+
+check_api "$api_image"
+echo 'Verified the bundled migrations and restricted runtime readiness.'
+if [[ $# == 3 ]]; then
+  check_api "$3"
+  verify_ledger
+  echo 'Verified previous API readiness against the upgraded schema.'
+fi
