@@ -28,3 +28,30 @@ func TestEvaluateTopicSelectorAbstentionAndRejectedModelOutput(t *testing.T) {
 		t.Fatalf("paired baseline: %+v", result.PairedDeterministic)
 	}
 }
+
+func TestEvaluateTopicSelectorUsesReleaseScope(t *testing.T) {
+	model := []string{"genres"}
+	suite := SelectorEvaluationSuite{Version: 1, Cases: []SelectorJudgment{{
+		ID: "scoped", Question: "Which genres?", ReleaseScope: &analysisReleaseScope{Track: "DUB"},
+		ExpectedFields: []string{"confirmedReleases", "upcomingSchedule"}, ModelFields: &model,
+	}}}
+	result, err := EvaluateTopicSelector(suite)
+	if err != nil || result.Deterministic.Exact != 1 || result.Model == nil || result.Model.Invalid != 1 {
+		t.Fatalf("scoped evaluation: %+v, %v", result, err)
+	}
+	suite.Cases[0].Question = "What is the upcoming schedule?"
+	suite.Cases[0].ExpectedFields = []string{"upcomingSchedule"}
+	model = []string{"upcomingSchedule"}
+	result, err = EvaluateTopicSelector(suite)
+	if err != nil || result.Deterministic.Exact != 1 || result.Model == nil || result.Model.Exact != 1 {
+		t.Fatalf("narrow release question: %+v, %v", result, err)
+	}
+	suite.Cases[0].ExpectedFields = []string{"genres"}
+	if _, err := EvaluateTopicSelector(suite); err == nil {
+		t.Fatal("accepted out-of-scope expected evidence")
+	}
+	suite.Cases[0].ReleaseScope.Track = "INVALID"
+	if _, err := EvaluateTopicSelector(suite); err == nil {
+		t.Fatal("accepted invalid release scope")
+	}
+}
