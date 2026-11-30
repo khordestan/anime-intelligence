@@ -42,6 +42,12 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	queueExec(t, owner, `UPDATE watch_progress SET episodes_watched=1,
 		watched_episode_numbers=CASE WHEN anime_id=$2 THEN ARRAY[1] ELSE ARRAY[2] END
 		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, a, b)
+	queueExec(t, owner, `UPDATE user_anime SET watch_status='WATCHING',
+		watch_cycle=CASE WHEN anime_id=$2 THEN 2 ELSE 3 END
+		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, a, b)
+	queueExec(t, owner, `UPDATE user_anime SET watch_status='ON_HOLD' WHERE user_id=$1 AND anime_id=$2`, session.User.ID, b)
+	queueExec(t, owner, `INSERT INTO watch_cycles(user_id,anime_id,cycle_number,episodes_watched) VALUES
+		($1,$2,1,1),($1,$3,1,1),($1,$3,2,1)`, session.User.ID, a, b)
 	queueExec(t, owner, `INSERT INTO anime_relations(source_anime_id,target_anime_id,relation_type) VALUES
 		($1,$2,'SEQUEL'),($1,'10000000-0000-4000-8000-000000000003','SEQUEL'),
 		($2,'10000000-0000-4000-8000-000000000003','PREQUEL')`, a, b)
@@ -100,7 +106,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for _, conflict := range report.Conflicts {
 		conflicts[conflict.Kind] = conflict.Count
 	}
-	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress"} {
+	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles"} {
 		if conflicts[kind] != 1 {
 			t.Errorf("%s: got %d conflicts, want 1", kind, conflicts[kind])
 		}
