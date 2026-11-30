@@ -58,7 +58,9 @@ export class ApiClient {
       try {
         const body = await response.json();
         if (
-          (response.status === 409 && body?.error === "follow_limit_reached") ||
+          (response.status === 409 &&
+            (body?.error === "follow_limit_reached" ||
+              body?.error === "planning_destination_progress_incompatible")) ||
           (response.status === 403 &&
             body?.error === "email_verification_required") ||
           (response.status === 401 &&
