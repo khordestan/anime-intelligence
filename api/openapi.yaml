@@ -432,7 +432,8 @@ paths:
         "403": { description: Verified email required }
   /api/v1/tracker/{id}/relink-planning:
     post:
-      summary: Replace the verified owner's empty Planning entry with the intended canonical title
+      summary: Replace the verified owner's first-pass Planning entry without viewing data with the intended canonical title
+      description: An existing note moves only when keepNote is true.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -450,6 +451,7 @@ paths:
               properties:
                 targetAnimeId: { type: string, format: uuid }
                 expectedUpdatedAt: { type: string, format: date-time }
+                keepNote: { type: boolean, default: false }
       responses:
         "200": { description: Fresh Planning entry at the verified destination }
         "400": { description: Invalid entry or review parameters }

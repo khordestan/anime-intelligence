@@ -16,6 +16,7 @@ func relinkPlanning(db *postgres.DB) func(http.ResponseWriter, *http.Request, st
 			return
 		}
 		var body struct {
+			KeepNote          bool      `json:"keepNote"`
 			TargetAnimeID     string    `json:"targetAnimeId"`
 			ExpectedUpdatedAt time.Time `json:"expectedUpdatedAt"`
 		}
@@ -24,7 +25,7 @@ func relinkPlanning(db *postgres.DB) func(http.ResponseWriter, *http.Request, st
 			authError(w, http.StatusBadRequest, "invalid_planning_relink")
 			return
 		}
-		entry, found, err := db.Repository(token).RelinkPlanning(r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt)
+		entry, found, err := db.Repository(token).RelinkPlanning(r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, body.KeepNote)
 		switch {
 		case errors.Is(err, postgres.ErrPlanningRelinkConflict):
 			authError(w, http.StatusConflict, "planning_entry_changed")

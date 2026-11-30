@@ -20,6 +20,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [review, setReview] = useState<{ title: Candidate; expectedUpdatedAt: string } | null>(null);
+  const [keepNote, setKeepNote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const revision = useRef(0);
@@ -56,7 +57,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
       await client.request("/tracker/" + entryId + "/relink-planning", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt }),
+        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(keepNote ? { keepNote: true } : {}) }),
       });
       if (current === revision.current) {
         await onSaved();
@@ -102,15 +103,20 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
           ) : <p className="mt-2 text-slate-300">No other title matches.</p>)}
           {review && (
             <div className="mt-2 text-slate-300">
-              <p>Replace the empty Planning entry for <strong>{title}</strong> with a new Planning entry for <strong>{review.title.title}</strong>?</p>
+              <p>Replace the Planning entry for <strong>{title}</strong> with a new Planning entry for <strong>{review.title.title}</strong>?</p>
+              <label className="mt-2 flex items-center gap-2">
+                <input type="checkbox" checked={keepNote} disabled={busy || disabled} onChange={event => setKeepNote(event.target.checked)} />
+                Keep my existing note, if any
+              </label>
               <button type="button" disabled={busy || disabled} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm planning title correction</button>
-              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setError(""); }} className="ml-3 underline">Back to search results</button>
+              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepNote(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-rose-200">{error}</p>}
           <button type="button" disabled={busy} onClick={() => {
             setOpen(false);
             setQuery("");
+            setKeepNote(false);
             setReview(null);
             setCandidates(null);
             setError("");

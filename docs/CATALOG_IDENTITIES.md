@@ -67,9 +67,9 @@ Migration 000033 adds an operator mode for two active titles with identical publ
 
 Use the same command with `-retain-metadata` to preview the mapping IDs and observation digest. With migration 000034, the preview checks for retired-title dependencies outside the approved observation and mapping transfer. If it refuses the merge, use the separate impact inventory to identify which dependency counts need review. Add `-apply`, the repeated preview mapping IDs and `-expected-metadata-digest=<digest>` to apply the matching review. The transaction moves both copies of the observation and exact mappings, records the redirect and digest, and rolls back when the existing merge checks find any remaining retired-title dependencies. Reapply the dedicated merge reviewer grants after migrating.
 
-## Correct an empty Planning entry
+## Correct a Planning entry
 
-A verified account can correct its own empty first-pass Planning entry by selecting the intended canonical title and reviewing the replacement. The operation uses the current entry version and creates a fresh entry ID, so stale controls for the original title cannot change the destination. It applies only to entries without notes, current scores, episode selections, progress or archived passes. The workflow changes a private Planning entry, while provider mappings and canonical merge reviews use the operator tools above.
+A verified account can correct its own first-pass Planning entry by selecting the intended canonical title and reviewing the replacement. The operation uses the current entry version and creates a fresh entry ID, so stale controls for the original title cannot change the destination. It applies only to entries without current scores, episode selections, progress or archived passes. The owner can explicitly carry over an existing note during review. The workflow changes a private Planning entry, while provider mappings and canonical merge reviews use the operator tools above.
 
 The impact report counts differing known predictions and differing known confirmed release timestamps separately. Each count compares the latest revision on both titles for the exact same episode and track. Each conflict requires two known timestamps.
 
