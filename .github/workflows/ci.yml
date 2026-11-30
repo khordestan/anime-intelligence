@@ -179,40 +179,24 @@ jobs:
         env:
           PGPASSWORD: anime_test_password
         run: |
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000001_initial_schema.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000002_catalog_seed.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000003_feature_taxonomy.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000004_auth_sessions.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000005_row_level_security.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000006_identity_challenges.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000007_login_attempt_budget.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000008_identity_outbox.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000009_identity_requests.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000010_identity_queue_outcomes.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000011_catalog_sync.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000012_release_alerts.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000013_exact_episode_progress.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000014_catalog_fetch_state.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000015_watch_cycles.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000016_catalog_fetch_jobs.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000017_tvmaze_fetch_jobs.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000018_catalog_schedule_scope.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000019_catalog_field_choices.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000020_catalog_scalar_choices.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000021_catalog_text_choices.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000022_catalog_identity_retractions.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000023_personal_match_dismissals.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000024_schedule_notice_consent.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000025_catalog_analysis_budget.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000026_release_email_consent.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000027_release_email_jobs.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000028_continuity_retractions.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000029_discovery_title_feedback.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000030_continuity_additions.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000031_anime_redirects.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000032_release_push.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000033_reviewed_metadata_merge.up.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000034_catalog_merge_preview_dependencies.up.sql
+          export LC_ALL=C
+          shopt -s nullglob
+          up_files=(migrations/*.up.sql)
+          down_files=(migrations/*.down.sql)
+          if (( ${#up_files[@]} == 0 || ${#up_files[@]} != ${#down_files[@]} )); then
+            echo "Expected matching apply and rollback migration files" >&2
+            exit 1
+          fi
+          for migration in "${up_files[@]}"; do
+            rollback="${migration%.up.sql}.down.sql"
+            if [[ ! -f "$rollback" ]]; then
+              echo "Missing rollback: $rollback" >&2
+              exit 1
+            fi
+          done
+          for migration in "${up_files[@]}"; do
+            psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f "$migration"
+          done
       - name: Assert seeded data
         env:
           PGPASSWORD: anime_test_password
@@ -286,40 +270,11 @@ jobs:
         env:
           PGPASSWORD: anime_test_password
         run: |
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000034_catalog_merge_preview_dependencies.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000033_reviewed_metadata_merge.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000032_release_push.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000031_anime_redirects.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000030_continuity_additions.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000029_discovery_title_feedback.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000028_continuity_retractions.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000027_release_email_jobs.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000026_release_email_consent.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000025_catalog_analysis_budget.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000024_schedule_notice_consent.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000023_personal_match_dismissals.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000022_catalog_identity_retractions.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000021_catalog_text_choices.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000020_catalog_scalar_choices.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000019_catalog_field_choices.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000018_catalog_schedule_scope.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000017_tvmaze_fetch_jobs.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000016_catalog_fetch_jobs.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000015_watch_cycles.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000014_catalog_fetch_state.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000013_exact_episode_progress.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000012_release_alerts.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000011_catalog_sync.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000010_identity_queue_outcomes.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000009_identity_requests.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000008_identity_outbox.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000007_login_attempt_budget.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000006_identity_challenges.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000005_row_level_security.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000004_auth_sessions.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000003_feature_taxonomy.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000002_catalog_seed.down.sql
-          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000001_initial_schema.down.sql
+          export LC_ALL=C
+          rollback_files=(migrations/*.down.sql)
+          for ((index = ${#rollback_files[@]} - 1; index >= 0; index--)); do
+            psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f "${rollback_files[index]}"
+          done
 
   recovery:
     runs-on: ubuntu-latest
