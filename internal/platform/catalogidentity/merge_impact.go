@@ -166,6 +166,16 @@ var mergeIndirectQueries = []struct{ dependency, query string }{
 		WHERE i.anime_id IN ($1,$2)`},
 }
 
+// Compare public timestamps only when both latest revisions assert a value.
+const latestScheduleOverlap = `WITH latest AS (
+	SELECT DISTINCT ON (anime_id,episode_number,release_track)
+		anime_id,episode_number,release_track,scheduled_at,actual_released_at
+	FROM public.airing_schedule WHERE anime_id IN ($1,$2)
+	ORDER BY anime_id,episode_number,release_track,revision DESC
+)
+SELECT count(*) FROM latest a JOIN latest b USING(episode_number,release_track)
+WHERE a.anime_id=$1 AND b.anime_id=$2 AND `
+
 var mergeConflictQueries = []struct{ kind, query string }{
 	{"shared_provider_mapping", `SELECT count(*) FROM public.anime_external_ids a JOIN public.anime_external_ids b USING(provider)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
@@ -173,10 +183,26 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		SELECT episode_number,release_track FROM public.airing_schedule WHERE anime_id=$1
 		INTERSECT SELECT episode_number,release_track FROM public.airing_schedule WHERE anime_id=$2
 	) overlap`},
+	{"conflicting_schedule_predictions", latestScheduleOverlap + `a.scheduled_at<>b.scheduled_at`},
+	{"conflicting_confirmed_release_times", latestScheduleOverlap + `a.actual_released_at<>b.actual_released_at`},
 	{"owners_tracking_both", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
 	{"overlapping_follow_scope", `SELECT count(*) FROM public.user_follows a JOIN public.user_follows b USING(user_id,follow_scope)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
+	{"continuity_paths_becoming_cycles", `WITH RECURSIVE reachable(origin,node) AS (
+		VALUES ($1::uuid,$1::uuid),($2::uuid,$2::uuid)
+		UNION
+		SELECT r.origin,edge.destination FROM reachable r
+		CROSS JOIN LATERAL (
+			SELECT target_anime_id AS destination FROM public.anime_relations
+			WHERE source_anime_id=r.node AND relation_type='SEQUEL'
+			UNION ALL
+			SELECT source_anime_id FROM public.anime_relations
+			WHERE target_anime_id=r.node AND relation_type='PREQUEL'
+		) edge
+		WHERE NOT (r.node=r.origin AND edge.destination IN ($1,$2))
+	)
+	SELECT count(*) FROM reachable WHERE origin<>node AND node IN ($1,$2)`},
 	{"links_becoming_self_references", `SELECT count(*) FROM public.anime_relations
 		WHERE (source_anime_id=$1 AND target_anime_id=$2) OR (source_anime_id=$2 AND target_anime_id=$1)`},
 }

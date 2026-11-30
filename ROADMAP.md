@@ -93,6 +93,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Canonical merge inventory of retained provider relation claims before edge resolution
 - [x] Owner-scoped correction of empty planning entries with reviewed exact destinations
 - [x] Reviewed canonical merge of identical public titles with one transferable primary observation
+- [x] Canonical merge reviews flag conflicting release times, predictions and indirect continuity cycles
 - [ ] Canonical entity merges with dependent-data correction/retraction
 - [x] Reviewed offline observation ingestion with evidence/confidence and conservative non-spoiler series scope
 - [ ] Real evidence corpus and broader reviewed scope coverage
