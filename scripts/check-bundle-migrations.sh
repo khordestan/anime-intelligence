@@ -32,13 +32,25 @@ migrate() {
 }
 ledger() {
   docker exec "$database" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc \
-    "SELECT name || ' ' || sha256 FROM schema_migrations ORDER BY name"
+    "SELECT name || ' ' || sha256 FROM schema_migrations ORDER BY name COLLATE \"C\""
+}
+expected_ledger() (
+  cd "$repo/migrations"
+  for migration in *.up.sql; do
+    checksum=$(sha256sum -- "$migration")
+    printf '%s %s\n' "$migration" "${checksum%% *}"
+  done | LC_ALL=C sort
+)
+expected=$(expected_ledger)
+verify_ledger() {
+  local actual
+  actual=$(ledger)
+  diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual")
 }
 migrate
-first=$(ledger)
-test -n "$first"
+verify_ledger
 migrate
-test "$(ledger)" = "$first"
+verify_ledger
 
 docker exec -i "$database" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$repo/deployments/runtime-role.sql"
 docker exec "$database" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
