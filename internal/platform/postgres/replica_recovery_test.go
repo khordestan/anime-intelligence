@@ -150,4 +150,19 @@ func TestDashboardProgressRetryAfterReplicaResponseLoss(t *testing.T) {
 		t.Fatalf("concurrent progress statuses: %v", statuses)
 	}
 	readProgress(3)
+
+	if status, _, err := call(rejoined, http.MethodGet, "/api/v1/auth/me", "", true); status != http.StatusOK || err != nil {
+		t.Fatalf("rejoined replica did not recognize the active session: %d %v", status, err)
+	}
+	if status, _, err := call(second, http.MethodPost, "/api/v1/auth/logout", "", true); status != http.StatusNoContent || err != nil {
+		t.Fatalf("logout on surviving replica failed: %d %v", status, err)
+	}
+	if status, _, err := call(rejoined, http.MethodPost, "/api/v1/auth/refresh", "", true); status != http.StatusUnauthorized || err != nil {
+		t.Fatalf("rejoined replica accepted refresh after logout: %d %v", status, err)
+	}
+	for i, server := range []*httptest.Server{second, rejoined} {
+		if status, _, err := advance(server, 3); status != http.StatusUnauthorized || err != nil {
+			t.Fatalf("replica %d accepted tracker update after logout: %d %v", i+1, status, err)
+		}
+	}
 }
