@@ -6,7 +6,7 @@ test("correcting a Planning title reviews the exact destination and refreshed en
   const tracked = { id: "10000000-0000-4000-8000-000000000013", title: "Already tracked title" };
   const oldVersion = "2026-01-01T00:00:00Z", reviewedVersion = "2026-01-01T00:01:00Z";
   const requests: unknown[] = [];
-  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: "PLANNING", episodesWatched: 0, updatedAt: oldVersion };
+  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: "PLANNING", episodesWatched: 2, exactProgress: true, updatedAt: oldVersion };
   await page.route("**/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -54,6 +54,10 @@ test("correcting a Planning title reviews the exact destination and refreshed en
     await panel.getByRole("button", { name: "Back to search results" }).click();
     await panel.getByRole("button", { name: target.title + " · 2025 · TV", exact: true }).click();
     await expect(panel.getByText(/Replace the Planning entry/)).toContainText(target.title);
+    const confirm = panel.getByRole("button", { name: "Confirm planning title correction" });
+    await expect(confirm).toBeDisabled();
+    await panel.getByRole("checkbox", { name: /Keep my episode progress/ }).check();
+    await expect(confirm).toBeEnabled();
     return panel;
   }
   const initial = await review();
@@ -68,7 +72,7 @@ test("correcting a Planning title reviews the exact destination and refreshed en
   await expect(library.getByRole("heading", { name: target.title, exact: true })).toBeVisible();
   await expect(library.getByRole("heading", { name: source.title, exact: true })).toHaveCount(0);
   expect(requests).toEqual([
-    { targetAnimeId: target.id, expectedUpdatedAt: oldVersion },
-    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true },
+    { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true },
+    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true },
   ]);
 });
