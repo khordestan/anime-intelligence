@@ -182,4 +182,6 @@ Run the drill locally with Docker and its PostgreSQL 17 image.
 docker run --rm -i --network none --user postgres postgres:17 bash -s < scripts/check-synthetic-pitr.sh
 ```
 
+After successful verification, the script reports elapsed whole seconds for base backup, archive wait after the final WAL switch, and restore through data verification. These timings describe the disposable drill. Measure recovery objectives separately against the target environment and representative data volume.
+
 The script creates and removes a private scratch directory. It uses no existing database or backup storage. Production physical backup and WAL archives require approved encryption, separate access controls, protected retention and integrity checks, recovery rehearsal at representative volume, and post-restore reconciliation before reopening.
