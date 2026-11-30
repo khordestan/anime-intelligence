@@ -218,6 +218,12 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		WHERE NOT (r.node=r.origin AND edge.destination IN ($1,$2))
 	)
 	SELECT count(*) FROM reachable WHERE origin<>node AND node IN ($1,$2)`},
+	{"outgoing_relation_collisions", `SELECT count(*) FROM public.anime_relations a
+		JOIN public.anime_relations b USING(target_anime_id,relation_type)
+		WHERE a.source_anime_id=$1 AND b.source_anime_id=$2`},
+	{"incoming_relation_collisions", `SELECT count(*) FROM public.anime_relations a
+		JOIN public.anime_relations b USING(source_anime_id,relation_type)
+		WHERE a.target_anime_id=$1 AND b.target_anime_id=$2`},
 	{"links_becoming_self_references", `SELECT count(*) FROM public.anime_relations
 		WHERE (source_anime_id=$1 AND target_anime_id=$2) OR (source_anime_id=$2 AND target_anime_id=$1)`},
 }
