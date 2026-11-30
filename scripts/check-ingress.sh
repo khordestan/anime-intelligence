@@ -21,7 +21,7 @@ CONF
     base=http://127.0.0.1:8081
     n=1
     while [ "$n" -le 6 ]; do
-        result=$(wget -qO- --post-data="" --header="X-Forwarded-For: 192.0.2.$n" \
+        result=$(wget -T 5 -qO- --post-data="" --header="X-Forwarded-For: 192.0.2.$n" \
             --header="Forwarded: for=192.0.2.$n" --header="X-Real-IP: 192.0.2.$n" "$base/api/v1/auth/login")
         [ "$result" = "||" ]
         n=$((n+1))
@@ -33,7 +33,7 @@ CONF
     printf "%s\n" "$limit" | grep -qi "^Retry-After: 60"
     printf "%s\n" "$limit" | grep -qi "^Access-Control-Allow-Origin: http://localhost:3000"
     # The independent catalog and assisted-analysis paths remain available.
-    [ "$(wget -qO- "$base/api/v1/anime")" = "||" ]
-    [ "$(wget -qO- --post-data="" "$base/api/v1/analysis/catalog/assisted")" = "||" ]
+    [ "$(wget -T 5 -qO- "$base/api/v1/anime")" = "||" ]
+    [ "$(wget -T 5 -qO- --post-data="" "$base/api/v1/analysis/catalog/assisted")" = "||" ]
     echo "Ingress syntax, forwarding header stripping, shared identity budget and unaffected paths passed."
 ' < "$repo/deployments/ingress/nginx.conf"
