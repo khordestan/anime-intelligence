@@ -27,10 +27,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Build application image bundle
         run: scripts/package-release-images.sh "$RUNNER_TEMP/anime-release"
       - name: Verify archive integrity, image identities and startup
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           commit=$(git rev-parse HEAD)
           api="anime-intelligence/api:$commit"
@@ -40,7 +43,16 @@ jobs:
           scripts/verify-release-images.sh "$RUNNER_TEMP/anime-release" "$commit"
           "$GITHUB_WORKSPACE/scripts/check-containers.sh" "$api" "$web"
           "$GITHUB_WORKSPACE/scripts/check-bundle-ingress.sh" "$api" "$web"
-          "$GITHUB_WORKSPACE/scripts/check-bundle-migrations.sh" "$migrate" "$api"
+          migration_check=( "$migrate" "$api" )
+          if [[ -n "$BASE_SHA" ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$(git rev-parse HEAD^1)" == "$BASE_SHA" ]]
+            git worktree add --detach "$RUNNER_TEMP/prior-source" "$BASE_SHA"
+            previous_api="anime-intelligence/api:$BASE_SHA"
+            docker build --label "org.opencontainers.image.revision=$BASE_SHA" -t "$previous_api" "$RUNNER_TEMP/prior-source"
+            migration_check+=( "$previous_api" )
+          fi
+          "$GITHUB_WORKSPACE/scripts/check-bundle-migrations.sh" "${migration_check[@]}"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
