@@ -14,9 +14,9 @@ var (
 	ErrPlanningRelinkTarget   = errors.New("planning destination does not exist")
 )
 
-// RelinkPlanning replaces a first-pass planning entry without viewing data. A new ID
+// RelinkPlanning replaces a first-pass planning entry with explicitly reviewed episode progress. A new ID
 // prevents stale writes to the reviewed source entry from updating the destination.
-func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote bool) (store.Entry, bool, error) {
+func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress bool) (store.Entry, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	tx, owner, err := r.db.productTx(ctx, r.token)
@@ -43,19 +43,30 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	}
 
 	var destination, canMove bool
-	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime WHERE id=$3),
-		NOT EXISTS(SELECT 1 FROM watch_progress WHERE user_id=$1 AND
-			(anime_id=$3 OR (anime_id=$2 AND (episodes_watched<>0 OR watched_episode_numbers IS NOT NULL OR total_episodes IS NOT NULL))))
+	var count int
+	var numbers []int32
+	var destinationTotal *int
+	err = tx.QueryRow(ctx, `SELECT a.id IS NOT NULL,a.episode_count,COALESCE(p.episodes_watched,0),p.watched_episode_numbers,
+		p.total_episodes IS NULL
+		AND NOT EXISTS(SELECT 1 FROM watch_progress WHERE user_id=$1 AND anime_id=$3)
 		AND NOT EXISTS(SELECT 1 FROM watch_cycles WHERE user_id=$1 AND anime_id=$2)
-		AND NOT EXISTS(SELECT 1 FROM user_ratings WHERE user_id=$1 AND anime_id IN ($2,$3))`,
-		owner.ID, source, targetAnimeID).Scan(&destination, &canMove)
+		AND NOT EXISTS(SELECT 1 FROM user_ratings WHERE user_id=$1 AND anime_id IN ($2,$3))
+		FROM (SELECT $3::uuid AS target_id) target
+		LEFT JOIN anime a ON a.id=target.target_id
+		LEFT JOIN watch_progress p ON p.user_id=$1 AND p.anime_id=$2`,
+		owner.ID, source, targetAnimeID).Scan(&destination, &destinationTotal, &count, &numbers, &canMove)
 	if err != nil {
 		return store.Entry{}, true, err
 	}
 	if !destination {
 		return store.Entry{}, true, ErrPlanningRelinkTarget
 	}
-	if !canMove {
+	highestEpisode := count
+	if len(numbers) > 0 {
+		highestEpisode = int(numbers[len(numbers)-1])
+	}
+	if !canMove || (!keepProgress && (count != 0 || numbers != nil)) ||
+		(highestEpisode > 0 && (destinationTotal == nil || highestEpisode > *destinationTotal)) {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
 	}
 
@@ -69,8 +80,8 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	if err != nil {
 		return store.Entry{}, true, err
 	}
-	progress, err := tx.Exec(ctx, `INSERT INTO watch_progress(user_id,anime_id,episodes_watched)
-		VALUES($1,$2,0) ON CONFLICT(user_id,anime_id) DO NOTHING`, owner.ID, targetAnimeID)
+	progress, err := tx.Exec(ctx, `INSERT INTO watch_progress(user_id,anime_id,episodes_watched,watched_episode_numbers)
+		VALUES($1,$2,$3,$4) ON CONFLICT(user_id,anime_id) DO NOTHING`, owner.ID, targetAnimeID, count, numbers)
 	if err != nil {
 		return store.Entry{}, true, err
 	}

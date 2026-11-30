@@ -5,13 +5,14 @@ import { ApiClient, ApiError } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function PlanningRelink({ client, entryId, animeId, trackedAnimeIds, title, updatedAt, disabled, onSaved, onError }: {
+export default function PlanningRelink({ client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, disabled, onSaved, onError }: {
   client: ApiClient;
   entryId: string;
   animeId: string;
   trackedAnimeIds: ReadonlySet<string>;
   title: string;
   updatedAt: string;
+  hasProgress: boolean;
   disabled: boolean;
   onSaved: () => Promise<void>;
   onError: (error: unknown) => void;
@@ -21,6 +22,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [review, setReview] = useState<{ title: Candidate; expectedUpdatedAt: string } | null>(null);
   const [keepNote, setKeepNote] = useState(false);
+  const [keepProgress, setKeepProgress] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const revision = useRef(0);
@@ -49,7 +51,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
   }
 
   async function save() {
-    if (!review || busy || disabled) return;
+    if (!review || busy || disabled || (hasProgress && !keepProgress)) return;
     const current = ++revision.current;
     setBusy(true);
     setError("");
@@ -57,7 +59,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
       await client.request("/tracker/" + entryId + "/relink-planning", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(keepNote ? { keepNote: true } : {}) }),
+        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(keepNote ? { keepNote: true } : {}), ...(hasProgress && keepProgress ? { keepProgress: true } : {}) }),
       });
       if (current === revision.current) {
         await onSaved();
@@ -108,8 +110,12 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
                 <input type="checkbox" checked={keepNote} disabled={busy || disabled} onChange={event => setKeepNote(event.target.checked)} />
                 Keep my existing note, if any
               </label>
-              <button type="button" disabled={busy || disabled} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm planning title correction</button>
-              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepNote(false); setError(""); }} className="ml-3 underline">Back to search results</button>
+              {hasProgress && <label className="mt-2 flex items-center gap-2">
+                <input type="checkbox" checked={keepProgress} disabled={busy || disabled} onChange={event => setKeepProgress(event.target.checked)} />
+                Keep my episode progress. The destination must support the saved episodes.
+              </label>}
+              <button type="button" disabled={busy || disabled || (hasProgress && !keepProgress)} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm planning title correction</button>
+              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepNote(false); setKeepProgress(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-rose-200">{error}</p>}
@@ -117,6 +123,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
             setOpen(false);
             setQuery("");
             setKeepNote(false);
+            setKeepProgress(false);
             setReview(null);
             setCandidates(null);
             setError("");

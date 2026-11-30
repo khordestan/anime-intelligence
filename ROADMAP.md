@@ -91,7 +91,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed canonical placeholder merge with exact identity transfer and public ID redirects
 - [x] Public field comparisons in canonical merge impact reviews
 - [x] Canonical merge inventory of retained provider relation claims before edge resolution
-- [x] Owner-scoped correction of first-pass Planning entries with reviewed exact destinations and optional note preservation
+- [x] Owner-scoped correction of first-pass Planning entries with reviewed exact destinations and explicit note and compatible episode progress preservation
 - [x] Reviewed canonical merge of identical public titles with one transferable primary observation and dependency validation during preview
 - [x] Canonical merge reviews flag conflicting release times, predictions and indirect continuity cycles
 - [ ] Canonical entity merges with dependent-data correction/retraction

@@ -16,7 +16,7 @@ import (
 )
 
 func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
-	db, _, _, _ := testDB(t)
+	db, admin, _, _ := testDB(t)
 	ctx := context.Background()
 	register := func(email string) postgres.Session {
 		t.Helper()
@@ -36,11 +36,11 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
-	move := func(token, destination string, expected time.Time, want int, keepNote ...bool) store.Entry {
+	move := func(token, destination string, expected time.Time, want int, options ...string) store.Entry {
 		t.Helper()
 		payload := map[string]any{"targetAnimeId": destination, "expectedUpdatedAt": expected}
-		if len(keepNote) > 0 {
-			payload["keepNote"] = keepNote[0]
+		for _, option := range options {
+			payload[option] = true
 		}
 		body, err := json.Marshal(payload)
 		if err != nil {
@@ -85,14 +85,32 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 		t.Fatal("note fixture", err)
 	}
 	move(owner.Token, target, note.UpdatedAt, 409)
-	move(owner.Token, target, entry.UpdatedAt, 409, true)
-	relinked := move(owner.Token, target, note.UpdatedAt, 200, true)
+	move(owner.Token, target, entry.UpdatedAt, 409, "keepNote")
+	if _, found, err := repo.SetEpisodeProgress(ctx, entry.ID, []int32{2, 11}); err != nil || !found {
+		t.Fatal("exact progress fixture", err)
+	}
+	library, err := repo.Library(ctx)
+	if err != nil || len(library) != 1 {
+		t.Fatal("read updated source", err)
+	}
+	version := library[0].UpdatedAt
+	move(owner.Token, target, version, 409, "keepNote")
+	queueExec(t, admin, "UPDATE anime SET episode_count=10 WHERE id=$1", target)
+	move(owner.Token, target, version, 409, "keepNote", "keepProgress")
+	queueExec(t, admin, "UPDATE anime SET episode_count=NULL WHERE id=$1", target)
+	move(owner.Token, target, version, 409, "keepNote", "keepProgress")
+	queueExec(t, admin, "UPDATE anime SET episode_count=11 WHERE id=$1", target)
+	relinked := move(owner.Token, target, version, 200, "keepNote", "keepProgress")
+	progress, found, err := repo.EpisodeProgress(ctx, relinked.ID)
+	if err != nil || !found || progress.Mode != "EXACT" || len(progress.Numbers) != 2 || progress.Numbers[0] != 2 || progress.Numbers[1] != 11 {
+		t.Fatalf("replacement lost exact progress: %+v %v", progress, err)
+	}
 	kept, found, err := repo.TrackerNotes(ctx, relinked.ID)
 	if err != nil || !found || kept.Notes != note.Notes {
 		t.Fatal("replacement did not preserve the reviewed note", err)
 	}
 	if relinked.ID == "" || relinked.ID == entry.ID || relinked.AnimeID != target ||
-		relinked.WatchStatus != "PLANNING" || relinked.EpisodesWatched != 0 {
+		relinked.WatchStatus != "PLANNING" || relinked.EpisodesWatched != 2 {
 		t.Fatalf("invalid replacement: %+v", relinked)
 	}
 	move(owner.Token, target, note.UpdatedAt, 404)
