@@ -187,6 +187,15 @@ var mergeConflictQueries = []struct{ kind, query string }{
 	{"conflicting_confirmed_release_times", latestScheduleOverlap + `a.actual_released_at<>b.actual_released_at`},
 	{"owners_tracking_both", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
+	{"owners_with_conflicting_tracker_notes", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.notes<>'' AND b.notes<>'' AND a.notes<>b.notes`},
+	{"owners_with_conflicting_ratings", `SELECT count(DISTINCT a.user_id)
+		FROM public.user_ratings a JOIN public.user_ratings b USING(user_id,scope)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.season_key IS NOT DISTINCT FROM b.season_key AND a.score<>b.score`},
+	{"owners_with_conflicting_progress_counts", `SELECT count(*) FROM public.watch_progress a JOIN public.watch_progress b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.episodes_watched<>b.episodes_watched`},
+	{"owners_with_conflicting_exact_progress", `SELECT count(*) FROM public.watch_progress a JOIN public.watch_progress b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.watched_episode_numbers<>b.watched_episode_numbers`},
 	{"overlapping_follow_scope", `SELECT count(*) FROM public.user_follows a JOIN public.user_follows b USING(user_id,follow_scope)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
 	{"continuity_paths_becoming_cycles", `WITH RECURSIVE reachable(origin,node) AS (

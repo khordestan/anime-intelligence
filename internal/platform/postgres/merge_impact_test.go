@@ -34,6 +34,14 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 			t.Fatalf("follow: %t %v", ok, err)
 		}
 	}
+	queueExec(t, owner, `UPDATE user_anime SET notes=CASE WHEN anime_id=$2 THEN 'Synthetic source note' ELSE 'Synthetic target note' END
+		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, a, b)
+	queueExec(t, owner, `INSERT INTO user_ratings(user_id,anime_id,scope,season_key,score) VALUES
+		($1,$2,'SERIES',NULL,2),($1,$3,'SERIES',NULL,4),
+		($1,$2,'SEASON','S1',3),($1,$3,'SEASON','S1',5)`, session.User.ID, a, b)
+	queueExec(t, owner, `UPDATE watch_progress SET episodes_watched=1,
+		watched_episode_numbers=CASE WHEN anime_id=$2 THEN ARRAY[1] ELSE ARRAY[2] END
+		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, a, b)
 	queueExec(t, owner, `INSERT INTO anime_relations(source_anime_id,target_anime_id,relation_type) VALUES
 		($1,$2,'SEQUEL'),($1,'10000000-0000-4000-8000-000000000003','SEQUEL'),
 		($2,'10000000-0000-4000-8000-000000000003','PREQUEL')`, a, b)
@@ -92,10 +100,13 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for _, conflict := range report.Conflicts {
 		conflicts[conflict.Kind] = conflict.Count
 	}
-	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles"} {
+	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress"} {
 		if conflicts[kind] != 1 {
 			t.Errorf("%s: got %d conflicts, want 1", kind, conflicts[kind])
 		}
+	}
+	if conflicts["owners_with_conflicting_progress_counts"] != 0 {
+		t.Errorf("identical progress counts reported as a conflict: %v", conflicts)
 	}
 	if conflicts["episode_track_overlap"] != 3 {
 		t.Fatalf("episode-track overlap = %d, want 3", conflicts["episode_track_overlap"])
@@ -117,7 +128,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{session.User.ID, session.User.Email, "Synthetic watch history"} {
+	for _, private := range []string{session.User.ID, session.User.Email, "Synthetic watch history", "Synthetic source note", "Synthetic target note"} {
 		if strings.Contains(string(serialized), private) {
 			t.Fatal("aggregate report exposed private data")
 		}
