@@ -1027,7 +1027,7 @@ export default function Home() {
                   !e.rating && !e.seasonRating &&
                   (e.watchCycle ?? 1) === 1 && e.updatedAt && (
                     <PlanningRelink client={client} entryId={e.id} animeId={e.animeId} trackedAnimeIds={trackedAnimeIds} title={e.title} updatedAt={e.updatedAt}
-                      hasProgress={e.episodesWatched > 0 || e.exactProgress}
+                      hasProgress={e.episodesWatched > 0 || e.exactProgress === true}
                       disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
                   )}
                 {e.exactProgress && <p className="mt-2 text-xs text-slate-400">Exact episodes tracked; use the episode editor to change your selection.</p>}
