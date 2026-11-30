@@ -62,6 +62,7 @@ check_api() {
     "$1")
   for ((i=0; i<30; i++)); do
     if docker exec "$api" wget -Y off -qO /dev/null http://127.0.0.1:8080/readyz; then
+      docker exec "$api" wget -Y off -qO /dev/null 'http://127.0.0.1:8080/api/v1/anime?limit=1'
       docker rm -f "$api" >/dev/null
       api=
       return 0
