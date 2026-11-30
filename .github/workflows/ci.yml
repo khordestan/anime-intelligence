@@ -175,6 +175,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
+      - name: Capture rollback schema baseline
+        env:
+          PGPASSWORD: anime_test_password
+        run: |
+          # The initial migration accepts a preinstalled pgcrypto extension and
+          # deliberately preserves it on rollback.
+          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pgcrypto'
+          cat > "$RUNNER_TEMP/public-schema-inventory.sql" <<'SQL'
+          SELECT DISTINCT pg_describe_object(classid, objid, objsubid) COLLATE "C" AS object
+          FROM pg_depend
+          WHERE refclassid = 'pg_namespace'::regclass AND refobjid = 'public'::regnamespace
+          ORDER BY object;
+          SQL
+          psql -X -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -At \
+            -f "$RUNNER_TEMP/public-schema-inventory.sql" > "$RUNNER_TEMP/public-schema-before"
       - name: Apply migrations
         env:
           PGPASSWORD: anime_test_password
@@ -275,6 +290,9 @@ jobs:
           for ((index = ${#rollback_files[@]} - 1; index >= 0; index--)); do
             psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f "${rollback_files[index]}"
           done
+          psql -X -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -At \
+            -f "$RUNNER_TEMP/public-schema-inventory.sql" > "$RUNNER_TEMP/public-schema-after"
+          diff -u "$RUNNER_TEMP/public-schema-before" "$RUNNER_TEMP/public-schema-after"
 
   recovery:
     runs-on: ubuntu-latest
