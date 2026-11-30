@@ -218,6 +218,20 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		WHERE NOT (r.node=r.origin AND edge.destination IN ($1,$2))
 	)
 	SELECT count(*) FROM reachable WHERE origin<>node AND node IN ($1,$2)`},
+	{"equivalent_continuity_links", `WITH edges AS (
+		SELECT CASE relation_type WHEN 'SEQUEL' THEN source_anime_id ELSE target_anime_id END AS predecessor,
+		       CASE relation_type WHEN 'SEQUEL' THEN target_anime_id ELSE source_anime_id END AS successor
+		FROM public.anime_relations
+		WHERE relation_type IN ('SEQUEL','PREQUEL')
+		  AND (source_anime_id IN ($1,$2) OR target_anime_id IN ($1,$2))
+	)
+	SELECT count(*) FROM (
+		(SELECT successor AS neighbor, true AS outgoing FROM edges WHERE predecessor=$1
+		 UNION SELECT predecessor, false FROM edges WHERE successor=$1)
+		INTERSECT
+		(SELECT successor, true FROM edges WHERE predecessor=$2
+		 UNION SELECT predecessor, false FROM edges WHERE successor=$2)
+	) shared_edges WHERE neighbor NOT IN ($1,$2)`},
 	{"outgoing_relation_collisions", `SELECT count(*) FROM public.anime_relations a
 		JOIN public.anime_relations b USING(target_anime_id,relation_type)
 		WHERE a.source_anime_id=$1 AND b.source_anime_id=$2`},
