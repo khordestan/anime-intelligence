@@ -191,7 +191,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Offline Global Essentials ranking rubric and evaluator
 - [x] Optional Global Essentials API and dashboard lane for reviewed manifests
 - [x] Discovery ranking and result labels for curated features missing from the caller’s library
-- [x] Offline Discovery evaluation of coverage and unfamiliar-feature rankings against held-out judgments
+- [x] Offline Discovery evaluation of coverage and unfamiliar-feature rankings against held-out judgments, reported by library evidence coverage
 - [ ] Reviewed Global Essentials corpus and representative Discovery ranking evaluation
 - [x] Confirmed in-app movie release notices for eligible follows
 - [x] Opt-in in-app notices for reviewed earlier and later schedule moves

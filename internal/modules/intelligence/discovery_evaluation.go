@@ -34,10 +34,17 @@ type DiscoveryEvaluationResult struct {
 }
 
 type DiscoveryEvaluationReport struct {
-	K          int                         `json:"k"`
-	Cases      []DiscoveryEvaluationResult `json:"cases"`
-	Coverage   RankingMetrics              `json:"coverageMean"`
-	Unfamiliar RankingMetrics              `json:"unfamiliarMean"`
+	K                 int                                 `json:"k"`
+	Cases             []DiscoveryEvaluationResult         `json:"cases"`
+	Coverage          RankingMetrics                      `json:"coverageMean"`
+	Unfamiliar        RankingMetrics                      `json:"unfamiliarMean"`
+	ByLibraryEvidence map[string]DiscoveryEvaluationGroup `json:"byLibraryEvidence"`
+}
+
+type DiscoveryEvaluationGroup struct {
+	CaseCount  int            `json:"caseCount"`
+	Coverage   RankingMetrics `json:"coverageMean"`
+	Unfamiliar RankingMetrics `json:"unfamiliarMean"`
 }
 
 // EvaluateDiscovery compares the runtime ordering rules on independently judged
@@ -46,7 +53,7 @@ func EvaluateDiscovery(suite DiscoveryEvaluationSuite, k int) (DiscoveryEvaluati
 	if suite.Version != 1 || len(suite.Cases) < 1 || len(suite.Cases) > 100 || k < 1 || k > 100 {
 		return DiscoveryEvaluationReport{}, errors.New("expected a v1 suite with 1–100 cases and k between 1 and 100")
 	}
-	result := DiscoveryEvaluationReport{K: k}
+	result := DiscoveryEvaluationReport{K: k, ByLibraryEvidence: make(map[string]DiscoveryEvaluationGroup, 2)}
 	seen := make(map[string]bool, len(suite.Cases))
 	for index, item := range suite.Cases {
 		if seen[item.ID] || !validDiscoveryFixtureKey(item.ID) {
@@ -58,16 +65,25 @@ func EvaluateDiscovery(suite DiscoveryEvaluationSuite, k int) (DiscoveryEvaluati
 			return DiscoveryEvaluationReport{}, fmt.Errorf("case %d: %w", index+1, err)
 		}
 		result.Cases = append(result.Cases, evaluation)
-		for _, metric := range []struct {
-			sum  *RankingMetrics
-			part RankingMetrics
-		}{{&result.Coverage, evaluation.Coverage}, {&result.Unfamiliar, evaluation.Unfamiliar}} {
-			n := float64(len(suite.Cases))
-			metric.sum.NDCG += metric.part.NDCG / n
-			metric.sum.FillRate += metric.part.FillRate / n
-			metric.sum.Recall += metric.part.Recall / n
-			metric.sum.ReciprocalRank += metric.part.ReciprocalRank / n
+		result.Coverage.add(evaluation.Coverage)
+		result.Unfamiliar.add(evaluation.Unfamiliar)
+
+		groupKey := "withoutKnownFeatures"
+		if len(item.KnownFeatures) > 0 {
+			groupKey = "withKnownFeatures"
 		}
+		group := result.ByLibraryEvidence[groupKey]
+		group.CaseCount++
+		group.Coverage.add(evaluation.Coverage)
+		group.Unfamiliar.add(evaluation.Unfamiliar)
+		result.ByLibraryEvidence[groupKey] = group
+	}
+	result.Coverage.divide(float64(len(result.Cases)))
+	result.Unfamiliar.divide(float64(len(result.Cases)))
+	for key, group := range result.ByLibraryEvidence {
+		group.Coverage.divide(float64(group.CaseCount))
+		group.Unfamiliar.divide(float64(group.CaseCount))
+		result.ByLibraryEvidence[key] = group
 	}
 	return result, nil
 }
