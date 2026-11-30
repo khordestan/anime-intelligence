@@ -34,6 +34,7 @@ type DiscoveryEvaluationResult struct {
 	Unfamiliar         RankingMetrics `json:"unfamiliar"`
 	CoverageUnjudged   int            `json:"coverageUnjudged"`
 	UnfamiliarUnjudged int            `json:"unfamiliarUnjudged"`
+	ReviewCandidateIDs []string       `json:"reviewCandidateIds,omitempty"`
 }
 
 type DiscoveryEvaluationReport struct {
@@ -154,22 +155,31 @@ func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int) (DiscoveryEvalua
 		}
 		irrelevant[id] = true
 	}
+	needsReview := make(map[string]bool)
 	unjudged := func(ids []string) int {
 		count := 0
 		for _, id := range ids {
 			if _, positive := relevant[id]; !positive && !irrelevant[id] {
 				count++
+				needsReview[id] = true
 			}
 		}
 		return count
 	}
 	coverageIDs, unfamiliarIDs := discoveryRankedIDs(coverage, k), discoveryRankedIDs(unfamiliar, k)
+	coverageUnjudged, unfamiliarUnjudged := unjudged(coverageIDs), unjudged(unfamiliarIDs)
+	reviewIDs := make([]string, 0, len(needsReview))
+	for id := range needsReview {
+		reviewIDs = append(reviewIDs, id)
+	}
+	slices.Sort(reviewIDs)
 	return DiscoveryEvaluationResult{
 		ID:                 item.ID,
 		Coverage:           rankingMetrics(coverageIDs, relevant, k),
 		Unfamiliar:         rankingMetrics(unfamiliarIDs, relevant, k),
-		CoverageUnjudged:   unjudged(coverageIDs),
-		UnfamiliarUnjudged: unjudged(unfamiliarIDs),
+		CoverageUnjudged:   coverageUnjudged,
+		UnfamiliarUnjudged: unfamiliarUnjudged,
+		ReviewCandidateIDs: reviewIDs,
 	}, nil
 }
 
