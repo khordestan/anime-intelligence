@@ -982,7 +982,7 @@ paths:
           description: Supply true when nextCursor.unfamiliar is true. In that mode afterCount is the unfamiliar feature count.
           schema: { type: boolean }
       responses:
-        "200": { description: Items with animeId, title, positive curated evidenceCount and up to four supportedFeatures names with matching featuredEvidence key/name pairs, unfamiliarCount in unfamiliar mode, feedbackDirection for a saved reaction, plus nextCursor when another page exists }
+        "200": { description: Items with animeId, title, positive curated evidenceCount and up to four supportedFeatures names with matching featuredEvidence key/name pairs, unfamiliarCount and unfamiliar features first in unfamiliar mode, feedbackDirection for a saved reaction, plus nextCursor when another page exists }
         "400": { description: Invalid Discovery cursor or feature filter }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }

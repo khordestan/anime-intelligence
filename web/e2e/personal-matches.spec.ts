@@ -63,7 +63,7 @@ async function mockMatches(page: Page, hold = false) {
           return respond({ items: [{ animeId: "synthetic-novel", title: "Synthetic unfamiliar sequel", evidenceCount: 2, unfamiliarCount: 1 }] });
         }
         return respond({
-          items: [{ animeId: "synthetic-match", title: "Synthetic account match", evidenceCount: 2, unfamiliarCount: 1 }],
+          items: [{ animeId: "synthetic-match", title: "Synthetic account match", evidenceCount: 2, unfamiliarCount: 1, featuredEvidence: [{ key: "synthetic.novel", name: "Synthetic novel feature" }, { key: "synthetic.known", name: "Synthetic known feature" }] }],
           nextCursor: { animeId: "synthetic-match", evidenceCount: 1, unfamiliar: true },
         });
       }
@@ -170,6 +170,9 @@ test("Discovery works before adding preferences and respects hidden titles", asy
   const unfamiliar = discovery.getByRole("checkbox", { name: "Explore features missing from my library" });
   await unfamiliar.click();
   await expect(discovery.getByText("1 feature missing from your library")).toBeVisible();
+  const features = discovery.getByRole("list", { name: "Explore features for Synthetic account match" });
+  await expect(features.getByRole("listitem").filter({ hasText: "Synthetic novel feature" })).toContainText("(missing from your library)");
+  await expect(features.getByRole("listitem").filter({ hasText: "Synthetic known feature" })).not.toContainText("(missing from your library)");
   await discovery.getByRole("button", { name: "Load more discovery titles" }).click();
   await expect(discovery.getByText("Synthetic unfamiliar sequel")).toBeVisible();
   await unfamiliar.click();

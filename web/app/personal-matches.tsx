@@ -447,13 +447,14 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
                 </p>}
                 {title.featuredEvidence?.length ? (
                   <ul aria-label={"Explore features for " + title.title} className="mt-1 flex flex-wrap gap-2">
-                    {title.featuredEvidence.map(feature => (
+                    {title.featuredEvidence.map((feature, index) => (
                       <li key={feature.key}>
                         <button type="button" disabled={busy || discoveryFeature === feature.key}
                           aria-label={"Explore " + feature.name} onClick={() => void filterDiscovery(feature.key)}
                           className="text-xs underline disabled:no-underline">
                           {feature.name}
                         </button>
+                        {index < (title.unfamiliarCount ?? 0) && <span className="ml-1 text-xs text-slate-400">(missing from your library)</span>}
                       </li>
                     ))}
                   </ul>
