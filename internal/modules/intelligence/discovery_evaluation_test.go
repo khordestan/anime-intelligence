@@ -19,6 +19,19 @@ func TestEvaluateDiscoveryComparesKnownCoverageWithUnfamiliarEvidence(t *testing
 		report.Unfamiliar != (RankingMetrics{FillRate: 1, Recall: 1, ReciprocalRank: 1, NDCG: 1}) {
 		t.Fatalf("ranking comparison: %+v %v", report, err)
 	}
+	if report.Cases[0].CoverageUnjudged != 1 || report.Cases[0].UnfamiliarUnjudged != 0 {
+		t.Fatalf("unjudged ranked titles: %+v", report.Cases[0])
+	}
+	suite.Cases[0].Irrelevant = []string{"a"}
+	reviewed, err := EvaluateDiscovery(suite, 1)
+	if err != nil || reviewed.Cases[0].CoverageUnjudged != 0 || reviewed.Coverage != report.Coverage {
+		t.Fatalf("explicit negative changed ranking metrics or was not counted: %+v %v", reviewed, err)
+	}
+	suite.Cases[0].Irrelevant = []string{"b"}
+	if _, err := EvaluateDiscovery(suite, 1); err == nil {
+		t.Fatal("accepted contradictory judgments")
+	}
+	suite.Cases[0].Irrelevant = nil
 	withoutKnown := suite.Cases[0]
 	withoutKnown.ID = "synthetic-no-known"
 	withoutKnown.KnownFeatures = nil

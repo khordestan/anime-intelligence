@@ -19,6 +19,7 @@ type DiscoveryEvaluationCase struct {
 	KnownFeatures []string             `json:"knownFeatures"`
 	Candidates    []DiscoveryCandidate `json:"candidates"`
 	Relevant      []string             `json:"relevant"`
+	Irrelevant    []string             `json:"irrelevant,omitempty"`
 }
 
 type DiscoveryCandidate struct {
@@ -28,9 +29,11 @@ type DiscoveryCandidate struct {
 }
 
 type DiscoveryEvaluationResult struct {
-	ID         string         `json:"id"`
-	Coverage   RankingMetrics `json:"coverage"`
-	Unfamiliar RankingMetrics `json:"unfamiliar"`
+	ID                 string         `json:"id"`
+	Coverage           RankingMetrics `json:"coverage"`
+	Unfamiliar         RankingMetrics `json:"unfamiliar"`
+	CoverageUnjudged   int            `json:"coverageUnjudged"`
+	UnfamiliarUnjudged int            `json:"unfamiliarUnjudged"`
 }
 
 type DiscoveryEvaluationReport struct {
@@ -144,9 +147,30 @@ func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int) (DiscoveryEvalua
 	if len(relevant) == 0 {
 		return DiscoveryEvaluationResult{}, errors.New("at least one relevant judgment is required")
 	}
-	return DiscoveryEvaluationResult{ID: item.ID,
-		Coverage:   rankingMetrics(discoveryRankedIDs(coverage, k), relevant, k),
-		Unfamiliar: rankingMetrics(discoveryRankedIDs(unfamiliar, k), relevant, k)}, nil
+	irrelevant := make(map[string]bool, len(item.Irrelevant))
+	for _, id := range item.Irrelevant {
+		if _, positive := relevant[id]; !eligible[id] || positive || irrelevant[id] {
+			return DiscoveryEvaluationResult{}, errors.New("irrelevant judgments must identify distinct eligible candidates without a relevant judgment")
+		}
+		irrelevant[id] = true
+	}
+	unjudged := func(ids []string) int {
+		count := 0
+		for _, id := range ids {
+			if _, positive := relevant[id]; !positive && !irrelevant[id] {
+				count++
+			}
+		}
+		return count
+	}
+	coverageIDs, unfamiliarIDs := discoveryRankedIDs(coverage, k), discoveryRankedIDs(unfamiliar, k)
+	return DiscoveryEvaluationResult{
+		ID:                 item.ID,
+		Coverage:           rankingMetrics(coverageIDs, relevant, k),
+		Unfamiliar:         rankingMetrics(unfamiliarIDs, relevant, k),
+		CoverageUnjudged:   unjudged(coverageIDs),
+		UnfamiliarUnjudged: unjudged(unfamiliarIDs),
+	}, nil
 }
 
 func discoveryRankedIDs(ranking []discoveryRank, k int) []string {
