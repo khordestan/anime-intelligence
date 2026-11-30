@@ -77,6 +77,7 @@ export default function Home() {
     [filter, setFilter] = useState("ALL"),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true);
+  const trackedAnimeIds = new Set(library.map(entry => entry.animeId));
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryRating, setLibraryRating] = useState("ALL");
   const [librarySort, setLibrarySort] = useState("DEFAULT");
@@ -1025,7 +1026,7 @@ export default function Home() {
                 {mode === "postgres" && session?.user.emailVerified && e.watchStatus === "PLANNING" &&
                   e.episodesWatched === 0 && !e.exactProgress && !e.rating && !e.seasonRating &&
                   (e.watchCycle ?? 1) === 1 && e.updatedAt && (
-                    <PlanningRelink client={client} entryId={e.id} animeId={e.animeId} title={e.title} updatedAt={e.updatedAt}
+                    <PlanningRelink client={client} entryId={e.id} animeId={e.animeId} trackedAnimeIds={trackedAnimeIds} title={e.title} updatedAt={e.updatedAt}
                       disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
                   )}
                 {e.exactProgress && <p className="mt-2 text-xs text-slate-400">Exact episodes tracked; use the episode editor to change your selection.</p>}

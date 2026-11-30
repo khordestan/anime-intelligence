@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test("correcting a Planning title reviews the exact destination and refreshed entry version", async ({ page }) => {
   const source = { id: "10000000-0000-4000-8000-000000000011", title: "Synthetic duplicate" };
   const target = { id: "10000000-0000-4000-8000-000000000012", title: "Intended synthetic title", releaseYear: 2025, mediaType: "TV" };
+  const tracked = { id: "10000000-0000-4000-8000-000000000013", title: "Already tracked title" };
   const oldVersion = "2026-01-01T00:00:00Z", reviewedVersion = "2026-01-01T00:01:00Z";
   const requests: unknown[] = [];
   let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: "PLANNING", episodesWatched: 0, updatedAt: oldVersion };
@@ -23,8 +24,8 @@ test("correcting a Planning title reviews the exact destination and refreshed en
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
       user: { id: "synthetic", email: "planner@example.test", emailVerified: true },
     });
-    if (path === "/tracker") return reply({ items: [entry] });
-    if (path === "/anime") return reply({ items: url.searchParams.get("q") === "synthetic" ? [source, target] : [] });
+    if (path === "/tracker") return reply({ items: [entry, { ...entry, id: "tracked-entry", animeId: tracked.id, title: tracked.title }] });
+    if (path === "/anime") return reply({ items: url.searchParams.get("q") === "synthetic" ? [source, tracked, target] : [] });
     if (path === "/tracker/old-entry/relink-planning") {
       expect(request.headers().authorization).toBe("Bearer " + "a".repeat(43));
       requests.push(request.postDataJSON());
@@ -48,6 +49,9 @@ test("correcting a Planning title reviews the exact destination and refreshed en
     const panel = library.getByRole("region", { name: correction, exact: true });
     await panel.getByLabel("Find the intended title").fill("synthetic");
     await panel.getByRole("button", { name: "Search titles", exact: true }).click();
+    await expect(panel.getByRole("button", { name: tracked.title + " · Already in library", exact: true })).toBeDisabled();
+    await panel.getByRole("button", { name: target.title + " · 2025 · TV", exact: true }).click();
+    await panel.getByRole("button", { name: "Back to search results" }).click();
     await panel.getByRole("button", { name: target.title + " · 2025 · TV", exact: true }).click();
     await expect(panel.getByText(/Replace the empty Planning entry/)).toContainText(target.title);
     return panel;
