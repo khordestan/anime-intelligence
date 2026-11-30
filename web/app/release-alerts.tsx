@@ -49,9 +49,7 @@ export default function ReleaseAlerts({ client, library, onError }: {
   const [nextCursor, setNextCursor] = useState("");
   const [catchingUp, setCatchingUp] = useState(false);
   const [oldestPendingAt, setOldestPendingAt] = useState<string | undefined>();
-  const [preferences, setPreferences] = useState<Record<string, string>>({});
-  const [scopes, setScopes] = useState<Record<string, string>>({});
-  const [schedulePreferences, setSchedulePreferences] = useState<Record<string, boolean>>({});
+  const [followDrafts, setFollowDrafts] = useState<Record<string, { track?: string; scope?: string; scheduleNotices?: boolean }>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const alive = useRef(true);
@@ -152,7 +150,7 @@ export default function ReleaseAlerts({ client, library, onError }: {
       }
     }
   }
-  async function mutate(path: string, method: string, body?: object, scheduleDraftID?: string) {
+  async function mutate(path: string, method: string, body?: object, followDraftID?: string) {
     if (inFlight.current) return;
     inFlight.current = true;
     const current = ++revision.current;
@@ -166,10 +164,10 @@ export default function ReleaseAlerts({ client, library, onError }: {
       });
       if (!alive.current || current !== revision.current) return;
       await read(current, cursor);
-      if (alive.current && current === revision.current && scheduleDraftID) {
-        setSchedulePreferences(drafts => {
+      if (alive.current && current === revision.current && followDraftID) {
+        setFollowDrafts(drafts => {
           const next = { ...drafts };
-          delete next[scheduleDraftID];
+          delete next[followDraftID];
           return next;
         });
       }
@@ -226,26 +224,27 @@ export default function ReleaseAlerts({ client, library, onError }: {
         <ul className="mt-3 space-y-3">
           {Array.from(titles, ([id, title]) => {
             const follow = displayedFollows.get(id);
+            const draft = followDrafts[id];
             return <li key={id} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/5 p-3">
               <span className="grow text-sm">{title}</span>
-              <select aria-label={"Release scope " + title} value={scopes[id] ?? follow?.scope ?? "ANIME"} disabled={busy}
-                onChange={e => setScopes(current => ({ ...current, [id]: e.target.value }))}
+              <select aria-label={"Release scope " + title} value={draft?.scope ?? follow?.scope ?? "ANIME"} disabled={busy}
+                onChange={e => setFollowDrafts(current => ({ ...current, [id]: { ...current[id], scope: e.target.value } }))}
                 className="rounded-lg border border-white/10 bg-slate-900 p-2 text-xs">
                 <option value="ANIME">This season</option><option value="FRANCHISE">All linked seasons</option>
               </select>
-              <select aria-label={"Release track " + title} value={preferences[id] ?? follow?.track ?? "SUB"}
-                disabled={busy} onChange={e => setPreferences(current => ({ ...current, [id]: e.target.value }))}
+              <select aria-label={"Release track " + title} value={draft?.track ?? follow?.track ?? "SUB"}
+                disabled={busy} onChange={e => setFollowDrafts(current => ({ ...current, [id]: { ...current[id], track: e.target.value } }))}
                 className="rounded-lg border border-white/10 bg-slate-900 p-2 text-xs">
                 {tracks.map(track => <option key={track} value={track}>{track === "ALL" ? "All tracks" : track}</option>)}
               </select>
               <label className="flex items-center gap-1 text-xs">
                 <input type="checkbox" aria-label={"Schedule changes and cancellations " + title} disabled={busy}
-                  checked={schedulePreferences[id] ?? follow?.scheduleNotices ?? false}
-                  onChange={event => setSchedulePreferences(current => ({ ...current, [id]: event.target.checked }))} />
+                  checked={draft?.scheduleNotices ?? follow?.scheduleNotices ?? false}
+                  onChange={event => setFollowDrafts(current => ({ ...current, [id]: { ...current[id], scheduleNotices: event.target.checked } }))} />
                 Schedule changes and cancellations
               </label>
               <button disabled={busy} aria-label={(follow ? "Save release settings " : "Follow releases ") + title}
-                onClick={() => void mutate("/follows/" + id, "PUT", { track: preferences[id] ?? follow?.track ?? "SUB", scope: scopes[id] ?? follow?.scope ?? "ANIME", scheduleNotices: schedulePreferences[id] ?? follow?.scheduleNotices ?? false }, id)}
+                onClick={() => void mutate("/follows/" + id, "PUT", { track: draft?.track ?? follow?.track ?? "SUB", scope: draft?.scope ?? follow?.scope ?? "ANIME", scheduleNotices: draft?.scheduleNotices ?? follow?.scheduleNotices ?? false }, id)}
                 className="text-xs text-violet-200 underline disabled:opacity-50">{follow ? "Save settings" : "Follow releases"}</button>
               {follow && <button disabled={busy} aria-label={"Stop alerts " + title}
                 onClick={() => void mutate("/follows/" + id + "?scope=" + (follow.scope ?? "ANIME"), "DELETE", undefined, id)} className="text-xs text-rose-200 underline disabled:opacity-50">Stop alerts</button>}

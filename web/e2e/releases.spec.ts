@@ -127,6 +127,9 @@ test("release subscriptions, tracks, read state and account reset", async ({ pag
   await expect(panel.getByText("Unread", { exact: true })).toHaveCount(0);
   await panel.getByRole("button", { name: "Stop alerts Synthetic Release Sky", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Follow releases Synthetic Release Sky", exact: true })).toBeVisible();
+  await expect(panel.getByLabel("Release track Synthetic Release Sky", { exact: true })).toHaveValue("SUB");
+  await expect(panel.getByLabel("Release scope Synthetic Release Sky", { exact: true })).toHaveValue("ANIME");
+  await expect(panel.getByRole("checkbox", { name: "Schedule changes and cancellations Synthetic Release Sky", exact: true })).not.toBeChecked();
   await page.screenshot({ path: "test-results/release-alerts.png", fullPage: true });
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(panel).toHaveCount(0);
