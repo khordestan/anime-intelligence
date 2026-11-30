@@ -57,6 +57,9 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 		('10000000-0000-4000-8000-000000000004',$2,'PREQUEL'),
 		('10000000-0000-4000-8000-000000000004',$1,'SUMMARY'),
 		('10000000-0000-4000-8000-000000000004',$2,'SUMMARY')`, a, b)
+	queueExec(t, owner, `INSERT INTO catalog_continuity_retractions(prequel_id,sequel_id,removed_relation_ids,review_reference)
+		VALUES ($1,'10000000-0000-4000-8000-000000000003',ARRAY[gen_random_uuid()],'synthetic retraction'),
+		       ('10000000-0000-4000-8000-000000000004',$1,ARRAY[gen_random_uuid()],'synthetic reverse retraction')`, b)
 	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload)
 		VALUES('30000000-0000-4000-8000-000000000010','synthetic-merge-review','EPISODE_RELEASED','ANIME',$1,'{}')`, a)
 	queueExec(t, owner, `INSERT INTO notifications(user_id,event_id,title,body)
@@ -112,7 +115,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for _, conflict := range report.Conflicts {
 		conflicts[conflict.Kind] = conflict.Count
 	}
-	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles", "incoming_relation_collisions", "outgoing_relation_collisions", "equivalent_continuity_links"} {
+	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles", "incoming_relation_collisions", "outgoing_relation_collisions", "equivalent_continuity_links", "continuity_links_matching_target_retractions"} {
 		if conflicts[kind] != 1 {
 			t.Errorf("%s: got %d conflicts, want 1", kind, conflicts[kind])
 		}
