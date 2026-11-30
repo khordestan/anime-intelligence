@@ -39,3 +39,5 @@ Choose **Curated features** or ask about a title’s features to see up to 20 cu
 A verified owner can ask **Monthly viewing history** about previous completed passes or the series ratings saved at archive time. This separate deterministic library tool covers the latest twelve UTC archive months and shows the rating sample size alongside the mean. It reads the owner’s aggregate archive data in the application and returns only the selected facts.
 
 When the API loopback metrics listener is enabled, `anime_assisted_analysis_outcomes_total` counts local slot rejection, owner and deployment budget rejection, budget errors, provider errors and returned provider responses. A returned response still goes through server topic validation. The fixed labels contain no questions, account identifiers or model names.
+
+For suites with recorded model results, compare the model summary with `pairedDeterministic`, which uses the same judgments. Both summaries distinguish correct abstention on unsupported questions from abstention on supported questions. Invalid model output remains separately counted.

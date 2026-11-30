@@ -28,18 +28,22 @@ type SelectorCaseResult struct {
 }
 
 type SelectorSummary struct {
-	Cases         int     `json:"cases"`
-	Exact         int     `json:"exact"`
-	Abstained     int     `json:"abstained"`
-	Invalid       int     `json:"invalid"`
-	MeanPrecision float64 `json:"meanPrecision"`
-	MeanRecall    float64 `json:"meanRecall"`
+	Cases                int     `json:"cases"`
+	Exact                int     `json:"exact"`
+	Abstained            int     `json:"abstained"`
+	UnsupportedCases     int     `json:"unsupportedCases"`
+	CorrectAbstentions   int     `json:"correctAbstentions"`
+	MissedSupportedCases int     `json:"missedSupportedCases"`
+	Invalid              int     `json:"invalid"`
+	MeanPrecision        float64 `json:"meanPrecision"`
+	MeanRecall           float64 `json:"meanRecall"`
 }
 
 type SelectorEvaluationReport struct {
-	Deterministic SelectorSummary      `json:"deterministic"`
-	Model         *SelectorSummary     `json:"model,omitempty"`
-	Cases         []SelectorCaseResult `json:"cases"`
+	Deterministic       SelectorSummary      `json:"deterministic"`
+	Model               *SelectorSummary     `json:"model,omitempty"`
+	PairedDeterministic *SelectorSummary     `json:"pairedDeterministic,omitempty"`
+	Cases               []SelectorCaseResult `json:"cases"`
 }
 
 // EvaluateTopicSelector compares deterministic topics and optional recorded model
@@ -73,7 +77,9 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 		if item.ModelFields != nil {
 			if report.Model == nil {
 				report.Model = &SelectorSummary{}
+				report.PairedDeterministic = &SelectorSummary{}
 			}
+			report.PairedDeterministic.add(expected, deterministic, true)
 			got, matched, valid := validateSelectedFields(allowed, *item.ModelFields)
 			if !matched {
 				got = nil
@@ -87,18 +93,27 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 	report.Deterministic.finish()
 	if report.Model != nil {
 		report.Model.finish()
+		report.PairedDeterministic.finish()
 	}
 	return report, nil
 }
 
 func (s *SelectorSummary) add(expected, selected []string, valid bool) bool {
 	s.Cases++
+	if len(expected) == 0 {
+		s.UnsupportedCases++
+	}
 	if !valid {
 		s.Invalid++
 		return false
 	}
 	if len(selected) == 0 {
 		s.Abstained++
+		if len(expected) == 0 {
+			s.CorrectAbstentions++
+		} else {
+			s.MissedSupportedCases++
+		}
 	}
 	exact := slices.Equal(expected, selected)
 	if exact {
