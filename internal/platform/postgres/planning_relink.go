@@ -11,6 +11,7 @@ import (
 
 var (
 	ErrPlanningRelinkConflict = errors.New("planning entry or destination changed")
+	ErrPlanningRelinkProgress = errors.New("destination episode total cannot cover reviewed progress")
 	ErrPlanningRelinkTarget   = errors.New("planning destination does not exist")
 )
 
@@ -65,9 +66,12 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	if len(numbers) > 0 {
 		highestEpisode = int(numbers[len(numbers)-1])
 	}
-	if !canMove || (!keepProgress && (count != 0 || numbers != nil)) ||
-		(highestEpisode > 0 && (destinationTotal == nil || highestEpisode > *destinationTotal)) {
+	if !canMove || (!keepProgress && (count != 0 || numbers != nil)) {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
+	}
+
+	if highestEpisode > 0 && (destinationTotal == nil || highestEpisode > *destinationTotal) {
+		return store.Entry{}, true, ErrPlanningRelinkProgress
 	}
 
 	var newEntryID string

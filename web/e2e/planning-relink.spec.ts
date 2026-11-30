@@ -33,6 +33,9 @@ test("correcting a Planning title reviews the exact destination and refreshed en
         entry = { ...entry, updatedAt: reviewedVersion };
         return reply({ error: "planning_entry_changed" }, 409);
       }
+      if (requests.length === 2) {
+        return reply({ error: "planning_destination_progress_incompatible" }, 409);
+      }
       entry = { ...entry, id: "new-entry", animeId: target.id, title: target.title };
       return reply(entry);
     }
@@ -69,10 +72,13 @@ test("correcting a Planning title reviews the exact destination and refreshed en
   const next = await review();
   await next.getByRole("checkbox", { name: "Keep my existing note, if any" }).check();
   await next.getByRole("button", { name: "Confirm planning title correction" }).click();
+  await expect(next.getByRole("alert")).toContainText("Choose a title with a known episode total");
+  await next.getByRole("button", { name: "Confirm planning title correction" }).click();
   await expect(library.getByRole("heading", { name: target.title, exact: true })).toBeVisible();
   await expect(library.getByRole("heading", { name: source.title, exact: true })).toHaveCount(0);
   expect(requests).toEqual([
     { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true },
+    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true },
     { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true },
   ]);
 });

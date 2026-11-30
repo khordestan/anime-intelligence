@@ -67,9 +67,13 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
       }
     } catch (failure) {
       if (current === revision.current) {
-        setError(failure instanceof ApiError && (failure.status === 409 || failure.status === 404)
-          ? "The entry or destination changed. Refresh the library and review again."
-          : "Could not correct the planning title. Try again.");
+        if (failure instanceof ApiError && failure.code === "planning_destination_progress_incompatible") {
+          setError("Choose a title with a known episode total that covers your saved progress.");
+        } else if (failure instanceof ApiError && (failure.status === 409 || failure.status === 404)) {
+          setError("The entry or destination changed. Refresh the library and review again.");
+        } else {
+          setError("Could not correct the planning title. Try again.");
+        }
         onError(failure);
       }
     } finally {

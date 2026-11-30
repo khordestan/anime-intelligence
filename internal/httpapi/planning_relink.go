@@ -28,6 +28,8 @@ func relinkPlanning(db *postgres.DB) func(http.ResponseWriter, *http.Request, st
 		}
 		entry, found, err := db.Repository(token).RelinkPlanning(r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, body.KeepNote, body.KeepProgress)
 		switch {
+		case errors.Is(err, postgres.ErrPlanningRelinkProgress):
+			authError(w, http.StatusConflict, "planning_destination_progress_incompatible")
 		case errors.Is(err, postgres.ErrPlanningRelinkConflict):
 			authError(w, http.StatusConflict, "planning_entry_changed")
 		case errors.Is(err, postgres.ErrPlanningRelinkTarget):
