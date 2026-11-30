@@ -12,6 +12,9 @@ on:
       - 'scripts/package-release-images.sh'
       - 'scripts/verify-release-images.sh'
       - 'scripts/check-bundle-migrations.sh'
+      - 'migrations/**'
+      - 'cmd/migrate/**'
+      - 'deployments/runtime-role.sql'
       - '.github/workflows/release-bundle.yml'
   workflow_dispatch:
 permissions:

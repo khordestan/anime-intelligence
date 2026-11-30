@@ -250,5 +250,6 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Explicit PostgreSQL requirement for hosted API startup
 - [x] Separate non-root migrator image with an isolated rehearsal of reapplication and restricted API readiness
 - [x] Reusable release archive verification against an explicitly approved commit
+- [x] Release bundle rehearsal checks the exact migration ledger against candidate source
 - [x] Release rollout and application rollback runbook
 - [ ] Environment-specific deployment automation and operational rehearsal
