@@ -36,9 +36,13 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
-	move := func(token, destination string, expected time.Time, want int) store.Entry {
+	move := func(token, destination string, expected time.Time, want int, keepNote ...bool) store.Entry {
 		t.Helper()
-		body, err := json.Marshal(map[string]any{"targetAnimeId": destination, "expectedUpdatedAt": expected})
+		payload := map[string]any{"targetAnimeId": destination, "expectedUpdatedAt": expected}
+		if len(keepNote) > 0 {
+			payload["keepNote"] = keepNote[0]
+		}
+		body, err := json.Marshal(payload)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,17 +85,17 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 		t.Fatal("note fixture", err)
 	}
 	move(owner.Token, target, note.UpdatedAt, 409)
-	cleared, found, err := repo.SetTrackerNotes(ctx, entry.ID, "", note.UpdatedAt)
-	if err != nil || !found {
-		t.Fatal("clear fixture note", err)
+	move(owner.Token, target, entry.UpdatedAt, 409, true)
+	relinked := move(owner.Token, target, note.UpdatedAt, 200, true)
+	kept, found, err := repo.TrackerNotes(ctx, relinked.ID)
+	if err != nil || !found || kept.Notes != note.Notes {
+		t.Fatal("replacement did not preserve the reviewed note", err)
 	}
-	move(owner.Token, target, entry.UpdatedAt, 409)
-	relinked := move(owner.Token, target, cleared.UpdatedAt, 200)
 	if relinked.ID == "" || relinked.ID == entry.ID || relinked.AnimeID != target ||
 		relinked.WatchStatus != "PLANNING" || relinked.EpisodesWatched != 0 {
 		t.Fatalf("invalid replacement: %+v", relinked)
 	}
-	move(owner.Token, target, cleared.UpdatedAt, 404)
+	move(owner.Token, target, note.UpdatedAt, 404)
 	if _, found, err := repo.UpdateCycle(ctx, entry.ID, nil, nil, 1); err != nil || found {
 		t.Fatal("stale tracker ID resolved after replacement", err)
 	}

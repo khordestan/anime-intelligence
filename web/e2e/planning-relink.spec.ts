@@ -53,7 +53,7 @@ test("correcting a Planning title reviews the exact destination and refreshed en
     await panel.getByRole("button", { name: target.title + " · 2025 · TV", exact: true }).click();
     await panel.getByRole("button", { name: "Back to search results" }).click();
     await panel.getByRole("button", { name: target.title + " · 2025 · TV", exact: true }).click();
-    await expect(panel.getByText(/Replace the empty Planning entry/)).toContainText(target.title);
+    await expect(panel.getByText(/Replace the Planning entry/)).toContainText(target.title);
     return panel;
   }
   const initial = await review();
@@ -63,11 +63,12 @@ test("correcting a Planning title reviews the exact destination and refreshed en
   await initial.getByRole("button", { name: "Cancel correction" }).click();
   await library.getByRole("button", { name: "Refresh", exact: true }).click();
   const next = await review();
+  await next.getByRole("checkbox", { name: "Keep my existing note, if any" }).check();
   await next.getByRole("button", { name: "Confirm planning title correction" }).click();
   await expect(library.getByRole("heading", { name: target.title, exact: true })).toBeVisible();
   await expect(library.getByRole("heading", { name: source.title, exact: true })).toHaveCount(0);
   expect(requests).toEqual([
     { targetAnimeId: target.id, expectedUpdatedAt: oldVersion },
-    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion },
+    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true },
   ]);
 });
