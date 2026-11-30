@@ -5,10 +5,11 @@ import { ApiClient, ApiError } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function PlanningRelink({ client, entryId, animeId, title, updatedAt, disabled, onSaved, onError }: {
+export default function PlanningRelink({ client, entryId, animeId, trackedAnimeIds, title, updatedAt, disabled, onSaved, onError }: {
   client: ApiClient;
   entryId: string;
   animeId: string;
+  trackedAnimeIds: ReadonlySet<string>;
   title: string;
   updatedAt: string;
   disabled: boolean;
@@ -82,7 +83,7 @@ export default function PlanningRelink({ client, entryId, animeId, title, update
               <label className="grow">
                 Find the intended title
                 <input value={query} maxLength={100} disabled={busy || disabled}
-                  onChange={event => setQuery(event.target.value)}
+                  onChange={event => { setQuery(event.target.value); setCandidates(null); setError(""); }}
                   className="mt-1 block w-full rounded-lg border border-white/10 bg-slate-950 p-2" />
               </label>
               <button type="submit" disabled={busy || disabled || !query.trim()} className="p-2 underline">Search titles</button>
@@ -92,8 +93,8 @@ export default function PlanningRelink({ client, entryId, animeId, title, update
             <ul className="mt-2 space-y-1">
               {candidates.map(candidate => (
                 <li key={candidate.id}>
-                  <button type="button" disabled={busy || disabled} onClick={() => setReview({ title: candidate, expectedUpdatedAt: updatedAt })} className="underline">
-                    {candidate.title}{candidate.releaseYear ? " · " + candidate.releaseYear : ""}{candidate.mediaType ? " · " + candidate.mediaType : ""}
+                  <button type="button" disabled={busy || disabled || trackedAnimeIds.has(candidate.id)} onClick={() => setReview({ title: candidate, expectedUpdatedAt: updatedAt })} className="underline">
+                    {candidate.title}{candidate.releaseYear ? " · " + candidate.releaseYear : ""}{candidate.mediaType ? " · " + candidate.mediaType : ""}{trackedAnimeIds.has(candidate.id) ? " · Already in library" : ""}
                   </button>
                 </li>
               ))}
@@ -103,6 +104,7 @@ export default function PlanningRelink({ client, entryId, animeId, title, update
             <div className="mt-2 text-slate-300">
               <p>Replace the empty Planning entry for <strong>{title}</strong> with a new Planning entry for <strong>{review.title.title}</strong>?</p>
               <button type="button" disabled={busy || disabled} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm planning title correction</button>
+              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-rose-200">{error}</p>}
