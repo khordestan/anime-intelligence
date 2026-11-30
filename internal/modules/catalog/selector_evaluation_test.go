@@ -21,7 +21,10 @@ func TestEvaluateTopicSelectorAbstentionAndRejectedModelOutput(t *testing.T) {
 		t.Fatalf("deterministic evaluation: %+v, %v", result, err)
 	}
 	if result.Model == nil || result.Model.Cases != 3 || result.Model.Exact != 2 ||
-		result.Model.Invalid != 1 || result.Model.Abstained != 1 || !result.Cases[2].InvalidModel || result.Cases[3].Model != nil {
+		result.Model.UnsupportedCases != 1 || result.Model.CorrectAbstentions != 1 || result.Model.Invalid != 1 || result.Model.Abstained != 1 || !result.Cases[2].InvalidModel || result.Cases[3].Model != nil {
 		t.Fatalf("replay evaluation: %+v", result)
+	}
+	if result.PairedDeterministic == nil || result.PairedDeterministic.Cases != 3 || result.PairedDeterministic.Exact != 3 {
+		t.Fatalf("paired baseline: %+v", result.PairedDeterministic)
 	}
 }
