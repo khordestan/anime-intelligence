@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   ingress:
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

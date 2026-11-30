@@ -255,5 +255,6 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reusable release archive verification against an explicitly approved commit
 - [x] Release bundle rehearsal checks the exact migration ledger against candidate source
 - [x] Rehearse prior API startup against the upgraded schema without database rollback
+- [x] Bounded ingress smoke-test requests and hosted job runtime
 - [x] Release rollout and application rollback runbook
 - [ ] Environment-specific deployment automation and operational rehearsal
