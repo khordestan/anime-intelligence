@@ -142,10 +142,7 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 			return
 		}
 	}
-	allowed := allAnalysisFields()
-	if scope.active() {
-		allowed = []string{"confirmedReleases", "upcomingSchedule"}
-	}
+	allowed := allowedAnalysisFields(scope)
 	var fields []string
 	var matched bool
 	if request.Topics != nil {
@@ -160,14 +157,7 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 			writeError(w, http.StatusBadRequest, "invalid_catalog_question", "Enter a question or choose topics")
 			return
 		}
-		fields, matched = selectAnalysisFields(*request.Question)
-		if scope.active() {
-			fields = slices.DeleteFunc(fields, func(field string) bool { return !slices.Contains(allowed, field) })
-			if len(fields) == 0 {
-				fields = allowed
-			}
-			matched = true
-		}
+		fields, matched = selectScopedAnalysisFields(*request.Question, scope, allowed)
 	}
 	for i, id := range request.AnimeIDs {
 		if !validUUID(id) {
@@ -324,6 +314,25 @@ func sharedAnalysisEvidence(items []catalogAnalysisTitle) []catalogSharedEvidenc
 		}
 	}
 	return shared
+}
+
+func allowedAnalysisFields(scope analysisReleaseScope) []string {
+	if scope.active() {
+		return []string{"confirmedReleases", "upcomingSchedule"}
+	}
+	return allAnalysisFields()
+}
+
+func selectScopedAnalysisFields(question string, scope analysisReleaseScope, allowed []string) ([]string, bool) {
+	fields, matched := selectAnalysisFields(question)
+	if !scope.active() {
+		return fields, matched
+	}
+	fields = slices.DeleteFunc(fields, func(field string) bool { return !slices.Contains(allowed, field) })
+	if len(fields) == 0 {
+		fields = allowed
+	}
+	return fields, true
 }
 
 func selectAnalysisFields(question string) ([]string, bool) {

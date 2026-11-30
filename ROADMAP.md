@@ -228,6 +228,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Offline analyst topic evaluation against reviewed judgments with recorded model output replay
 - [x] Loopback analyst quota and provider outcome metrics with fixed stage labels
 - [x] Paired offline model evaluation with a matched deterministic baseline and abstention diagnostics
+- [x] Offline selector evaluation with the catalog analyst’s runtime release scope rules
 - [ ] Representative model evaluation and deployment quota tuning
 
 ## Milestone 7 — Production readiness

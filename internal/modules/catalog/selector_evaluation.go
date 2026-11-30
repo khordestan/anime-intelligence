@@ -14,10 +14,11 @@ type SelectorEvaluationSuite struct {
 }
 
 type SelectorJudgment struct {
-	ID             string    `json:"id"`
-	Question       string    `json:"question"`
-	ExpectedFields []string  `json:"expectedFields"`
-	ModelFields    *[]string `json:"modelFields,omitempty"`
+	ID             string                `json:"id"`
+	Question       string                `json:"question"`
+	ExpectedFields []string              `json:"expectedFields"`
+	ReleaseScope   *analysisReleaseScope `json:"releaseScope,omitempty"`
+	ModelFields    *[]string             `json:"modelFields,omitempty"`
 }
 
 type SelectorCaseResult struct {
@@ -52,7 +53,6 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 	if suite.Version != 1 || len(suite.Cases) == 0 || len(suite.Cases) > 1000 {
 		return SelectorEvaluationReport{}, errors.New("expected a v1 selector suite with 1–1000 cases")
 	}
-	allowed := allAnalysisFields()
 	seen := map[string]bool{}
 	var report SelectorEvaluationReport
 	for i, item := range suite.Cases {
@@ -62,6 +62,14 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 			return SelectorEvaluationReport{}, fmt.Errorf("invalid judgment at case %d", i+1)
 		}
 		seen[item.ID] = true
+		var scope analysisReleaseScope
+		if item.ReleaseScope != nil {
+			scope = *item.ReleaseScope
+			if !scope.valid() || !scope.active() {
+				return SelectorEvaluationReport{}, fmt.Errorf("invalid release scope at case %d", i+1)
+			}
+		}
+		allowed := allowedAnalysisFields(scope)
 		expected, matched, valid := validateSelectedFields(allowed, item.ExpectedFields)
 		if !valid {
 			return SelectorEvaluationReport{}, fmt.Errorf("unknown or duplicate expected field at case %d", i+1)
@@ -69,7 +77,7 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 		if !matched {
 			expected = nil
 		}
-		deterministic, matched := selectAnalysisFields(item.Question)
+		deterministic, matched := selectScopedAnalysisFields(item.Question, scope, allowed)
 		if !matched {
 			deterministic = nil
 		}
