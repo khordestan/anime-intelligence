@@ -172,7 +172,9 @@ recovery objective.
 
 ## Synthetic physical recovery
 
-The recovery workflow also starts a disposable PostgreSQL 17 cluster with a private Unix socket and local WAL archive. It takes a physical base backup, commits a new marker, records a named recovery point and then deletes the markers. The recovered cluster replays the archived WAL to the named point. The check requires the post-backup marker to appear and the later deletion to be excluded.
+The recovery workflow starts a disposable PostgreSQL 17 cluster with a private Unix socket and local WAL archive. After taking a physical base backup, it writes a marker and switches WAL segments. In the next segment it commits a transaction that deletes a row from the base backup and inserts another marker, then records a named recovery point. It deletes the remaining markers after that point. The restored cluster must contain both post-backup markers and the original surviving marker. The pre-target deletion must be replayed and the post-target deletion must be excluded.
+
+Use the actual recovery point as the start of the production reconciliation window. A deletion committed after that point can be absent from the restored database even if the backup and WAL restore succeeded. Check the independent deletion and security-event inventory through the time writes were fenced, then reconcile those events before reopening.
 
 Run the drill locally with Docker and its PostgreSQL 17 image.
 
