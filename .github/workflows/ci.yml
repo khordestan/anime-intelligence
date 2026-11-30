@@ -212,6 +212,7 @@ jobs:
           psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000031_anime_redirects.up.sql
           psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000032_release_push.up.sql
           psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000033_reviewed_metadata_merge.up.sql
+          psql -h localhost -U anime -d anime_intelligence -v ON_ERROR_STOP=1 -f migrations/000034_catalog_merge_preview_dependencies.up.sql
       - name: Assert seeded data
         env:
           PGPASSWORD: anime_test_password
