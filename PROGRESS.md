@@ -1,6 +1,6 @@
 # Anime Intelligence implementation status
 
-Updated 2026-11-30 through [main at a7585c2](https://github.com/khordestan/anime-intelligence/commit/a7585c2). Use [ROADMAP.md](ROADMAP.md) for the full milestone checklist.
+Updated 2026-11-30 through [main at 23bde9d](https://github.com/khordestan/anime-intelligence/commit/23bde9d0772cf1ed74cc4719cfd5a3d3261b6948). Use [ROADMAP.md](ROADMAP.md) for the full milestone checklist.
 
 ## What works
 
@@ -25,7 +25,18 @@ Updated 2026-11-30 through [main at a7585c2](https://github.com/khordestan/anime
 
 ## Remaining roadmap work
 
-The verified checkpoint has 195 checked entries and 18 open entries. Remaining source work requires approved provider capabilities and retention terms, reviewed evidence and representative evaluation datasets. Operational work depends on an authorized target environment, delivery configuration, monitoring and backup infrastructure, representative traffic, and independent security review. Canonical merges involving dependent data still need conflict-handling and retraction rules.
+The verified checkpoint has **201 checked entries and 18 open entries**.
+
+| Milestone | Open | What is needed to close it |
+| --- | ---: | --- |
+| Identity and persistence | 2 | Target hosts, telemetry and alert receivers, secret access and rollout approval, and an authorized ingress for testing distributed abuse controls. |
+| Catalog and data platform | 6 | Provider-use and retention decisions, approved metadata and availability sources, reviewed real evidence and field judgments, target catalog SLOs and alert routing, and rules for preserving or retracting dependent data during merges. |
+| Release intelligence | 2 | Approved providers and discovery scope for synchronization, plus an authorized environment and consent for real email and browser delivery. |
+| Taste intelligence | 3 | A reviewed evidence and Global Essentials corpus, with representative held-out retrieval, Discovery and feedback judgments. |
+| AI and discovery | 1 | Representative analyst cases and judgments, approved provider configuration, and target deployment budgets for quota tuning. |
+| Production readiness | 4 | An authorized target with ingress, monitoring, backup and key infrastructure, an independent security review, approved recovery objectives and reconciliation records, and representative traffic for load and deployment rehearsals. |
+
+Canonical metadata merge previews now reject dependencies outside the approved observation transfer. The read-only inventory reports release, relationship, and private tracker conflicts as counts. It can inform the rules for preserving dependent records. The test and release workflows also verify migration rollback inventory, prior API startup on the upgraded schema, synthetic WAL replay and recovery timings, and session revocation and concurrent progress across a replacement replica.
 
 ## Next development priorities
 
