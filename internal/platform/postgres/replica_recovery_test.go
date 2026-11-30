@@ -110,4 +110,44 @@ func TestDashboardProgressRetryAfterReplicaResponseLoss(t *testing.T) {
 		t.Fatalf("fresh progress update failed: %d %v", status, err)
 	}
 	readProgress(2)
+
+	rejoinedDB, err := postgres.Open(ctx, runtimeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rejoinedDB.Close()
+	rejoined := httptest.NewServer(httpapi.NewPostgresRouter(logger, rejoinedDB))
+	defer rejoined.Close()
+	if status, _, err := call(rejoined, http.MethodGet, "/readyz", "", false); status != http.StatusOK || err != nil {
+		t.Fatalf("rejoined replica not ready: %d %v", status, err)
+	}
+
+	// Both replicas receive the same expected count after the replacement starts.
+	// Only one transaction should advance it.
+	type result struct {
+		status int
+		err    error
+	}
+	start := make(chan struct{})
+	results := make(chan result, 2)
+	for _, server := range []*httptest.Server{second, rejoined} {
+		go func() {
+			<-start
+			status, _, err := advance(server, 2)
+			results <- result{status, err}
+		}()
+	}
+	close(start)
+	statuses := map[int]int{}
+	for range 2 {
+		response := <-results
+		if response.err != nil {
+			t.Fatalf("concurrent progress update failed: %v", response.err)
+		}
+		statuses[response.status]++
+	}
+	if statuses[http.StatusOK] != 1 || statuses[http.StatusConflict] != 1 {
+		t.Fatalf("concurrent progress statuses: %v", statuses)
+	}
+	readProgress(3)
 }
