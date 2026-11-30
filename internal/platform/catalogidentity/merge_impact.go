@@ -232,6 +232,20 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		(SELECT successor, true FROM edges WHERE predecessor=$2
 		 UNION SELECT predecessor, false FROM edges WHERE successor=$2)
 	) shared_edges WHERE neighbor NOT IN ($1,$2)`},
+	{"continuity_links_matching_target_retractions", `WITH moved_edges AS (
+		SELECT CASE relation_type WHEN 'SEQUEL' THEN source_anime_id ELSE target_anime_id END AS predecessor,
+		       CASE relation_type WHEN 'SEQUEL' THEN target_anime_id ELSE source_anime_id END AS successor
+		FROM public.anime_relations
+		WHERE relation_type IN ('SEQUEL','PREQUEL')
+		  AND (source_anime_id=$1 OR target_anime_id=$1)
+		  AND source_anime_id<>$2 AND target_anime_id<>$2
+	)
+	SELECT count(*) FROM public.catalog_continuity_retractions r
+	WHERE (r.prequel_id=$2 OR r.sequel_id=$2) AND EXISTS (
+		SELECT 1 FROM moved_edges e
+		WHERE (e.predecessor=$1 AND r.prequel_id=$2 AND r.sequel_id=e.successor)
+		   OR (e.successor=$1 AND r.sequel_id=$2 AND r.prequel_id=e.predecessor)
+	)`},
 	{"outgoing_relation_collisions", `SELECT count(*) FROM public.anime_relations a
 		JOIN public.anime_relations b USING(target_anime_id,relation_type)
 		WHERE a.source_anime_id=$1 AND b.source_anime_id=$2`},

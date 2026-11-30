@@ -87,7 +87,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed release-year/quarter/format/episode-total choices with atomic projection and retained-episode conflict checks
 - [x] Reviewed title/native-name/synopsis/display-status choices with primary-only announcement baselines
 - [x] Reviewed unused provider-link retraction with dependency checks, immutable audit and import resurrection fence
-- [x] Read-only canonical merge impact inventory for dependencies and aggregate collisions, including differences in owner notes, ratings, progress, watch status, and viewing cycles, plus incoming and outgoing relation collisions and equivalent prequel/sequel links
+- [x] Read-only canonical merge impact inventory for dependencies and aggregate collisions, including differences in owner notes, ratings, progress, watch status, and viewing cycles, plus incoming and outgoing relation collisions and equivalent prequel/sequel links or links blocked by target retractions
 - [x] Reviewed canonical placeholder merge with exact identity transfer and public ID redirects
 - [x] Public field comparisons in canonical merge impact reviews
 - [x] Canonical merge inventory of retained provider relation claims before edge resolution
