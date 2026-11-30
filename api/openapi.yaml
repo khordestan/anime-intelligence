@@ -459,7 +459,7 @@ paths:
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }
         "404": { description: Owned source entry or canonical destination absent }
-        "409": { description: Stale or ineligible source or destination already tracked }
+        "409": { description: Stale or ineligible source, destination already tracked, or incompatible destination episode total }
   /api/v1/tracker/{id}/rewatches:
     parameters:
       - in: path
