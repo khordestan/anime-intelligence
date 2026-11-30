@@ -42,7 +42,7 @@ GET /api/v1/recommendations/dismissals lists the verified caller's hidden titles
 
 Run `go run ./cmd/evaluate-discovery -k=10 < suite.json` with a version 1 suite. A case has an `id`, `knownFeatures` from its fixture library, candidate IDs and current eligible positive `features`, and independently judged `relevant` candidate IDs. Set `excluded` on tracked or hidden candidates and supply an optional `feature` to match a Discovery filter.
 
-Coverage ranks all eligible titles by positive feature count. Unfamiliar mode ranks titles by the number of features absent from the fixture library and omits titles with zero unfamiliar features. Both break ties by candidate ID and use the same judged relevant set to compute recall, rank and fill metrics. Use synthetic or approved fixtures. Representative evaluation still needs independent held-out judgments and a catalog with enough reviewed coverage.
+Coverage ranks all eligible titles by positive feature count. Unfamiliar mode ranks titles by the number of features absent from the fixture library and omits titles with zero unfamiliar features. Both break ties by candidate ID and use the same judged relevant set to compute recall, rank and fill metrics. The report also gives means and case counts for fixtures with and without known library features. A library may contain titles without eligible evidence, so a case without known features can represent an empty library or a populated library without reviewed features. Use synthetic or approved fixtures. Representative evaluation still needs independent held-out judgments and a catalog with enough reviewed coverage.
 
 ## Discovery
 
