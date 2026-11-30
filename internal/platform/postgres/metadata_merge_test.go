@@ -101,11 +101,14 @@ func TestReviewedMetadataMergeBindsObservationAndPreservesAuthority(t *testing.T
 	if _, _, err := review(reviewer, current, []string{mapping}, true); err == nil || !strings.Contains(err.Error(), "dependent records") {
 		t.Fatalf("private dependency did not refuse the merge: %v", err)
 	}
-	if got := preview(); got != current {
-		t.Fatal("failed merges changed or removed the source observation")
+	if _, _, err := review(reviewer, "", []string{}, false); err == nil || !strings.Contains(err.Error(), "dependent records") {
+		t.Fatalf("preview missed a private dependency: %v", err)
 	}
 	if removed, err := repo.Remove(ctx, planned.ID); err != nil || !removed {
 		t.Fatal("fixture removal", err)
+	}
+	if got := preview(); got != current {
+		t.Fatal("failed merges changed or removed the source observation")
 	}
 	for range 2 {
 		ids, digest, err := review(reviewer, current, []string{mapping}, true)
