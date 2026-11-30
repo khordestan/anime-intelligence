@@ -238,7 +238,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Browser delivery configuration gauge and inactive alert for disabled marked workers
 - [ ] Production ingress configuration, independent security review and broader observability
 - [x] Synthetic PostgreSQL logical restore/key recovery and offline credential-fencing CI drill
-- [x] Isolated PostgreSQL physical base backup and archived WAL restore to a named recovery point
+- [x] Isolated PostgreSQL physical base backup and archived WAL restore across segments to a named recovery point, verifying deletion replay
 - [ ] Real backup/key storage, post-snapshot deletion/security reconciliation, PITR and recovery objectives
 - [x] Synthetic PostgreSQL release backlog bursts, isolation and overlapping franchise-path performance test
 - [x] Concurrent synthetic HTTP catalog and private library workload with atomic progress retry checks

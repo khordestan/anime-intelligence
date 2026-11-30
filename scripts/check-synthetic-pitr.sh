@@ -37,16 +37,20 @@ query() {
   psql -X -A -t -q -v ON_ERROR_STOP=1 -c "$1"
 }
 query "CREATE TABLE synthetic_recovery_marker (state text PRIMARY KEY)"
-query "INSERT INTO synthetic_recovery_marker VALUES ('before-base-backup')"
+query "INSERT INTO synthetic_recovery_marker VALUES ('before-base-backup'), ('deleted-before-recovery-point')"
 pg_basebackup -w -D "$restore_dir" -X stream
 query "INSERT INTO synthetic_recovery_marker VALUES ('after-base-backup')"
+first_segment=$(query "SELECT pg_walfile_name(pg_switch_wal())")
+query "BEGIN; DELETE FROM synthetic_recovery_marker WHERE state='deleted-before-recovery-point'; INSERT INTO synthetic_recovery_marker VALUES ('after-wal-switch'); COMMIT"
 target_segment=$(query "SELECT pg_walfile_name(pg_create_restore_point('synthetic-before-deletion'))")
 query "DELETE FROM synthetic_recovery_marker; INSERT INTO synthetic_recovery_marker VALUES ('after-recovery-point')"
 query "SELECT pg_switch_wal()" >/dev/null
+test "$first_segment" != "$target_segment"
 for attempt in {1..20}; do
-  if [[ -s "$archive/$target_segment" ]]; then break; fi
+  if [[ -s "$archive/$first_segment" && -s "$archive/$target_segment" ]]; then break; fi
   sleep 1
 done
+test -s "$archive/$first_segment"
 test -s "$archive/$target_segment"
 test "$(query 'SELECT state FROM synthetic_recovery_marker')" = 'after-recovery-point'
 pg_ctl -D "$source_dir" -w -t 20 stop >/dev/null
@@ -64,6 +68,6 @@ for attempt in {1..20}; do
   sleep 1
 done
 test "$(query 'SELECT pg_is_in_recovery()')" = f
-test "$(query 'SELECT state FROM synthetic_recovery_marker ORDER BY state')" = $'after-base-backup\nbefore-base-backup'
+test "$(query 'SELECT state FROM synthetic_recovery_marker ORDER BY state')" = $'after-base-backup\nafter-wal-switch\nbefore-base-backup'
 pg_ctl -D "$restore_dir" -w -t 20 stop >/dev/null
 echo 'Recovered archived PostgreSQL changes to the named point.'
