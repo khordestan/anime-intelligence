@@ -23,7 +23,7 @@ func run() error {
 	sideStory := flag.Bool("retain-side-story", false, "review transfer of one approved side story link")
 	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
-	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve one original published release event")
+	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve original published release events")
 	expectedScheduleDigest := flag.String("expected-schedule-digest", "", "schedule digest from review preview")
 	expectedRelationDigest := flag.String("expected-relation-digest", "", "relation digest from side story preview")
 	expectedDigest := flag.String("expected-metadata-digest", "", "observation digest from metadata preview")
@@ -64,6 +64,7 @@ func run() error {
 	var relationID, archivedRelationID, scheduleID *string
 	var scheduleIDs []pgtype.UUID
 	var eventID *string
+	var eventIDs []pgtype.UUID
 	if *metadata {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest FROM public.review_catalog_metadata_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest); err != nil {
@@ -75,9 +76,9 @@ func run() error {
 			return err
 		}
 	} else if *publishedRelease {
-		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_id::text,schedule_digest,schedule_ids,event_id::text
-			FROM public.review_catalog_schedule_event_merge($1,$2,$3,$4,$5,$6,true,true)`,
-			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleID, &scheduleDigest, &scheduleIDs, &eventID); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_id::text,schedule_digest,schedule_ids,event_id::text,event_ids
+			FROM public.review_catalog_schedule_events_merge($1,$2,$3,$4,$5,$6,true,true)`,
+			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleID, &scheduleDigest, &scheduleIDs, &eventID, &eventIDs); err != nil {
 			return err
 		}
 	} else if schedule {
@@ -102,7 +103,8 @@ func run() error {
 		ScheduleDigest     string        `json:"scheduleDigest,omitempty"`
 		ScheduleIDs        []pgtype.UUID `json:"scheduleIds,omitempty"`
 		EventID            *string       `json:"eventId,omitempty"`
-	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID})
+		EventIDs           []pgtype.UUID `json:"eventIds,omitempty"`
+	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs})
 }
 
 func main() {

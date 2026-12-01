@@ -23,3 +23,5 @@ GRANT EXECUTE ON FUNCTION review_catalog_schedule_history_merge(uuid, uuid, uuid
   TO anime_catalog_merge_reviewer;
 GRANT EXECUTE ON FUNCTION review_catalog_schedule_event_merge(uuid, uuid, uuid[], text, text, boolean, boolean, boolean)
   TO anime_catalog_merge_reviewer;
+GRANT EXECUTE ON FUNCTION review_catalog_schedule_events_merge(uuid, uuid, uuid[], text, text, boolean, boolean, boolean)
+  TO anime_catalog_merge_reviewer;
