@@ -4,6 +4,7 @@ test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
 
 async function mockCalendar(page: Page, hold = false) {
   let issued = 0, blocked = false;
+  const detailRequests: string[] = [];
   let release = () => {};
   const windows: { from: string | null; days: string | null }[] = [];
   await page.route("http://localhost:8080/api/v1**", async route => {
@@ -16,6 +17,13 @@ async function mockCalendar(page: Page, hold = false) {
     if (path === "/auth/login") { const id = String(++issued); return respond({ token: id.padStart(43,"a"), user: { id, email: request.postDataJSON().email, emailVerified: true }, expiresAt: new Date(Date.now()+86_400_000).toISOString() }); }
     if (path === "/auth/logout") return route.fulfill({ status: 204, headers });
     if (path === "/anime" || path === "/tracker") return respond({ items: [] });
+    if (path === "/anime/synthetic/details") {
+      detailRequests.push(path);
+      return respond({
+        anime: { id: "synthetic", title: "Synthetic Followed Schedule", mediaType: "TV", episodeCountKnown: false },
+        genres: ["Synthetic genre"], studios: [], tags: [], synonyms: [], relations: [], episodes: [],
+      });
+    }
     if (path === "/calendar") {
       const from = url.searchParams.get("from")!, days = url.searchParams.get("days")!;
       windows.push({ from, days });
@@ -26,7 +34,7 @@ async function mockCalendar(page: Page, hold = false) {
     }
     return route.fulfill({ status: 404, headers, contentType: "application/json", body: "{}" });
   });
-  return { windows, blocked: () => blocked, release: () => release() };
+  return { windows, detailRequests, blocked: () => blocked, release: () => release() };
 }
 async function login(page: Page, email: string) {
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -42,6 +50,13 @@ test("follow calendar labels predictions and applies bounded date controls", asy
   await expect(panel.getByText("Synthetic Followed Schedule · Episode 2 · SUB", { exact: true })).toBeVisible();
   await expect(panel.getByText(/Unconfirmed · Revision 3/)).toBeVisible();
   await expect(panel.getByText("Source: synthetic-provider", { exact: true })).toBeVisible();
+  expect(api.detailRequests).toEqual([]);
+  await panel.getByRole("button", { name: "View catalog details Synthetic Followed Schedule", exact: true }).click();
+  const details = panel.getByRole("region", { name: "Catalog details Synthetic Followed Schedule", exact: true });
+  await expect(details.getByText("Genres: Synthetic genre", { exact: true })).toBeVisible();
+  expect(api.detailRequests).toEqual(["/anime/synthetic/details"]);
+  await details.getByRole("button", { name: "Close catalog details", exact: true }).click();
+  await expect(details).toHaveCount(0);
   await panel.getByLabel("Calendar start date (UTC)", { exact: true }).fill("2026-12-01");
   await panel.getByRole("button", { name: "Refresh followed schedules", exact: true }).click();
   await expect(panel.getByText("Window: 2026-12-01 to 2026-12-15 (end exclusive, UTC). Schedule times use your device time zone.")).toBeVisible();

@@ -665,7 +665,7 @@ export default function Home() {
       {mode === "postgres" && session?.user.emailVerified && (
         <ReleaseAlerts key={`release-alerts:${session.user.id}`} client={client} library={library} onError={handleError} />
       )}
-      {mode === "postgres" && session?.user.emailVerified && <ReleaseCalendar key={`calendar:${session.user.id}`} client={client} onError={handleError} />}
+      {mode === "postgres" && session?.user.emailVerified && <ReleaseCalendar key={`calendar:${session.user.id}`} client={client} onError={handleError} assistedAnalysis={assistedAnalysisAvailable} />}
       {essentialsAvailable && <GlobalEssentials baseURL={API} />}
       {mode === "postgres" && session?.user.emailVerified && <PersonalMatches key={`matches:${session.user.id}`} client={client} onError={handleError} onLibraryChange={refresh} />}
       <section className="mt-8 grid gap-4 sm:grid-cols-3">
