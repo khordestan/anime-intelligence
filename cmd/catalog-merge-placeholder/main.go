@@ -55,15 +55,15 @@ func run() error {
 	}
 	var found []pgtype.UUID
 	var observationDigest, relationDigest string
-	var relationID *string
+	var relationID, archivedRelationID *string
 	if *metadata {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest FROM public.review_catalog_metadata_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest); err != nil {
 			return err
 		}
 	} else if *sideStory {
-		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_id::text,relation_digest FROM public.review_catalog_side_story_merge($1,$2,$3,$4,$5,$6)`,
-			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationID, &relationDigest); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_id::text,relation_digest,archived_relation_id::text FROM public.review_catalog_side_story_merge_plan($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationID, &relationDigest, &archivedRelationID); err != nil {
 			return err
 		}
 	} else if err := conn.QueryRow(ctx, `SELECT public.review_catalog_placeholder_merge($1,$2,$3,$4,$5)`,
@@ -71,14 +71,15 @@ func run() error {
 		return err
 	}
 	return json.NewEncoder(os.Stdout).Encode(struct {
-		Retired           string        `json:"retiredId"`
-		Survivor          string        `json:"survivorId"`
-		MappingIDs        []pgtype.UUID `json:"mappingIds"`
-		Applied           bool          `json:"applied"`
-		ObservationDigest string        `json:"observationDigest,omitempty"`
-		RelationID        *string       `json:"relationId,omitempty"`
-		RelationDigest    string        `json:"relationDigest,omitempty"`
-	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest})
+		Retired            string        `json:"retiredId"`
+		Survivor           string        `json:"survivorId"`
+		MappingIDs         []pgtype.UUID `json:"mappingIds"`
+		Applied            bool          `json:"applied"`
+		ObservationDigest  string        `json:"observationDigest,omitempty"`
+		RelationID         *string       `json:"relationId,omitempty"`
+		RelationDigest     string        `json:"relationDigest,omitempty"`
+		ArchivedRelationID *string       `json:"archivedRelationId,omitempty"`
+	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID})
 }
 
 func main() {
