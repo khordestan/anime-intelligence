@@ -67,6 +67,12 @@ Migration 000033 adds an operator mode for two active titles with identical publ
 
 Use the same command with `-retain-metadata` to preview the mapping IDs and observation digest. With migration 000034, the preview checks for retired-title dependencies outside the approved observation and mapping transfer. If it refuses the merge, use the separate impact inventory to identify which dependency counts need review. Add `-apply`, the repeated preview mapping IDs and `-expected-metadata-digest=<digest>` to apply the matching review. The transaction moves both copies of the observation and exact mappings, records the redirect and digest, and rolls back when the existing merge checks find any remaining retired-title dependencies. Reapply the dedicated merge reviewer grants after migrating.
 
+### Preserve a reviewed side-story link
+
+Migration 000035 adds a merge mode for identical public titles when the retired title has exactly one approved provider-backed side-story relation. The command keeps the relation ID, provider attribution, and confidence. It refuses overlapping provider slots, duplicate or self-referential links, and other dependencies, including retained provider claims or continuity review records that would need a separate decision.
+
+Reapply the dedicated merge reviewer grants. Preview with `catalog-merge-placeholder -retain-side-story -retired=<id> -survivor=<id> -reference=<public-review>`. Review the returned mapping IDs, relation ID, and relation digest. Apply with `-apply`, the repeated mapping IDs, and `-expected-relation-digest=<digest>`. The transaction rechecks the digest and conflicts, updates the relation endpoint, and records the redirect and relation evidence together. Replaying the same review returns the recorded result.
+
 ## Correct a Planning entry
 
 A verified account can correct its own first-pass Planning entry by selecting the intended canonical title and reviewing the replacement. The operation uses the current entry version and creates a fresh entry ID, so stale controls for the original title cannot change the destination. It applies only to entries without current scores or archived passes. The owner can explicitly carry over an existing note and recorded episode progress during review. A nonzero count or exact selection requires a known destination episode total that covers it. Exact selections keep their episode numbers. The workflow changes a private Planning entry, while provider mappings and canonical merge reviews use the operator tools above.
