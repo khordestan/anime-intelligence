@@ -93,14 +93,21 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 	if err != nil || len(library) != 1 {
 		t.Fatal("read updated source", err)
 	}
+	queueExec(t, admin, "UPDATE watch_progress SET total_episodes=11 WHERE user_id=$1 AND anime_id=$2", owner.User.ID, source)
 	version := library[0].UpdatedAt
 	move(owner.Token, target, version, 409, "keepNote")
 	queueExec(t, admin, "UPDATE anime SET episode_count=10 WHERE id=$1", target)
 	move(owner.Token, target, version, 409, "keepNote", "keepProgress")
 	queueExec(t, admin, "UPDATE anime SET episode_count=NULL WHERE id=$1", target)
 	move(owner.Token, target, version, 409, "keepNote", "keepProgress")
+	queueExec(t, admin, "UPDATE anime SET episode_count=12 WHERE id=$1", target)
+	move(owner.Token, target, version, 409, "keepNote", "keepProgress")
 	queueExec(t, admin, "UPDATE anime SET episode_count=11 WHERE id=$1", target)
 	relinked := move(owner.Token, target, version, 200, "keepNote", "keepProgress")
+	var storedTotal int
+	if err := admin.QueryRow(ctx, "SELECT total_episodes FROM watch_progress WHERE user_id=$1 AND anime_id=$2", owner.User.ID, target).Scan(&storedTotal); err != nil || storedTotal != 11 {
+		t.Fatalf("replacement lost stored episode total: %d %v", storedTotal, err)
+	}
 	progress, found, err := repo.EpisodeProgress(ctx, relinked.ID)
 	if err != nil || !found || progress.Mode != "EXACT" || len(progress.Numbers) != 2 || progress.Numbers[0] != 2 || progress.Numbers[1] != 11 {
 		t.Fatalf("replacement lost exact progress: %+v %v", progress, err)

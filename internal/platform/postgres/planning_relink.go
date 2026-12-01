@@ -46,16 +46,16 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	var destination, canMove bool
 	var count int
 	var numbers []int32
-	var destinationTotal *int
+	var destinationTotal, storedTotal *int
 	err = tx.QueryRow(ctx, `SELECT a.id IS NOT NULL,a.episode_count,COALESCE(p.episodes_watched,0),p.watched_episode_numbers,
-		p.total_episodes IS NULL
-		AND NOT EXISTS(SELECT 1 FROM watch_progress WHERE user_id=$1 AND anime_id=$3)
+		p.total_episodes,
+		NOT EXISTS(SELECT 1 FROM watch_progress WHERE user_id=$1 AND anime_id=$3)
 		AND NOT EXISTS(SELECT 1 FROM watch_cycles WHERE user_id=$1 AND anime_id=$2)
 		AND NOT EXISTS(SELECT 1 FROM user_ratings WHERE user_id=$1 AND anime_id IN ($2,$3))
 		FROM (SELECT $3::uuid AS target_id) target
 		LEFT JOIN anime a ON a.id=target.target_id
 		LEFT JOIN watch_progress p ON p.user_id=$1 AND p.anime_id=$2`,
-		owner.ID, source, targetAnimeID).Scan(&destination, &destinationTotal, &count, &numbers, &canMove)
+		owner.ID, source, targetAnimeID).Scan(&destination, &destinationTotal, &count, &numbers, &storedTotal, &canMove)
 	if err != nil {
 		return store.Entry{}, true, err
 	}
@@ -66,11 +66,12 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	if len(numbers) > 0 {
 		highestEpisode = int(numbers[len(numbers)-1])
 	}
-	if !canMove || (!keepProgress && (count != 0 || numbers != nil)) {
+	if !canMove || (!keepProgress && (count != 0 || numbers != nil || storedTotal != nil)) {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
 	}
 
-	if highestEpisode > 0 && (destinationTotal == nil || highestEpisode > *destinationTotal) {
+	if (highestEpisode > 0 && (destinationTotal == nil || highestEpisode > *destinationTotal)) ||
+		(storedTotal != nil && (destinationTotal == nil || *storedTotal != *destinationTotal)) {
 		return store.Entry{}, true, ErrPlanningRelinkProgress
 	}
 
@@ -84,8 +85,8 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	if err != nil {
 		return store.Entry{}, true, err
 	}
-	progress, err := tx.Exec(ctx, `INSERT INTO watch_progress(user_id,anime_id,episodes_watched,watched_episode_numbers)
-		VALUES($1,$2,$3,$4) ON CONFLICT(user_id,anime_id) DO NOTHING`, owner.ID, targetAnimeID, count, numbers)
+	progress, err := tx.Exec(ctx, `INSERT INTO watch_progress(user_id,anime_id,episodes_watched,watched_episode_numbers,total_episodes)
+		VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,anime_id) DO NOTHING`, owner.ID, targetAnimeID, count, numbers, storedTotal)
 	if err != nil {
 		return store.Entry{}, true, err
 	}
