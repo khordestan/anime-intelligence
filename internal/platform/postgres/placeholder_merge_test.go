@@ -372,3 +372,75 @@ func TestReviewedPredictionMergePreservesUnpublishedSchedule(t *testing.T) {
 		t.Fatalf("prediction audit may be removed by downgrade: %v", err)
 	}
 }
+
+func TestReviewedPredictionHistoryPreservesEveryRevision(t *testing.T) {
+	_, owner, _, runtimeDSN := testDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000111"
+	const survivor = "30000000-0000-4000-8000-000000000112"
+	const first = "30000000-0000-4000-8000-000000000113"
+	const latest = "30000000-0000-4000-8000-000000000114"
+	const mapping = "30000000-0000-4000-8000-000000000115"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-prediction-history','Synthetic history',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-prediction-history','reviewed-synthetic-id')`, mapping, retired)
+	queueExec(t, owner, `INSERT INTO airing_schedule(id,anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
+		SELECT rows.id::uuid,$3,1,'SUB','2026-12-10T00:00:00Z'::timestamptz+rows.revision*interval '1 hour','SCHEDULED',s.id,rows.revision
+		FROM (VALUES($1::text,1),($2::text,2)) rows(id,revision)
+		CROSS JOIN data_sources s WHERE s.provider_key='synthetic-prediction-history'`, first, latest, retired)
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		var ids []string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_id::text,schedule_digest,ARRAY(SELECT unnest(schedule_ids)::text)
+			FROM public.review_catalog_prediction_history_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/history',$5)`,
+			retired, survivor, []string{mapping}, expected, apply).Scan(&id, &digest, &ids)
+		if err == nil && (id != latest || len(ids) != 2 || ids[0] != first || ids[1] != latest) {
+			t.Fatalf("unexpected schedule history: latest=%q revisions=%v", id, ids)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "UPDATE airing_schedule SET revision=3 WHERE id=$1", latest)
+	if _, err := review("", false); err == nil {
+		t.Fatal("gapped revision history accepted")
+	}
+	queueExec(t, owner, "UPDATE airing_schedule SET revision=2 WHERE id=$1", latest)
+	queueExec(t, owner, "UPDATE airing_schedule SET source_id=NULL WHERE id=$1", first)
+	if _, err := review("", false); err == nil {
+		t.Fatal("a revision with missing authority accepted")
+	}
+	queueExec(t, owner, `UPDATE airing_schedule SET
+		source_id=(SELECT id FROM data_sources WHERE provider_key='synthetic-prediction-history'),
+		scheduled_at=scheduled_at+interval '30 minutes' WHERE id=$1`, first)
+	if _, err := review(digest, true); err == nil {
+		t.Fatal("stale first revision accepted")
+	}
+	digest, err = review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var moved int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM airing_schedule
+		WHERE anime_id=$1 AND ((id=$2 AND revision=1) OR (id=$3 AND revision=2))`, survivor, first, latest).Scan(&moved); err != nil || moved != 2 {
+		t.Fatalf("moved prediction revisions: %d %v", moved, err)
+	}
+	down, err := os.ReadFile("../../../migrations/000039_reviewed_prediction_history.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("prediction history audit may be removed by downgrade: %v", err)
+	}
+}

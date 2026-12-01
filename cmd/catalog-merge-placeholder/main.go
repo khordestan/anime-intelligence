@@ -21,7 +21,7 @@ func run() error {
 	apply := flag.Bool("apply", false, "apply the reviewed merge")
 	metadata := flag.Bool("retain-metadata", false, "review transfer of one matching approved observation")
 	sideStory := flag.Bool("retain-side-story", false, "review transfer of one approved side story link")
-	prediction := flag.Bool("retain-prediction", false, "review transfer of one unpublished schedule prediction")
+	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	expectedScheduleDigest := flag.String("expected-schedule-digest", "", "schedule digest from prediction preview")
 	expectedRelationDigest := flag.String("expected-relation-digest", "", "relation digest from side story preview")
 	expectedDigest := flag.String("expected-metadata-digest", "", "observation digest from metadata preview")
@@ -59,6 +59,7 @@ func run() error {
 	var found []pgtype.UUID
 	var observationDigest, relationDigest, scheduleDigest string
 	var relationID, archivedRelationID, scheduleID *string
+	var scheduleIDs []pgtype.UUID
 	if *metadata {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest FROM public.review_catalog_metadata_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest); err != nil {
@@ -70,8 +71,8 @@ func run() error {
 			return err
 		}
 	} else if *prediction {
-		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_id::text,schedule_digest FROM public.review_catalog_prediction_merge($1,$2,$3,$4,$5,$6)`,
-			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleID, &scheduleDigest); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_id::text,schedule_digest,schedule_ids FROM public.review_catalog_prediction_history_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleID, &scheduleDigest, &scheduleIDs); err != nil {
 			return err
 		}
 	} else if err := conn.QueryRow(ctx, `SELECT public.review_catalog_placeholder_merge($1,$2,$3,$4,$5)`,
@@ -89,7 +90,8 @@ func run() error {
 		ArchivedRelationID *string       `json:"archivedRelationId,omitempty"`
 		ScheduleID         *string       `json:"scheduleId,omitempty"`
 		ScheduleDigest     string        `json:"scheduleDigest,omitempty"`
-	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest})
+		ScheduleIDs        []pgtype.UUID `json:"scheduleIds,omitempty"`
+	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs})
 }
 
 func main() {
