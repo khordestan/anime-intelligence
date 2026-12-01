@@ -69,9 +69,11 @@ Use the same command with `-retain-metadata` to preview the mapping IDs and obse
 
 ### Preserve a reviewed side-story link
 
-Migration 000035 adds a merge mode for identical public titles when the retired title has exactly one approved provider-backed side-story relation. The command keeps the relation ID, provider attribution, and confidence. It refuses overlapping provider slots, duplicate or self-referential links, and other dependencies, including retained provider claims or continuity review records that would need a separate decision.
+Migration 000035 adds a merge mode for identical public titles when the retired title has exactly one approved provider-backed side-story relation. The command keeps the relation ID, provider attribution, and confidence. It refuses overlapping provider slots, conflicting or self-referential links, and other dependencies, including retained provider claims or continuity review records that would need a separate decision.
 
 Reapply the dedicated merge reviewer grants. Preview with `catalog-merge-placeholder -retain-side-story -retired=<id> -survivor=<id> -reference=<public-review>`. Review the returned mapping IDs, relation ID, and relation digest. Apply with `-apply`, the repeated mapping IDs, and `-expected-relation-digest=<digest>`. The transaction rechecks the digest and conflicts, updates the relation endpoint, and records the redirect and relation evidence together. Replaying the same review returns the recorded result.
+
+Migration 000036 also accepts a matching side-story link already on the survivor when its provider, confidence, and other relation facts are identical. Review both links before applying. The preview returns the ID of the link that will remain, and the digest binds both records. Apply keeps the survivor’s link and stores a snapshot of the removed duplicate in the redirect audit. Any foreign key to the relation table blocks duplicate removal.
 
 ## Correct a Planning entry
 
