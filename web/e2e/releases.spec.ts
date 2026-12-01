@@ -11,7 +11,7 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
   const calls: { path: string; query: string; method: string; token: string; body: unknown }[] = [];
   const follows = new Map<string, { animeId: string; title: string; track: string; scope?: string; scheduleNotices?: boolean }[]>();
   const emailConsent = new Map<string, string | null>();
-  const notices = new Map<string, { id: string; title: string; body: string; createdAt: string; readAt?: string }[]>();
+  const notices = new Map<string, { id: string; title: string; body: string; createdAt: string; readAt?: string; animeId?: string; animeTitle?: string }[]>();
   await page.route("http://localhost:8080/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -31,7 +31,7 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
       const id = String(++issued);
       const token = id.padStart(43, "a");
       follows.set(token, pagedFollows && issued === 1 ? [{ animeId: anime, title: "Synthetic Release Sky", track: "DUB", scope: "FRANCHISE" }] : []);
-      notices.set(token, issued === 1 ? [{ id: "notice-one", title: "New episode released", body: "Private synthetic release for account one", createdAt: new Date().toISOString() }] : []);
+      notices.set(token, issued === 1 ? [{ id: "notice-one", animeId: anime, animeTitle: "Synthetic Release Sky", title: "New episode released", body: "Private synthetic release for account one", createdAt: new Date().toISOString() }] : []);
       if (typedNotices && issued === 1) notices.get(token)?.push({
         id: "notice-schedule", title: "Release delayed", body: "Synthetic reviewed delay", createdAt: new Date().toISOString(),
       });
@@ -39,6 +39,10 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
     }
     if (!follows.has(token)) return respond({ error: "unauthorized" }, 401);
     if (path === "/auth/logout") return route.fulfill({ status: 204, headers });
+    if (path === "/anime/" + anime + "/details") return respond({
+      anime: { id: anime, title: "Synthetic Release Sky", mediaType: "TV" },
+      genres: [], studios: [], synonyms: [], tags: [], externalIds: [], relations: [],
+    });
     if (path === "/tracker") return respond({ items: [{ id: "entry", animeId: anime, title: "Synthetic Release Sky", watchStatus: "WATCHING", episodesWatched: 1 }] });
     if (path === "/releases/email-consent") {
       if (request.method() === "PUT") {
@@ -116,6 +120,11 @@ test("release subscriptions, tracks, read state and account reset", async ({ pag
   const panel = page.getByRole("region", { name: "Release alerts", exact: true });
   await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
   await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+  await panel.getByRole("button", { name: "View catalog details Synthetic Release Sky" }).click();
+  const catalog = panel.getByRole("region", { name: "Catalog details Synthetic Release Sky" });
+  await expect(catalog.getByRole("heading", { name: "Synthetic Release Sky", exact: true })).toBeVisible();
+  expect(api.calls.some(call => call.path === "/anime/" + anime + "/details")).toBe(true);
+  await catalog.getByRole("button", { name: "Close catalog details" }).click();
   await panel.getByLabel("Release track Synthetic Release Sky", { exact: true }).selectOption("DUB");
   await panel.getByLabel("Release scope Synthetic Release Sky", { exact: true }).selectOption("FRANCHISE");
   await panel.getByRole("checkbox", { name: "Schedule changes and cancellations Synthetic Release Sky", exact: true }).check();

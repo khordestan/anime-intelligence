@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClient, ApiError } from "../lib/api";
+import CatalogDetails from "./catalog-details";
 import ProviderCredit from "./provider-credit";
 import ReleaseEmailSettings from "./release-email-settings";
 import ReleasePushSettings from "./release-push-settings";
 
 type Follow = { animeId: string; title: string; track: string; scope?: "ANIME" | "FRANCHISE"; scheduleNotices?: boolean; createdAt: string };
 type FollowPage = { items: Follow[]; nextCursor?: string };
-type Notice = { id: string; title: string; body: string; createdAt: string; readAt?: string; provider?: string };
+type Notice = { id: string; title: string; body: string; createdAt: string; readAt?: string; provider?: string; animeId?: string; animeTitle?: string };
 type NoticeKind = "" | "release" | "announcement" | "schedule";
 const tracks = ["SUB", "DUB", "RAW", "UNKNOWN", "ALL"];
 
@@ -292,6 +293,9 @@ export default function ReleaseAlerts({ client, library, onError }: {
               {notice.provider === "tvmaze" ? <ProviderCredit provider="tvmaze" /> : "Source: " + notice.provider}
             </p>}
             <p className="mt-1 text-xs text-slate-500">{new Date(notice.createdAt).toLocaleString()}</p>
+            {notice.animeId && notice.animeTitle && <div className="mt-2">
+              <CatalogDetails key={notice.animeId} client={client} id={notice.animeId} title={notice.animeTitle} onError={onError} />
+            </div>}
             {!notice.readAt && <button disabled={busy} onClick={() => void mutate("/notifications/" + notice.id + "/read", "PATCH")}
               className="mt-2 text-xs underline disabled:opacity-50">Mark as read</button>}
           </li>)}
