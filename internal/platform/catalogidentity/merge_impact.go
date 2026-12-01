@@ -252,6 +252,14 @@ var mergeConflictQueries = []struct{ kind, query string }{
 	{"incoming_relation_collisions", `SELECT count(*) FROM public.anime_relations a
 		JOIN public.anime_relations b USING(source_anime_id,relation_type)
 		WHERE a.target_anime_id=$1 AND b.target_anime_id=$2`},
+	{"equivalent_side_story_links", `SELECT count(*) FROM public.anime_relations a
+		JOIN public.anime_relations b ON b.relation_type=a.relation_type AND (
+			(a.source_anime_id=$1 AND b.source_anime_id=$2 AND a.target_anime_id=b.target_anime_id)
+			OR (a.target_anime_id=$1 AND b.target_anime_id=$2 AND a.source_anime_id=b.source_anime_id)
+		)
+		WHERE a.relation_type='SIDE_STORY'
+		AND to_jsonb(a)-ARRAY['id','source_anime_id','target_anime_id']
+		IS NOT DISTINCT FROM to_jsonb(b)-ARRAY['id','source_anime_id','target_anime_id']`},
 	{"links_becoming_self_references", `SELECT count(*) FROM public.anime_relations
 		WHERE (source_anime_id=$1 AND target_anime_id=$2) OR (source_anime_id=$2 AND target_anime_id=$1)`},
 }
