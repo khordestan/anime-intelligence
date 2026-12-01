@@ -35,6 +35,7 @@ type Entry struct {
 	WatchStatus           string    `json:"watchStatus"`
 	EpisodesWatched       int       `json:"episodesWatched"`
 	TotalEpisodes         int       `json:"totalEpisodes,omitempty"`
+	StoredEpisodeTotal    *int      `json:"storedEpisodeTotal,omitempty"`
 	Rating                int       `json:"rating,omitempty"`
 	SeasonRating          int       `json:"seasonRating,omitempty"`
 	SeasonRatingAvailable bool      `json:"seasonRatingAvailable,omitempty"`

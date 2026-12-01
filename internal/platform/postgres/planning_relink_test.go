@@ -117,7 +117,8 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 		t.Fatal("replacement did not preserve the reviewed note", err)
 	}
 	if relinked.ID == "" || relinked.ID == entry.ID || relinked.AnimeID != target ||
-		relinked.WatchStatus != "PLANNING" || relinked.EpisodesWatched != 2 {
+		relinked.WatchStatus != "PLANNING" || relinked.EpisodesWatched != 2 ||
+		relinked.StoredEpisodeTotal == nil || *relinked.StoredEpisodeTotal != 11 {
 		t.Fatalf("invalid replacement: %+v", relinked)
 	}
 	move(owner.Token, target, note.UpdatedAt, 404)

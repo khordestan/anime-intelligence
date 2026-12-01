@@ -1210,6 +1210,7 @@ paths:
                         watchStatus: { type: string }
                         episodesWatched: { type: integer }
                         exactProgress: { type: boolean }
+                        storedEpisodeTotal: { type: integer, minimum: 0, description: Episode total stored with the owner’s progress when present }
                         watchCycle: { type: integer }
                         updatedAt: { type: string, format: date-time }
                         totalEpisodes: { type: integer }
