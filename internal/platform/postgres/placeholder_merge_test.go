@@ -131,7 +131,7 @@ func TestPlaceholderMergeRechecksMappingsAndPreservesPublicIdentity(t *testing.T
 }
 
 func TestReviewedSideStoryMergePreservesRelationProvenance(t *testing.T) {
-	_, owner, _, runtimeDSN := testDB(t)
+	db, owner, _, runtimeDSN := testDB(t)
 	ctx := context.Background()
 	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
 	const retired = "30000000-0000-4000-8000-000000000091"
@@ -139,41 +139,61 @@ func TestReviewedSideStoryMergePreservesRelationProvenance(t *testing.T) {
 	const neighbor = "10000000-0000-4000-8000-000000000001"
 	const edge = "30000000-0000-4000-8000-000000000093"
 	const source = "30000000-0000-4000-8000-000000000094"
+	const mapping = "30000000-0000-4000-8000-000000000095"
 	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
 	queueExec(t, owner, `INSERT INTO data_sources(id,provider_key,display_name,enabled,policy_url)
 		VALUES($1,'synthetic-side-story','Synthetic side story source',true,'https://example.test/policy')`, source)
 	queueExec(t, owner, `INSERT INTO anime_relations(id,source_anime_id,target_anime_id,relation_type,source_id,confidence)
 		VALUES($1,$2,$3,'SIDE_STORY',$4,0.75)`, edge, neighbor, retired, source)
-	review := func(expected string, apply bool) (string, error) {
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-side-story','old-synthetic-id')`, mapping, retired)
+	review := func(expected string, apply bool, mappings []string) (string, error) {
 		t.Helper()
 		var digest, id string
-		err := reviewer.QueryRow(ctx, `SELECT relation_id::text,relation_digest FROM public.review_catalog_side_story_merge(
-			$1,$2,ARRAY[]::uuid[],$3,'https://example.test/review/side-story',$4)`, retired, survivor, expected, apply).Scan(&id, &digest)
-		if err == nil && id != edge {
-			t.Fatalf("unexpected relation ID: %q", id)
+		var actualMappings []string
+		err := reviewer.QueryRow(ctx, `SELECT relation_id::text,relation_digest,ARRAY(SELECT unnest(mapping_ids)::text)
+			FROM public.review_catalog_side_story_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/side-story',$5)`,
+			retired, survivor, mappings, expected, apply).Scan(&id, &digest, &actualMappings)
+		if err == nil && (id != edge || len(actualMappings) != 1 || actualMappings[0] != mapping) {
+			t.Fatalf("unexpected relation or mappings: %q %v", id, actualMappings)
 		}
 		return digest, err
 	}
-	digest, err := review("", false)
+	digest, err := review("", false, []string{})
 	if err != nil || len(digest) != 64 {
 		t.Fatalf("side story preview: %q %v", digest, err)
 	}
 	queueExec(t, owner, "UPDATE anime_relations SET confidence=0.85 WHERE id=$1", edge)
-	if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "changed since review") {
+	if _, err := review(digest, true, []string{mapping}); err == nil || !strings.Contains(err.Error(), "changed since review") {
 		t.Fatalf("stale relation review accepted: %v", err)
 	}
-	digest, err = review("", false)
+	digest, err = review("", false, []string{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	queueExec(t, owner, `INSERT INTO anime_relations(source_anime_id,target_anime_id,relation_type)
 		VALUES($1,$2,'SIDE_STORY')`, neighbor, survivor)
-	if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "would conflict") {
+	if _, err := review(digest, true, []string{mapping}); err == nil || !strings.Contains(err.Error(), "would conflict") {
 		t.Fatalf("duplicate side story accepted: %v", err)
 	}
 	queueExec(t, owner, "DELETE FROM anime_relations WHERE source_anime_id=$1 AND target_anime_id=$2", neighbor, survivor)
+	queueExec(t, owner, "UPDATE anime_external_ids SET external_id='reviewed-synthetic-id' WHERE id=$1", mapping)
+	if _, err := review(digest, true, []string{mapping}); err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("changed provider identity with the same mapping ID was accepted: %v", err)
+	}
+	digest, err = review("", false, []string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := review(digest, true, []string{}); err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("apply accepted a missing mapping ID: %v", err)
+	}
+	var endpoint string
+	if err := owner.QueryRow(ctx, "SELECT target_anime_id::text FROM anime_relations WHERE id=$1", edge).Scan(&endpoint); err != nil || endpoint != retired {
+		t.Fatalf("failed apply changed the relationship: %q %v", endpoint, err)
+	}
 	for range 2 {
-		if got, err := review(digest, true); err != nil || got != digest {
+		if got, err := review(digest, true, []string{mapping}); err != nil || got != digest {
 			t.Fatalf("side story apply or replay: %q %v", got, err)
 		}
 	}
@@ -183,6 +203,28 @@ func TestReviewedSideStoryMergePreservesRelationProvenance(t *testing.T) {
 		edge, neighbor, survivor, source).Scan(&valid)
 	if err != nil || !valid {
 		t.Fatalf("merge lost relation identity or provenance: %v", err)
+	}
+	repo := db.Repository("")
+	details, found, err := repo.CatalogDetails(ctx, retired)
+	if err != nil || !found || details.Anime.ID != survivor || len(details.ExternalIDs) != 1 ||
+		details.ExternalIDs[0].Provider != "synthetic-side-story" || details.ExternalIDs[0].ExternalID != "reviewed-synthetic-id" {
+		t.Fatalf("public redirect lost the reviewed provider mapping: %+v %v", details, err)
+	}
+	details, found, err = repo.CatalogDetails(ctx, neighbor)
+	if err != nil || !found {
+		t.Fatalf("related title unavailable: %t %v", found, err)
+	}
+	linked := false
+	for _, relation := range details.Relations {
+		if relation.AnimeID == retired {
+			t.Fatal("public details still link to the retired title")
+		}
+		if relation.AnimeID == survivor && relation.Type == "SIDE_STORY" {
+			linked = true
+		}
+	}
+	if !linked {
+		t.Fatal("side story missing from the related title's public details")
 	}
 	down, err := os.ReadFile("../../../migrations/000035_reviewed_side_story_merge.down.sql")
 	if err != nil {
