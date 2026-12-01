@@ -17,3 +17,5 @@ GRANT EXECUTE ON FUNCTION review_catalog_side_story_merge_plan(uuid, uuid, uuid[
   TO anime_catalog_merge_reviewer;
 GRANT EXECUTE ON FUNCTION review_catalog_prediction_merge(uuid, uuid, uuid[], text, text, boolean)
   TO anime_catalog_merge_reviewer;
+GRANT EXECUTE ON FUNCTION review_catalog_prediction_history_merge(uuid, uuid, uuid[], text, text, boolean)
+  TO anime_catalog_merge_reviewer;
