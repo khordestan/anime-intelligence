@@ -27,6 +27,19 @@ func TestEvaluateTopicSelectorAbstentionAndRejectedModelOutput(t *testing.T) {
 	if result.PairedDeterministic == nil || result.PairedDeterministic.Cases != 3 || result.PairedDeterministic.Exact != 3 {
 		t.Fatalf("paired baseline: %+v", result.PairedDeterministic)
 	}
+	if result.PairedOutcomes == nil || *result.PairedOutcomes != (SelectorPairedOutcomes{BothExact: 2, DeterministicOnly: 1}) {
+		t.Fatalf("paired outcomes: %+v", result.PairedOutcomes)
+	}
+	full := []string{"studios", "genres"}
+	suite.Cases[3].ModelFields = &full
+	suite.Cases = append(suite.Cases, SelectorJudgment{
+		ID: "both-miss", Question: "Which studio?", ExpectedFields: []string{"genres"}, ModelFields: &abstain,
+	})
+	result, err = EvaluateTopicSelector(suite)
+	if err != nil || result.PairedOutcomes == nil ||
+		*result.PairedOutcomes != (SelectorPairedOutcomes{BothExact: 2, DeterministicOnly: 1, ModelOnly: 1, NeitherExact: 1}) {
+		t.Fatalf("paired outcomes: %+v %v", result.PairedOutcomes, err)
+	}
 }
 
 func TestEvaluateTopicSelectorUsesReleaseScope(t *testing.T) {

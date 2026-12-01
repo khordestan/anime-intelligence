@@ -40,11 +40,19 @@ type SelectorSummary struct {
 	MeanRecall           float64 `json:"meanRecall"`
 }
 
+type SelectorPairedOutcomes struct {
+	BothExact         int `json:"bothExact"`
+	DeterministicOnly int `json:"deterministicOnly"`
+	ModelOnly         int `json:"modelOnly"`
+	NeitherExact      int `json:"neitherExact"`
+}
+
 type SelectorEvaluationReport struct {
-	Deterministic       SelectorSummary      `json:"deterministic"`
-	Model               *SelectorSummary     `json:"model,omitempty"`
-	PairedDeterministic *SelectorSummary     `json:"pairedDeterministic,omitempty"`
-	Cases               []SelectorCaseResult `json:"cases"`
+	Deterministic       SelectorSummary         `json:"deterministic"`
+	Model               *SelectorSummary        `json:"model,omitempty"`
+	PairedOutcomes      *SelectorPairedOutcomes `json:"pairedOutcomes,omitempty"`
+	PairedDeterministic *SelectorSummary        `json:"pairedDeterministic,omitempty"`
+	Cases               []SelectorCaseResult    `json:"cases"`
 }
 
 // EvaluateTopicSelector compares deterministic topics and optional recorded model
@@ -86,6 +94,7 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 			if report.Model == nil {
 				report.Model = &SelectorSummary{}
 				report.PairedDeterministic = &SelectorSummary{}
+				report.PairedOutcomes = &SelectorPairedOutcomes{}
 			}
 			report.PairedDeterministic.add(expected, deterministic, true)
 			got, matched, valid := validateSelectedFields(allowed, *item.ModelFields)
@@ -95,6 +104,16 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 			exact := report.Model.add(expected, got, valid)
 			result.Model = &exact
 			result.InvalidModel = !valid
+			switch {
+			case result.Deterministic && exact:
+				report.PairedOutcomes.BothExact++
+			case result.Deterministic:
+				report.PairedOutcomes.DeterministicOnly++
+			case exact:
+				report.PairedOutcomes.ModelOnly++
+			default:
+				report.PairedOutcomes.NeitherExact++
+			}
 		}
 		report.Cases = append(report.Cases, result)
 	}
