@@ -73,7 +73,7 @@ Migration 000035 adds a merge mode for identical public titles when the retired 
 
 Reapply the dedicated merge reviewer grants. Preview with `catalog-merge-placeholder -retain-side-story -retired=<id> -survivor=<id> -reference=<public-review>`. Review the returned mapping IDs, relation ID, and relation digest. Apply with `-apply`, the repeated mapping IDs, and `-expected-relation-digest=<digest>`. The transaction rechecks the digest and conflicts, updates the relation endpoint, and records the redirect and relation evidence together. Replaying the same review returns the recorded result.
 
-Migration 000036 also accepts a matching side-story link already on the survivor when its provider, confidence, and other relation facts are identical. Review both links before applying. The preview returns the ID of the link that will remain, and the digest binds both records. Apply keeps the survivor’s link and stores a snapshot of the removed duplicate in the redirect audit. Any foreign key to the relation table blocks duplicate removal.
+Migration 000036 also accepts a matching side-story link already on the survivor when its provider, confidence, and other relation facts are identical. Review both links before applying. With migration 000037 and refreshed reviewer grants, the preview returns the surviving link as `relationId` and the link to archive as `archivedRelationId`. The digest binds both records. Apply keeps the survivor’s link and stores a snapshot of the removed duplicate in the redirect audit. Any foreign key to the relation table blocks duplicate removal.
 
 ## Correct a Planning entry
 

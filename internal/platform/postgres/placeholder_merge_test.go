@@ -150,11 +150,12 @@ func TestReviewedSideStoryMergePreservesRelationProvenance(t *testing.T) {
 	review := func(expected string, apply bool, mappings []string) (string, error) {
 		t.Helper()
 		var digest, id string
+		var archivedID *string
 		var actualMappings []string
-		err := reviewer.QueryRow(ctx, `SELECT relation_id::text,relation_digest,ARRAY(SELECT unnest(mapping_ids)::text)
-			FROM public.review_catalog_side_story_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/side-story',$5)`,
-			retired, survivor, mappings, expected, apply).Scan(&id, &digest, &actualMappings)
-		if err == nil && (id != edge || len(actualMappings) != 1 || actualMappings[0] != mapping) {
+		err := reviewer.QueryRow(ctx, `SELECT relation_id::text,relation_digest,archived_relation_id::text,ARRAY(SELECT unnest(mapping_ids)::text)
+			FROM public.review_catalog_side_story_merge_plan($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/side-story',$5)`,
+			retired, survivor, mappings, expected, apply).Scan(&id, &digest, &archivedID, &actualMappings)
+		if err == nil && (id != edge || archivedID != nil || len(actualMappings) != 1 || actualMappings[0] != mapping) {
 			t.Fatalf("unexpected relation or mappings: %q %v", id, actualMappings)
 		}
 		return digest, err
@@ -255,10 +256,11 @@ func TestReviewedSideStoryMergeArchivesOnlyEquivalentDuplicate(t *testing.T) {
 	review := func(expected string, apply bool) (string, error) {
 		t.Helper()
 		var digest, id string
-		err := reviewer.QueryRow(ctx, `SELECT relation_id::text,relation_digest FROM public.review_catalog_side_story_merge(
-			$1,$2,ARRAY[]::uuid[],$3,'https://example.test/review/side-story-duplicate',$4)`, retired, survivor, expected, apply).Scan(&id, &digest)
-		if err == nil && id != survivorEdge {
-			t.Fatalf("merge picked the wrong surviving edge: %q", id)
+		var archivedID *string
+		err := reviewer.QueryRow(ctx, `SELECT relation_id::text,relation_digest,archived_relation_id::text FROM public.review_catalog_side_story_merge_plan(
+			$1,$2,ARRAY[]::uuid[],$3,'https://example.test/review/side-story-duplicate',$4)`, retired, survivor, expected, apply).Scan(&id, &digest, &archivedID)
+		if err == nil && (id != survivorEdge || archivedID == nil || *archivedID != retiredEdge) {
+			t.Fatalf("merge returned the wrong surviving or archived edge: %q %v", id, archivedID)
 		}
 		return digest, err
 	}
