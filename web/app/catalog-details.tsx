@@ -24,6 +24,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
   client: ApiClient; id: string; title: string; assistedAnalysis?: boolean; onError: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [requestedId, setRequestedId] = useState(id);
   const [details, setDetails] = useState<Details | null>(null);
   const [spoilers, setSpoilers] = useState(false);
   const [limit, setLimit] = useState(20);
@@ -34,6 +35,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
   useEffect(() => { alive.current = true; return () => { alive.current = false; revision.current++; }; }, []);
   async function load(nextId = id) {
     const current = ++revision.current;
+    setRequestedId(nextId);
     setOpen(true); setBusy(true); setError(""); setDetails(null); setSpoilers(false); setLimit(20);
     try {
       const next = await client.request<Details>("/anime/" + nextId + "/details");
@@ -48,8 +50,10 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
     {!open ? <button aria-label={"View catalog details " + title} onClick={() => void load()} className="text-xs text-violet-200 underline">View catalog details</button> :
       <section aria-label={"Catalog details " + title} className="rounded-xl border border-white/10 p-3">
         <button onClick={() => { revision.current++; setOpen(false); setBusy(false); }} className="text-xs underline">Close catalog details</button>
+        {requestedId !== id && <button type="button" disabled={busy} onClick={() => void load(id)}
+          className="ml-3 text-xs underline disabled:opacity-50">Back to {title}</button>}
         {busy && <p role="status" className="mt-2 text-xs text-slate-400">Loading catalog details…</p>}
-        {error && <div role="alert" className="mt-2 text-xs text-rose-200">{error} <button onClick={() => void load()} className="underline">Retry catalog details</button></div>}
+        {error && <div role="alert" className="mt-2 text-xs text-rose-200">{error} <button onClick={() => void load(requestedId)} className="underline">Retry catalog details</button></div>}
         {details && <div className="mt-3 space-y-2">
           <h4 className="font-semibold">{details.anime.title}</h4>
           {details.anime.nativeTitle && <p className="text-slate-400">{details.anime.nativeTitle}</p>}
