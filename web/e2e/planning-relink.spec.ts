@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const progress of [
   { name: "exact progress", entry: { episodesWatched: 2, exactProgress: true } },
-  { name: "a stored total only", entry: { episodesWatched: 0, exactProgress: false, storedEpisodeTotal: 0 } },
+  { name: "a stored total and series rating", entry: { episodesWatched: 0, exactProgress: false, storedEpisodeTotal: 0, rating: 4 } },
 ]) test(`correcting a Planning title with ${progress.name} reviews the exact destination and refreshed entry version`, async ({ page }) => {
   const source = { id: "10000000-0000-4000-8000-000000000011", title: "Synthetic duplicate" };
   const target = { id: "10000000-0000-4000-8000-000000000012", title: "Intended synthetic title", releaseYear: 2025, mediaType: "TV" };
@@ -63,6 +63,10 @@ for (const progress of [
     const confirm = panel.getByRole("button", { name: "Confirm planning title correction" });
     await expect(confirm).toBeDisabled();
     await panel.getByRole("checkbox", { name: /Keep my episode progress/ }).check();
+    if (progress.entry.rating) {
+      await expect(confirm).toBeDisabled();
+      await panel.getByRole("checkbox", { name: "Keep my series rating of 4 out of 5." }).check();
+    }
     await expect(confirm).toBeEnabled();
     return panel;
   }
@@ -79,9 +83,10 @@ for (const progress of [
   await next.getByRole("button", { name: "Confirm planning title correction" }).click();
   await expect(library.getByRole("heading", { name: target.title, exact: true })).toBeVisible();
   await expect(library.getByRole("heading", { name: source.title, exact: true })).toHaveCount(0);
+  const ratingApproval = progress.entry.rating ? { keepSeriesRating: true } : {};
   expect(requests).toEqual([
-    { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true },
-    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true },
-    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true },
+    { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true, ...ratingApproval },
+    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...ratingApproval },
+    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...ratingApproval },
   ]);
 });

@@ -103,7 +103,24 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 	queueExec(t, admin, "UPDATE anime SET episode_count=12 WHERE id=$1", target)
 	move(owner.Token, target, version, 409, "keepNote", "keepProgress")
 	queueExec(t, admin, "UPDATE anime SET episode_count=11 WHERE id=$1", target)
-	relinked := move(owner.Token, target, version, 200, "keepNote", "keepProgress")
+	rated, found, err := repo.Rate(ctx, source, 4)
+	if err != nil || !found {
+		t.Fatal("rating fixture", err)
+	}
+	var ratedAt time.Time
+	if err := admin.QueryRow(ctx, "SELECT rated_at FROM user_ratings WHERE user_id=$1 AND anime_id=$2", owner.User.ID, source).Scan(&ratedAt); err != nil {
+		t.Fatal(err)
+	}
+	move(owner.Token, target, rated.UpdatedAt, 409, "keepNote", "keepProgress")
+	queueExec(t, admin, `INSERT INTO user_ratings(user_id,anime_id,scope,season_key,score)
+		VALUES($1,$2,'SEASON','S1',3)`, owner.User.ID, source)
+	move(owner.Token, target, rated.UpdatedAt, 409, "keepNote", "keepProgress", "keepSeriesRating")
+	queueExec(t, admin, "DELETE FROM user_ratings WHERE user_id=$1 AND anime_id=$2 AND scope='SEASON'", owner.User.ID, source)
+	relinked := move(owner.Token, target, rated.UpdatedAt, 200, "keepNote", "keepProgress", "keepSeriesRating")
+	var movedRatedAt time.Time
+	if err := admin.QueryRow(ctx, "SELECT rated_at FROM user_ratings WHERE user_id=$1 AND anime_id=$2", owner.User.ID, target).Scan(&movedRatedAt); err != nil || !movedRatedAt.Equal(ratedAt) || relinked.Rating != 4 {
+		t.Fatalf("replacement lost original series rating: %d %v %v", relinked.Rating, movedRatedAt, err)
+	}
 	var storedTotal int
 	if err := admin.QueryRow(ctx, "SELECT total_episodes FROM watch_progress WHERE user_id=$1 AND anime_id=$2", owner.User.ID, target).Scan(&storedTotal); err != nil || storedTotal != 11 {
 		t.Fatalf("replacement lost stored episode total: %d %v", storedTotal, err)

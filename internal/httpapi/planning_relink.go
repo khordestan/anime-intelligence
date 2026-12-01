@@ -17,6 +17,7 @@ func relinkPlanning(db *postgres.DB) func(http.ResponseWriter, *http.Request, st
 		}
 		var body struct {
 			KeepProgress      bool      `json:"keepProgress"`
+			KeepSeriesRating  bool      `json:"keepSeriesRating"`
 			KeepNote          bool      `json:"keepNote"`
 			TargetAnimeID     string    `json:"targetAnimeId"`
 			ExpectedUpdatedAt time.Time `json:"expectedUpdatedAt"`
@@ -26,7 +27,7 @@ func relinkPlanning(db *postgres.DB) func(http.ResponseWriter, *http.Request, st
 			authError(w, http.StatusBadRequest, "invalid_planning_relink")
 			return
 		}
-		entry, found, err := db.Repository(token).RelinkPlanning(r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, body.KeepNote, body.KeepProgress)
+		entry, found, err := db.Repository(token).RelinkPlanning(r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, body.KeepNote, body.KeepProgress, body.KeepSeriesRating)
 		switch {
 		case errors.Is(err, postgres.ErrPlanningRelinkProgress):
 			authError(w, http.StatusConflict, "planning_destination_progress_incompatible")
