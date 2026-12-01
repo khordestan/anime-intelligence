@@ -926,7 +926,7 @@ paths:
         required: true
         schema: { type: string, format: uuid }
     put:
-      summary: Record a verified owner's reaction to an eligible Discovery title
+      summary: Record a verified owner's reaction to an eligible Discovery title or update an existing reaction
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true

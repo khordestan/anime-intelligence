@@ -263,6 +263,10 @@ test("Discovery title reactions can be managed after a title leaves Discovery", 
   await expect(more).toHaveCount(0);
   await panel.getByRole("button", { name: "Manage title feedback" }).click();
   const saved = panel.getByRole("region", { name: "Saved Discovery title feedback" });
+  await saved.getByRole("button", { name: "Change feedback for Synthetic account match to Less like this" }).click();
+  await expect(saved.getByRole("button", { name: "Change feedback for Synthetic account match to More like this" })).toBeVisible();
+  await expect(panel.getByText("Synthetic mystery · Less · 1 title reaction")).toBeVisible();
+  await expect(more).toHaveCount(0);
   await saved.getByRole("button", { name: "Clear feedback for Synthetic account match" }).click();
   await expect(saved.getByText("No saved title feedback.")).toBeVisible();
   await expect(panel.getByText("Signals from Discovery feedback")).toHaveCount(0);
