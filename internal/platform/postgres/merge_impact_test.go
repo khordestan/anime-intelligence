@@ -115,9 +115,20 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for _, conflict := range report.Conflicts {
 		conflicts[conflict.Kind] = conflict.Count
 	}
-	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles", "incoming_relation_collisions", "outgoing_relation_collisions", "equivalent_continuity_links", "continuity_links_matching_target_retractions"} {
+	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles", "incoming_relation_collisions", "outgoing_relation_collisions", "equivalent_continuity_links", "equivalent_side_story_links", "continuity_links_matching_target_retractions"} {
 		if conflicts[kind] != 1 {
 			t.Errorf("%s: got %d conflicts, want 1", kind, conflicts[kind])
+		}
+	}
+	queueExec(t, owner, `UPDATE anime_relations SET source_id=(SELECT id FROM data_sources WHERE provider_key='synthetic-merge-provider')
+		WHERE source_anime_id=$1 AND relation_type='SIDE_STORY'`, b)
+	changedReport, err := catalogidentity.InspectMergeImpact(ctx, owner, from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, conflict := range changedReport.Conflicts {
+		if conflict.Kind == "equivalent_side_story_links" && conflict.Count != 0 {
+			t.Errorf("side-story links with different provider provenance counted as equivalent: %d", conflict.Count)
 		}
 	}
 	if conflicts["owners_with_conflicting_progress_counts"] != 0 {
