@@ -58,7 +58,7 @@ catalog-fetch retrieves a bounded set of supported Wikidata anime-work items as 
 
 ## Measure field presence before importing
 
-Run `go run ./cmd/catalog-check -input snapshot.json -coverage` to append aggregate field and per-track row counts to the validation report. Counts cover the validated snapshot and include known zero episode totals. Unknown format, status and release year and missing text or lists contribute zero to their respective fields. Scheduled and confirmed release counts are independent, so a row containing both timestamps contributes to both counts. Reusing the report on different candidate feeds can show which fields each sample covers. It measures recorded presence within the supplied set. Field accuracy, coverage of the wider catalog and licensing require separate review.
+Run `go run ./cmd/catalog-check -input snapshot.json -coverage` to append aggregate field and per-track row counts to the validation report. Counts cover the validated snapshot and include known zero episode totals. Unknown format, status and release year and missing text or lists contribute zero to their respective fields. Scheduled and confirmed release counts are independent. In `rowsByTrack`, a row containing both timestamps contributes to both counts. In `titlesWithField`, keys such as `scheduledAt.SUB` and `releasedAt.DUB` count each title at most once per track and timestamp kind. Use those keys in a quality policy’s `presence` thresholds to measure catalog breadth instead of episode volume. Reusing the report on different candidate feeds can show which fields each sample covers. It measures recorded presence within the supplied set. Field accuracy, coverage of the wider catalog and licensing require separate review.
 
 ## Preview schedule moves
 
