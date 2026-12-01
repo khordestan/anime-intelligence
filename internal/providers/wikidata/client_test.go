@@ -83,7 +83,28 @@ func TestRankAmbiguityAndUnknownFacts(t *testing.T) {
 	e.Claims["P1113"]=[]claim{property("deprecated",map[string]string{"amount":"+99","unit":"1"})}
 	if episodeCount(e)!=nil {t.Fatal("deprecated episode count used")}
 	e.Claims["P577"]=[]claim{property("normal",map[string]any{"time":"+1900-00-00T00:00:00Z","precision":8})}
-	if releaseYear(e)!=0 {t.Fatal("century precision became an exact year")}
+	if releaseYear(e,"TV")!=0 {t.Fatal("century precision became an exact year")}
+}
+
+func TestTVReleaseYearFallsBackToUnambiguousStartYear(t *testing.T) {
+	e := item("Q1", "Synthetic TV Series")
+	delete(e.Claims, "P577")
+	start := property("normal", map[string]any{"time": "+2023-09-29T00:00:00Z", "precision": 11})
+	e.Claims["P580"] = []claim{start}
+	if got := releaseYear(e, "TV"); got != 2023 {
+		t.Fatalf("TV start year = %d, want 2023", got)
+	}
+	if got := releaseYear(e, "MOVIE"); got != 0 {
+		t.Fatalf("movie start year = %d, want unknown", got)
+	}
+	e.Claims["P580"] = append(e.Claims["P580"], property("normal", map[string]any{"time": "+2024-01-01T00:00:00Z", "precision": 11}))
+	if got := releaseYear(e, "TV"); got != 0 {
+		t.Fatalf("conflicting TV start years = %d, want unknown", got)
+	}
+	e.Claims["P577"] = []claim{property("normal", map[string]any{"time": "+2025-00-00T00:00:00Z", "precision": 9})}
+	if got := releaseYear(e, "TV"); got != 2025 {
+		t.Fatalf("publication year = %d, want 2025", got)
+	}
 }
 
 func TestRetryAfterPreservesLongAndOverflowingCooldowns(t *testing.T){
