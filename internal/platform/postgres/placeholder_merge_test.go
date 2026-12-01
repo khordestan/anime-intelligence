@@ -382,15 +382,17 @@ func TestReviewedPredictionHistoryPreservesEveryRevision(t *testing.T) {
 	const first = "30000000-0000-4000-8000-000000000113"
 	const latest = "30000000-0000-4000-8000-000000000114"
 	const mapping = "30000000-0000-4000-8000-000000000115"
+	const dubFirst = "30000000-0000-4000-8000-000000000116"
+	const dubLatest = "30000000-0000-4000-8000-000000000117"
 	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
 	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
 		VALUES('synthetic-prediction-history','Synthetic history',true,'https://example.test/policy')`)
 	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
 		VALUES($1,$2,'synthetic-prediction-history','reviewed-synthetic-id')`, mapping, retired)
 	queueExec(t, owner, `INSERT INTO airing_schedule(id,anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
-		SELECT rows.id::uuid,$3,1,'SUB','2026-12-10T00:00:00Z'::timestamptz+rows.revision*interval '1 hour','SCHEDULED',s.id,rows.revision
-		FROM (VALUES($1::text,1),($2::text,2)) rows(id,revision)
-		CROSS JOIN data_sources s WHERE s.provider_key='synthetic-prediction-history'`, first, latest, retired)
+		SELECT rows.id::uuid,$3,1,rows.track,'2026-12-10T00:00:00Z'::timestamptz+rows.revision*interval '1 hour','SCHEDULED',s.id,rows.revision
+		FROM (VALUES($1::text,1,'SUB'),($2::text,2,'SUB'),($4::text,1,'DUB'),($5::text,2,'DUB')) rows(id,revision,track)
+		CROSS JOIN data_sources s WHERE s.provider_key='synthetic-prediction-history'`, first, latest, retired, dubFirst, dubLatest)
 	review := func(expected string, apply bool) (string, error) {
 		t.Helper()
 		var digest, id string
@@ -398,7 +400,7 @@ func TestReviewedPredictionHistoryPreservesEveryRevision(t *testing.T) {
 		err := reviewer.QueryRow(ctx, `SELECT schedule_id::text,schedule_digest,ARRAY(SELECT unnest(schedule_ids)::text)
 			FROM public.review_catalog_prediction_history_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/history',$5)`,
 			retired, survivor, []string{mapping}, expected, apply).Scan(&id, &digest, &ids)
-		if err == nil && (id != latest || len(ids) != 2 || ids[0] != first || ids[1] != latest) {
+		if err == nil && (id != dubLatest || len(ids) != 4 || ids[0] != first || ids[1] != dubFirst || ids[2] != latest || ids[3] != dubLatest) {
 			t.Fatalf("unexpected schedule history: latest=%q revisions=%v", id, ids)
 		}
 		return digest, err
@@ -433,8 +435,18 @@ func TestReviewedPredictionHistoryPreservesEveryRevision(t *testing.T) {
 	}
 	var moved int
 	if err := owner.QueryRow(ctx, `SELECT count(*) FROM airing_schedule
-		WHERE anime_id=$1 AND ((id=$2 AND revision=1) OR (id=$3 AND revision=2))`, survivor, first, latest).Scan(&moved); err != nil || moved != 2 {
+		WHERE anime_id=$1 AND ((id IN ($2,$4) AND revision=1) OR (id IN ($3,$5) AND revision=2))`, survivor, first, latest, dubFirst, dubLatest).Scan(&moved); err != nil || moved != 4 {
 		t.Fatalf("moved prediction revisions: %d %v", moved, err)
+	}
+	downTracks, err := os.ReadFile("../../../migrations/000040_reviewed_prediction_tracks.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(downTracks)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := review(digest, true); err != nil || got != digest {
+		t.Fatalf("replay after rollback: %q %v", got, err)
 	}
 	down, err := os.ReadFile("../../../migrations/000039_reviewed_prediction_history.down.sql")
 	if err != nil {
