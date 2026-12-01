@@ -1,6 +1,6 @@
 # Followed schedule calendar
 
-Verified PostgreSQL accounts can read GET /api/v1/calendar?from=2026-12-01&days=14. from is a UTC date (default today); days is 1–31 (default 14). The window includes its start and excludes its end. The dashboard labels the window in UTC and displays individual schedule times in the browser’s local time zone with the UTC offset. JSON demo mode has no calendar route.
+Verified PostgreSQL accounts can read GET /api/v1/calendar?from=2026-12-01&days=14. from is a UTC date (default today); days is 1–31 (default 14). The window includes its start and excludes its end. The dashboard labels the window in UTC and displays individual schedule times in the browser’s local time zone with the UTC offset. Each schedule can open the same on-demand catalog details available from search and the library. JSON demo mode has no calendar route.
 
 The calendar projects only the caller's follows, including canonical PREQUEL/SEQUEL franchise expansion and selected release tracks. ALL includes every stored track; UNKNOWN remains distinct. Multiple matching follows/graph paths do not duplicate schedules. It selects the latest revision per title/episode/track before applying the window, so a rescheduled episode cannot revive an obsolete in-window date.
 

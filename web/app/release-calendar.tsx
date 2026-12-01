@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiClient } from "../lib/api";
+import CatalogDetails from "./catalog-details";
 
 type Calendar = { from: string; to: string; limit: number; truncated: boolean; items: { animeId: string; title: string; number: number; track: string; scheduledAt: string; verifiedAt?: string; revision: number; provider?: string }[] };
-export default function ReleaseCalendar({ client, onError }: { client: ApiClient; onError: (error: unknown) => void }) {
+export default function ReleaseCalendar({ client, onError, assistedAnalysis }: { client: ApiClient; onError: (error: unknown) => void; assistedAnalysis?: boolean }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   const [from, setFrom] = useState(""), [days, setDays] = useState("14"), [error, setError] = useState("");
   const [calendar, setCalendar] = useState<Calendar | null>(null);
@@ -44,6 +45,7 @@ export default function ReleaseCalendar({ client, onError }: { client: ApiClient
             <p className="text-sm font-medium">{item.title} · Episode {item.number} · {item.track}</p>
             <p className="mt-1 text-xs text-slate-400">Scheduled <time dateTime={item.scheduledAt}>{new Date(item.scheduledAt).toLocaleString(undefined, { timeZoneName: "shortOffset" })}</time> · Unconfirmed · Revision {item.revision}</p>
             <p className="mt-1 text-xs text-slate-500">{item.provider ? "Source: " + item.provider : "Source unavailable"}{item.verifiedAt ? " · Observed " + new Date(item.verifiedAt).toLocaleString() : ""}</p>
+            <CatalogDetails client={client} id={item.animeId} title={item.title} onError={onError} assistedAnalysis={assistedAnalysis} />
           </li>)}
         </ul>
         {calendar.truncated && <p className="mt-3 text-xs text-amber-200">Showing the first {calendar.limit} schedules. Choose fewer days to narrow the window.</p>}
