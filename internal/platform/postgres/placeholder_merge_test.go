@@ -6,8 +6,11 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 )
 
 func connectMergeReviewer(t *testing.T, owner *pgx.Conn, runtimeDSN string) *pgx.Conn {
@@ -454,5 +457,82 @@ func TestReviewedPredictionHistoryPreservesEveryRevision(t *testing.T) {
 	}
 	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
 		t.Fatalf("prediction history audit may be removed by downgrade: %v", err)
+	}
+}
+
+func TestReviewedConfirmedSchedulePreservesReleaseWithoutPublishing(t *testing.T) {
+	_, owner, _, runtimeDSN := testDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000121"
+	const survivor = "30000000-0000-4000-8000-000000000122"
+	const mapping = "30000000-0000-4000-8000-000000000123"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-confirmed-merge','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-confirmed-merge','synthetic-id')`, mapping, retired)
+	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,actual_released_at,schedule_status,source_id,revision)
+		SELECT $1,1,'SUB','2026-01-01',rows.released_at,rows.status,s.id,rows.revision
+		FROM (VALUES(1,NULL::timestamptz,'SCHEDULED'),(2,'2026-01-02T00:00:00Z'::timestamptz,'RELEASED')) rows(revision,released_at,status)
+		CROSS JOIN data_sources s WHERE s.provider_key='synthetic-confirmed-merge'`, retired)
+	review := func(expected string, apply, confirmed bool) (string, error) {
+		t.Helper()
+		var digest string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_digest
+			FROM public.review_catalog_schedule_history_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/confirmed',$5,$6)`,
+			retired, survivor, []string{mapping}, expected, apply, confirmed).Scan(&digest)
+		return digest, err
+	}
+	if _, err := review("", false, false); err == nil {
+		t.Fatal("prediction-only review accepted a confirmed release")
+	}
+	digest, err := review("", false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload)
+		VALUES('synthetic-confirmed-merge-event','EPISODE_RELEASED','ANIME',$1,'{}')`, survivor)
+	if _, err := review(digest, true, true); err == nil {
+		t.Fatal("published destination history allowed during apply")
+	}
+	queueExec(t, owner, "DELETE FROM domain_events WHERE event_key='synthetic-confirmed-merge-event'")
+	for range 2 {
+		if got, err := review(digest, true, true); err != nil || got != digest {
+			t.Fatalf("apply or confirmed replay: %q %v", got, err)
+		}
+	}
+	if _, err := review(digest, true, false); err == nil {
+		t.Fatal("prediction-only replay accepted the confirmed review")
+	}
+	var retained bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM airing_schedule WHERE anime_id=$1 AND revision=2
+		AND actual_released_at='2026-01-02T00:00:00Z' AND schedule_status='RELEASED'
+	) AND NOT EXISTS (SELECT 1 FROM domain_events WHERE aggregate_id IN ($1,$2))`, survivor, retired).Scan(&retained); err != nil || !retained {
+		t.Fatalf("confirmed release or event history changed incorrectly: %t %v", retained, err)
+	}
+	queueExec(t, owner, `INSERT INTO catalog_schedule_observations(source_id,anime_id,observed_at)
+		SELECT id,$1,'2026-01-01' FROM data_sources WHERE provider_key='synthetic-confirmed-merge'`, survivor)
+	confirmedAt := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-confirmed-merge", ObservedAt: now,
+		Titles: []feed.Title{{
+			ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "UNKNOWN",
+			Episodes: []feed.Episode{{Number: 1, Track: "SUB", ReleasedAt: &confirmedAt}},
+		}},
+	}
+	result, err := catalogsync.ImportWithOptions(ctx, owner, snapshot, now, catalogsync.ImportOptions{SchedulesOnly: true})
+	if err != nil || result.ScheduleRevisions != 1 || result.ReleaseEvents != 0 {
+		t.Fatalf("later import recreated a release event or failed to refresh: %+v %v", result, err)
+	}
+
+	down, err := os.ReadFile("../../../migrations/000041_reviewed_confirmed_schedule.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("confirmation review type may be removed by downgrade: %v", err)
 	}
 }
