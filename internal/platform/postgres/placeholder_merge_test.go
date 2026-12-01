@@ -83,6 +83,30 @@ func TestPlaceholderMergeRechecksMappingsAndPreservesPublicIdentity(t *testing.T
 	if _, err := review(reviewer, occupied, []string{}, true); err == nil || !strings.Contains(err.Error(), "dependent records") {
 		t.Fatalf("merge could discard a private dependency: %v", err)
 	}
+	// An audit row can remain after the public relationship has been removed.
+	queueExec(t, owner, `INSERT INTO catalog_continuity_retractions(prequel_id,sequel_id,removed_relation_ids,review_reference)
+		VALUES($1,$2,ARRAY[gen_random_uuid()],'synthetic relationship withdrawal')`, placeholder, occupied)
+	for _, apply := range []bool{false, true} {
+		if _, err := review(reviewer, placeholder, []string{mapping}, apply); err == nil || !strings.Contains(err.Error(), "dependent records") {
+			t.Fatalf("merge with a continuity audit, apply=%t: %v", apply, err)
+		}
+	}
+	queueExec(t, owner, "DELETE FROM catalog_continuity_retractions WHERE prequel_id=$1 AND sequel_id=$2", placeholder, occupied)
+
+	queueExec(t, owner, `CREATE TABLE synthetic_catalog_dependents (
+		anime_id uuid NOT NULL REFERENCES anime(id) ON DELETE CASCADE
+	)`)
+	queueExec(t, owner, "INSERT INTO synthetic_catalog_dependents(anime_id) VALUES($1)", placeholder)
+	for _, apply := range []bool{false, true} {
+		if _, err := review(reviewer, placeholder, []string{mapping}, apply); err == nil || !strings.Contains(err.Error(), "dependent records") {
+			t.Fatalf("merge with an unrecognized dependency, apply=%t: %v", apply, err)
+		}
+	}
+	var retained int
+	if err := owner.QueryRow(ctx, "SELECT count(*) FROM synthetic_catalog_dependents WHERE anime_id=$1", placeholder).Scan(&retained); err != nil || retained != 1 {
+		t.Fatalf("merge refusal failed to preserve the dependent row: count=%d err=%v", retained, err)
+	}
+	queueExec(t, owner, "DROP TABLE synthetic_catalog_dependents")
 	for range 2 {
 		if ids, err := review(reviewer, placeholder, []string{mapping}, true); err != nil || len(ids) != 1 || ids[0] != mapping {
 			t.Fatalf("merge and replay: %v %v", ids, err)
