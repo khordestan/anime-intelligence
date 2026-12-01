@@ -88,6 +88,7 @@ func TestRankAmbiguityAndUnknownFacts(t *testing.T) {
 
 func TestTVReleaseYearFallsBackToUnambiguousStartYear(t *testing.T) {
 	e := item("Q1", "Synthetic TV Series")
+	delete(e.Claims, "P577")
 	start := property("normal", map[string]any{"time": "+2023-09-29T00:00:00Z", "precision": 11})
 	e.Claims["P580"] = []claim{start}
 	if got := releaseYear(e, "TV"); got != 2023 {
