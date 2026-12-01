@@ -202,6 +202,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Explicit reviewed episode-delay notices backed by an approved source and exact schedule revision
 - [x] Personal Match dashboard result-limit control using the existing API
 - [x] Dashboard notification filtering by event type, combined with unread and history controls
+- [x] Catalog details from in-app release notices, including canonical title redirects
 - [x] Offline Personal Match ranking evaluator with repeatable fixtures and a baseline
 - [x] Private Discovery title feedback with editable saved reactions and bounded explainable Personal Match learning
 - [x] Paired offline Personal Match evaluation with and without title reactions

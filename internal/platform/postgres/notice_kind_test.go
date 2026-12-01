@@ -21,13 +21,21 @@ func TestNotificationKindFiltersBeforePaginationAndRetainsUnreadTotal(t *testing
 		t.Fatal(err)
 	}
 	verifyAccount(t, db, session.Token)
+	const retired = "30000000-0000-4000-8000-000000000199"
+	const canonical = "10000000-0000-4000-8000-000000000001"
+	queueExec(t, owner, `INSERT INTO anime_redirects(retired_id,anime_id,transferred_mapping_ids,review_reference)
+		VALUES($1,$2,ARRAY[]::uuid[],'synthetic notice history')`, retired, canonical)
+	var canonicalTitle string
+	if err := owner.QueryRow(ctx, "SELECT canonical_title FROM anime WHERE id=$1", canonical).Scan(&canonicalTitle); err != nil {
+		t.Fatal(err)
+	}
 	queueExec(t, owner, `WITH seeded AS (
 		INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
 		SELECT 'notice-kind:'||n, CASE WHEN n=0 THEN 'EPISODE_DELAY_REPORTED' ELSE 'EPISODE_RELEASED' END,
-		  'ANIME','10000000-0000-4000-8000-000000000001','{"provider":"synthetic-delay"}', now()+n*interval '1 second'
+		  'ANIME',CASE WHEN n=0 THEN $2::uuid ELSE $3::uuid END,'{"provider":"synthetic-delay"}', now()+n*interval '1 second'
 		FROM generate_series(0,101) n RETURNING id, event_type, occurred_at
 	)
-	INSERT INTO notifications(user_id,event_id,title,body,created_at) SELECT $1,id,event_type,'Synthetic notice',occurred_at FROM seeded`, session.User.ID)
+	INSERT INTO notifications(user_id,event_id,title,body,created_at) SELECT $1,id,event_type,'Synthetic notice',occurred_at FROM seeded`, session.User.ID, retired, canonical)
 
 	handler := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
 	call := func(query string) *httptest.ResponseRecorder {
@@ -41,7 +49,7 @@ func TestNotificationKindFiltersBeforePaginationAndRetainsUnreadTotal(t *testing
 	var page postgres.NotificationPage
 	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &page) != nil ||
 		len(page.Items) != 1 || page.Items[0].Title != "EPISODE_DELAY_REPORTED" ||
-		page.Items[0].Provider != "synthetic-delay" || page.UnreadCount != 102 || page.NextCursor != "" {
+		page.Items[0].Provider != "synthetic-delay" || page.Items[0].AnimeID != canonical || page.Items[0].AnimeTitle != canonicalTitle || page.UnreadCount != 102 || page.NextCursor != "" {
 		t.Fatalf("unexpected filtered response: %d %s", response.Code, response.Body.String())
 	}
 	response = call("?kind=release")

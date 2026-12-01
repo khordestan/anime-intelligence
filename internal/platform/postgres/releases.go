@@ -27,12 +27,14 @@ type Follow struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 type Notification struct {
-	ID string `json:"id"`
-	Title string `json:"title"`
-	Body string `json:"body"`
-	Provider string `json:"provider,omitempty"`
- ReadAt *time.Time `json:"readAt,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID         string     `json:"id"`
+	Title      string     `json:"title"`
+	Body       string     `json:"body"`
+	Provider   string     `json:"provider,omitempty"`
+	AnimeID    string     `json:"animeId,omitempty"`
+	AnimeTitle string     `json:"animeTitle,omitempty"`
+	ReadAt     *time.Time `json:"readAt,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
 }
 type FollowPage struct {
 	Items      []Follow
@@ -296,15 +298,18 @@ LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id 
  if err==nil{out.Materialization=&status}
 	if err!=nil {return out,err}
 	}
-	rows, err := tx.Query(ctx, `SELECT page.id::text,page.title,page.body,page.read_at,page.created_at,page.provider,total.unread
+	rows, err := tx.Query(ctx, `SELECT page.id::text,page.title,page.body,page.read_at,page.created_at,page.provider,page.anime_id,page.anime_title,total.unread
 	FROM (
 		SELECT count(*) AS unread FROM notifications
 		WHERE user_id=$1 AND channel='IN_APP' AND read_at IS NULL
 	) total
 	LEFT JOIN LATERAL (
 		SELECT n.id,n.title,n.body,n.read_at,n.created_at,
+			COALESCE(a.id::text, '') AS anime_id,COALESCE(a.canonical_title, '') AS anime_title,
 			COALESCE(CASE WHEN e.event_type IN ('SCHEDULE_CHANGED','TITLE_CANCELLED','TITLE_CANCELLATION_CORRECTED','EPISODE_DELAY_REPORTED') THEN e.payload->>'provider' END, '') AS provider
 		FROM notifications n LEFT JOIN domain_events e ON e.id=n.event_id
+		LEFT JOIN anime_redirects d ON e.aggregate_type='ANIME' AND d.retired_id=e.aggregate_id
+		LEFT JOIN anime a ON e.aggregate_type='ANIME' AND a.id=COALESCE(d.anime_id,e.aggregate_id)
 		WHERE n.user_id=$1 AND n.channel='IN_APP' AND (NOT $4::boolean OR n.read_at IS NULL)
 		  AND CASE $6::text
 		    WHEN '' THEN true
@@ -320,16 +325,16 @@ LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id 
 		return out, err
 	}
 	for rows.Next() {
-		var id, title, body, provider *string
+		var id, title, body, provider, animeID, animeTitle *string
 		var createdAt, readAt *time.Time
-		if err = rows.Scan(&id, &title, &body, &readAt, &createdAt, &provider, &out.UnreadCount); err != nil {
+		if err = rows.Scan(&id, &title, &body, &readAt, &createdAt, &provider, &animeID, &animeTitle, &out.UnreadCount); err != nil {
 			rows.Close()
 			return out, err
 		}
 		// An empty page still returns the account-wide total from the same snapshot.
 		if id != nil {
 			out.Items = append(out.Items, Notification{
-				ID: *id, Title: *title, Body: *body, Provider: *provider, ReadAt: readAt, CreatedAt: *createdAt,
+				ID: *id, Title: *title, Body: *body, Provider: *provider, AnimeID: *animeID, AnimeTitle: *animeTitle, ReadAt: readAt, CreatedAt: *createdAt,
 			})
 		}
 	}
