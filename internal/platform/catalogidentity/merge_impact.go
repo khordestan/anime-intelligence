@@ -196,6 +196,11 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.episodes_watched<>b.episodes_watched`},
 	{"owners_with_conflicting_exact_progress", `SELECT count(*) FROM public.watch_progress a JOIN public.watch_progress b USING(user_id)
 		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.watched_episode_numbers<>b.watched_episode_numbers`},
+	{"owners_with_mixed_progress_modes", `SELECT count(*) FROM public.watch_progress a JOIN public.watch_progress b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2
+		AND (a.watched_episode_numbers IS NULL)<>(b.watched_episode_numbers IS NULL)`},
+	{"owners_with_conflicting_progress_totals", `SELECT count(*) FROM public.watch_progress a JOIN public.watch_progress b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.total_episodes<>b.total_episodes`},
 	{"owners_with_conflicting_watch_status", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
 		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.watch_status<>b.watch_status`},
 	{"owners_with_different_current_watch_cycles", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
