@@ -553,6 +553,7 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 	const mapping = "30000000-0000-4000-8000-000000000133"
 	const event = "30000000-0000-4000-8000-000000000134"
 	const secondEvent = "30000000-0000-4000-8000-000000000136"
+	const changeEvent = "30000000-0000-4000-8000-000000000137"
 	const notice = "30000000-0000-4000-8000-000000000135"
 	eventKey := func(episode int) string {
 		identity := fmt.Sprintf(`["EPISODE_RELEASED","%s",%d,"SUB"]`, retired, episode)
@@ -566,9 +567,19 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id)
 		SELECT $1,episode,'SUB','2026-01-01T00:00:00Z'::timestamptz+episode*interval '1 day','RELEASED',id
 		FROM data_sources CROSS JOIN generate_series(1,2) episode WHERE provider_key='synthetic-published-merge'`, retired)
+	queueExec(t, owner, "UPDATE airing_schedule SET revision=3 WHERE anime_id=$1 AND episode_number=1", retired)
+	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
+		SELECT $1,1,'SUB','2026-01-02T00:00:00Z'::timestamptz+revision*interval '1 hour','SCHEDULED',id,revision
+		FROM data_sources CROSS JOIN generate_series(1,2) revision WHERE provider_key='synthetic-published-merge'`, retired)
 	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
 		VALUES($1,$2,'EPISODE_RELEASED','ANIME',$3,'{"number":1,"track":"SUB","releasedAt":"2026-01-02T00:00:00Z"}','2026-01-02T00:00:00Z'),
 		      ($4,$5,'EPISODE_RELEASED','ANIME',$3,'{"number":2,"track":"SUB","releasedAt":"2026-01-03T00:00:00Z"}','2026-01-03T00:00:00Z')`, event, eventKey(1), retired, secondEvent, eventKey(2))
+	changeKey := "schedule:" + retired + ":1:SUB:2"
+	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
+		VALUES($1,$2,'SCHEDULE_CHANGED','ANIME',$3,
+		'{"number":1,"track":"SUB","revision":2,"provider":"synthetic-published-merge",
+		  "previousSchedule":"2026-01-02T01:00:00Z","currentSchedule":"2026-01-02T02:00:00Z","direction":"EARLIER"}',
+		  '2026-01-01T04:00:00Z')`, changeEvent, changeKey, retired)
 	queueExec(t, owner, `INSERT INTO notifications(id,user_id,event_id,title,body,read_at)
 		VALUES($1,$2,$3,'Synthetic published notice','Original notice body',now())`, notice, account.User.ID, event)
 	repo := db.Repository(account.Token)
@@ -592,11 +603,15 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,event_id::text,ARRAY(SELECT unnest(event_ids)::text)
 			FROM public.review_catalog_schedule_events_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/published',$5,true,true)`,
 			retired, survivor, []string{mapping}, expected, apply).Scan(&digest, &id, &ids)
-		if err == nil && (id != event || len(ids) != 2 || ids[0] != event || ids[1] != secondEvent) {
+		if err == nil && (id != event || len(ids) != 3 || ids[0] != event || ids[1] != secondEvent || ids[2] != changeEvent) {
 			t.Fatalf("unexpected original event IDs: %q %v", id, ids)
 		}
 		return digest, err
 	}
+	if _, err := review("", false); err == nil {
+		t.Fatal("schedule notice with the wrong movement direction accepted")
+	}
+	queueExec(t, owner, `UPDATE domain_events SET payload=jsonb_set(payload,'{direction}',to_jsonb('LATER'::text)) WHERE id=$1`, changeEvent)
 	digest, err := review("", false)
 	if err != nil {
 		t.Fatal(err)
@@ -616,9 +631,11 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		SELECT 1 FROM domain_events WHERE id=$1 AND event_key=$2 AND aggregate_id=$3
 	) AND EXISTS (
 		SELECT 1 FROM domain_events WHERE id=$5 AND event_key=$6 AND aggregate_id=$3
+	) AND EXISTS (
+		SELECT 1 FROM domain_events WHERE id=$7 AND event_key=$8 AND aggregate_id=$3
 	) AND (
 		SELECT count(*) FROM airing_schedule WHERE anime_id=$4 AND actual_released_at IS NOT NULL
-	)=2`, event, eventKey(1), retired, survivor, secondEvent, eventKey(2)).Scan(&preserved); err != nil || !preserved {
+	)=2`, event, eventKey(1), retired, survivor, secondEvent, eventKey(2), changeEvent, changeKey).Scan(&preserved); err != nil || !preserved {
 		t.Fatalf("event identity or confirmation lost: %t %v", preserved, err)
 	}
 	page, err := repo.NotificationHistory(ctx, "")

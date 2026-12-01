@@ -23,7 +23,7 @@ func run() error {
 	sideStory := flag.Bool("retain-side-story", false, "review transfer of one approved side story link")
 	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
-	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve original published release events")
+	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve matching published schedule and episode-release events")
 	expectedScheduleDigest := flag.String("expected-schedule-digest", "", "schedule digest from review preview")
 	expectedRelationDigest := flag.String("expected-relation-digest", "", "relation digest from side story preview")
 	expectedDigest := flag.String("expected-metadata-digest", "", "observation digest from metadata preview")
