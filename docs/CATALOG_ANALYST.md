@@ -6,6 +6,8 @@ In catalog details, **Ask about catalog facts** selects evidence for a question 
 
 The route reads public catalog data through the same repository used by catalog details. It exposes a fixed field list and omits prose, spoiler tags and all account records. The default engine uses deterministic word matching and does not contact a model provider.
 
+The dashboard displays the release scope used for each answer. Changing the episode or track inputs leaves that label tied to the answer until the next request.
+
 ## Evaluate topic selection offline
 
 Run `go run ./cmd/evaluate-catalog-selector < suite.json` with a version 1 suite of cases. Each case supplies a synthetic or approved `id`, `question` and `expectedFields`. An empty expected list means abstain. Optional `modelFields` records a prior model selection for the same question. The report counts exact matches, abstentions and invalid model selections and calculates mean precision and recall. For cases with a model replay, `pairedOutcomes` counts exact matches by both selectors, either selector alone, and neither selector. Empty predictions match empty judgments. Unknown and duplicate model keys count as invalid and score zero. The command reports case IDs and scores without echoing questions or contacting a provider.

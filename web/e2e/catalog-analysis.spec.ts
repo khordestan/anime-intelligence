@@ -161,8 +161,11 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
     await page.getByLabel("Question about this title").fill("Is the selected track scheduled?");
     await page.getByRole("button", { name: "Show evidence" }).click();
     await expect(evidence.getByText("Source: synthetic-scoped")).toBeVisible();
+    const submittedScope = evidence.getByText("Release evidence for episode 2 · DUB", { exact: true });
+    await expect(submittedScope).toBeVisible();
     await episode.clear();
     await track.selectOption("");
+    await expect(submittedScope).toBeVisible();
     await page.getByLabel("Question about this title").fill("How many episodes?");
   }
   if (!assisted) {
@@ -172,6 +175,7 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
     await page.getByRole("button", { name: secondTitle, exact: true }).click();
     await page.getByLabel("Question about these titles").fill("How many episodes and which genres?");
     await page.getByRole("button", { name: "Show evidence" }).click();
+    await expect(evidence.getByText("Release evidence for episode 2 · DUB", { exact: true })).toHaveCount(0);
     await expect(evidence.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect(evidence.getByRole("heading", { name: secondTitle, exact: true })).toBeVisible();
     await expect(evidence.getByText("12", { exact: true })).toBeVisible();

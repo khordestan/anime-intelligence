@@ -8,6 +8,7 @@ type ComparisonTitle = { id: string; title: string; releaseYear?: number };
 type ContinuityFact = { animeId: string; title: string; relation: "PREQUEL" | "SEQUEL"; providers: string[] | null };
 type Fact = { field: string; values: string[]; provider?: string; observedAt?: string; truncated?: boolean; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: { key: string; name: string; confidence: number; observedAt: string }[] };
 type Comparison = { field: "episodeCount" | "releaseYear"; difference: number; animeIds: [string, string] };
+type ReleaseScope = { episodeNumber?: number; track?: string };
 type Analysis = { model?: string; comparisons?: Comparison[]; sharedEvidence?: { field: "genres" | "studios"; values: string[] }[]; topicMatched: boolean; items: { animeId: string; title: string; evidence: Fact[] }[] };
 
 const labels: Record<string, string> = {
@@ -51,7 +52,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
   const [searchBusy, setSearchBusy] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [assisted, setAssisted] = useState(false);
-  const [result, setResult] = useState<Analysis | null>(null);
+  const [result, setResult] = useState<(Analysis & { requestedReleaseScope?: ReleaseScope }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const revision = useRef(0);
@@ -80,7 +81,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || searchBusy || (!topic && !question.trim())) return;
-    const releaseScope = episodeNumber || track ? {
+    const releaseScope: ReleaseScope | undefined = episodeNumber || track ? {
       episodeNumber: episodeNumber ? Number(episodeNumber) : undefined,
       track: track || undefined,
     } : undefined;
@@ -98,7 +99,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
           releaseScope,
         }),
       });
-      if (current === revision.current) setResult(response);
+      if (current === revision.current) setResult({ ...response, requestedReleaseScope: releaseScope });
     } catch {
       if (current === revision.current) setFailed(true);
     } finally {
@@ -200,6 +201,10 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
       {failed && <p role="status" className="mt-2 text-rose-200">Could not load catalog evidence. Try again.</p>}
       {result && (
         <section aria-label="Catalog evidence" className="mt-3">
+          {result.requestedReleaseScope && <p className="mb-2">
+            Release evidence for {result.requestedReleaseScope.episodeNumber ? "episode " + result.requestedReleaseScope.episodeNumber : "all episodes"}
+            {" · "}{result.requestedReleaseScope.track ?? "Any track"}
+          </p>}
           {result.model && <p className="mb-2">Topics selected by {result.model}</p>}
           {!result.topicMatched && <p className="mb-2">That topic is unavailable. Here are the supported catalog facts.</p>}
           {!!result.comparisons?.length && <ul className="mb-3 space-y-1">
