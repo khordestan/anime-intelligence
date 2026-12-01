@@ -104,7 +104,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Offline catalog field accuracy scoring against independent reviewed snapshots
 - [x] Atomic catalog metrics snapshots and inactive collector service examples
 - [x] Aggregate catalog fetch-outcome metrics and inactive failure alert
-- [x] Offline catalog quality gates for reviewed accuracy and field presence
+- [x] Offline catalog quality gates for reviewed accuracy and field presence, including per-track title coverage
 - [x] Offline presence and reviewed accuracy gates for staff and character credits
 - [x] Offline reviewed schedule and confirmed release accuracy gates by exact episode and track
 - [ ] Catalog SLOs/alert activation, field accuracy and completeness evaluation

@@ -26,6 +26,10 @@ func (s Snapshot) Coverage() SnapshotCoverage {
 		},
 		Tracks: map[string]ScheduleCoverage{"RAW": {}, "SUB": {}, "DUB": {}, "UNKNOWN": {}},
 	}
+	for track := range out.Tracks {
+		out.Fields["scheduledAt."+track] = 0
+		out.Fields["releasedAt."+track] = 0
+	}
 	for _, title := range s.Titles {
 		for key, present := range map[string]bool{
 			"nativeTitle":      strings.TrimSpace(title.NativeTitle) != "",
@@ -51,15 +55,21 @@ func (s Snapshot) Coverage() SnapshotCoverage {
 				out.Fields[key]++
 			}
 		}
+		scheduleFields := make(map[string]bool)
 		for _, episode := range title.Episodes {
 			counts := out.Tracks[episode.Track]
 			if episode.ScheduledAt != nil {
 				counts.ScheduledRows++
+				scheduleFields["scheduledAt."+episode.Track] = true
 			}
 			if episode.ReleasedAt != nil {
 				counts.ReleasedRows++
+				scheduleFields["releasedAt."+episode.Track] = true
 			}
 			out.Tracks[episode.Track] = counts
+		}
+		for field := range scheduleFields {
+			out.Fields[field]++
 		}
 	}
 	return out
