@@ -56,6 +56,9 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
         {error && <div role="alert" className="mt-2 text-xs text-rose-200">{error} <button onClick={() => void load(requestedId)} className="underline">Retry catalog details</button></div>}
         {details && <div className="mt-3 space-y-2">
           <h4 className="font-semibold">{details.anime.title}</h4>
+          {details.anime.id.toLowerCase() !== requestedId.toLowerCase() && (
+            <p className="text-xs text-slate-400">This link points to a merged title. Showing the current catalog record.</p>
+          )}
           {details.anime.nativeTitle && <p className="text-slate-400">{details.anime.nativeTitle}</p>}
           <p className="text-xs text-slate-400">{details.anime.mediaType ? details.anime.mediaType + " · " : ""}{details.anime.season} {details.anime.releaseYear} · {details.anime.episodeCountKnown ? `${details.anime.episodeCount ?? 0} episodes` : "Episode total unknown"}</p>
           {details.seasonNumber !== undefined && (

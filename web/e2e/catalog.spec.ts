@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 test("catalog search reaches imported aliases and details hide spoilers until requested", async ({ page }) => {
   const id = "10000000-0000-4000-8000-000000000099";
   const sideStory = "10000000-0000-4000-8000-000000000098";
+  const canonicalSideStory = "10000000-0000-4000-8000-000000000097";
   let searched = false;
   let characterRequests = 0;
   let relatedRequests = 0;
@@ -41,7 +42,7 @@ test("catalog search reaches imported aliases and details hide spoilers until re
       relatedRequests++;
       if (relatedRequests === 1) return route.fulfill({ status: 503, headers, json: {} });
       return respond({
-        anime: { id: sideStory, title: "Synthetic Side Story", episodeCountKnown: false },
+        anime: { id: canonicalSideStory, title: "Synthetic Side Story", episodeCountKnown: false },
         provider: "synthetic", genres: [], studios: [], tags: [], synonyms: [], episodes: [], relations: [],
       });
     }
@@ -83,9 +84,12 @@ test("catalog search reaches imported aliases and details hide spoilers until re
   await panel.getByRole("button", { name: "View side story: Synthetic Side Story · TV · ANNOUNCED", exact: true }).click();
   await panel.getByRole("button", { name: "Retry catalog details" }).click();
   await expect(panel.getByRole("heading", { name: "Synthetic Side Story", exact: true })).toBeVisible();
+  const mergeNotice = panel.getByText("This link points to a merged title. Showing the current catalog record.");
+  await expect(mergeNotice).toBeVisible();
   expect(relatedRequests).toBe(2);
   await expect(panel.getByText("Season 2 · Part 1", { exact: true })).toHaveCount(0);
   await panel.getByRole("button", { name: "Back to Beyond First Page", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "Beyond First Page", exact: true })).toBeVisible();
+  await expect(mergeNotice).toHaveCount(0);
   await expect(panel.getByText("Synthetic spoiler synopsis", { exact: true })).toHaveCount(0);
 });
