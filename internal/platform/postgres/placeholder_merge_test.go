@@ -3,9 +3,11 @@ package postgres_test
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
+	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 )
 
 func connectMergeReviewer(t *testing.T, owner *pgx.Conn, runtimeDSN string) *pgx.Conn {
@@ -540,8 +543,13 @@ func TestReviewedConfirmedSchedulePreservesReleaseWithoutPublishing(t *testing.T
 }
 
 func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
-	db, owner, _, runtimeDSN := testDB(t)
+	owner, writer, _, runtimeDSN := queuedDB(t)
 	ctx := context.Background()
+	db, err := postgres.Open(ctx, runtimeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
 	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
 	account, err := db.Register(ctx, "published-merge@example.test", "synthetic-published-merge-password")
 	if err != nil {
@@ -565,23 +573,34 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
 		VALUES($1,$2,'synthetic-published-merge','synthetic-id')`, mapping, retired)
 	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id)
-		SELECT $1,episode,'SUB','2026-01-01T00:00:00Z'::timestamptz+episode*interval '1 day','RELEASED',id
-		FROM data_sources CROSS JOIN generate_series(1,2) episode WHERE provider_key='synthetic-published-merge'`, retired)
-	queueExec(t, owner, "UPDATE airing_schedule SET revision=3 WHERE anime_id=$1 AND episode_number=1", retired)
+		SELECT $1,2,'SUB','2026-01-03T00:00:00Z','RELEASED',id
+		FROM data_sources WHERE provider_key='synthetic-published-merge'`, retired)
 	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
 		SELECT $1,1,'SUB','2026-01-02T00:00:00Z'::timestamptz+revision*interval '1 hour','SCHEDULED',id,revision
 		FROM data_sources CROSS JOIN generate_series(1,2) revision WHERE provider_key='synthetic-published-merge'`, retired)
+	delay := catalogsync.ReviewedDelay{
+		Provider: "synthetic-published-merge", ExternalID: "synthetic-id", AnimeID: retired,
+		Episode: 1, Track: "SUB", ExpectedRevision: 2,
+		ObservedAt: time.Date(2026, 1, 1, 5, 0, 0, 0, time.UTC),
+		Reference:  "https://example.test/delay?episode=1&track=sub",
+	}
+	if result, err := catalogsync.PublishReviewedDelay(ctx, writer, delay, delay.ObservedAt, true); err != nil || !result.Published {
+		t.Fatalf("issue a reviewed delay: %+v %v", result, err)
+	}
+	var delayID string
+	if err := owner.QueryRow(ctx, `SELECT id::text FROM domain_events WHERE aggregate_id=$1 AND event_type='EPISODE_DELAY_REPORTED'`, retired).Scan(&delayID); err != nil {
+		t.Fatal(err)
+	}
 	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
-		VALUES($1,$2,'EPISODE_RELEASED','ANIME',$3,'{"number":1,"track":"SUB","releasedAt":"2026-01-02T00:00:00Z"}','2026-01-02T00:00:00Z'),
-		      ($4,$5,'EPISODE_RELEASED','ANIME',$3,'{"number":2,"track":"SUB","releasedAt":"2026-01-03T00:00:00Z"}','2026-01-03T00:00:00Z')`, event, eventKey(1), retired, secondEvent, eventKey(2))
+		VALUES($1,$2,'EPISODE_RELEASED','ANIME',$3,'{"number":2,"track":"SUB","releasedAt":"2026-01-03T00:00:00Z"}','2026-01-03T00:00:00Z')`, secondEvent, eventKey(2), retired)
 	changeKey := "schedule:" + retired + ":1:SUB:2"
 	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
 		VALUES($1,$2,'SCHEDULE_CHANGED','ANIME',$3,
 		'{"number":1,"track":"SUB","revision":2,"provider":"synthetic-published-merge",
-		  "previousSchedule":"2026-01-02T01:00:00Z","currentSchedule":"2026-01-02T02:00:00Z","direction":"EARLIER"}',
+		  "previousSchedule":"2026-01-02T01:00:00Z","currentSchedule":"2026-01-02T02:00:00Z","direction":"LATER"}',
 		  '2026-01-01T04:00:00Z')`, changeEvent, changeKey, retired)
 	queueExec(t, owner, `INSERT INTO notifications(id,user_id,event_id,title,body,read_at)
-		VALUES($1,$2,$3,'Synthetic published notice','Original notice body',now())`, notice, account.User.ID, event)
+		VALUES($1,$2,$3,'Synthetic published notice','Original notice body',now())`, notice, account.User.ID, secondEvent)
 	repo := db.Repository(account.Token)
 	if ok, err := repo.Follow(ctx, survivor, "SUB"); err != nil || !ok {
 		t.Fatalf("follow survivor: %t %v", ok, err)
@@ -595,7 +614,7 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 	if ok, err := followerRepo.Follow(ctx, survivor, "SUB"); err != nil || !ok {
 		t.Fatalf("follow survivor: %t %v", ok, err)
 	}
-	queueExec(t, owner, "UPDATE user_follows SET created_at='2026-01-01' WHERE user_id=$1", follower.User.ID)
+	queueExec(t, owner, "UPDATE user_follows SET created_at='2026-01-01',schedule_notices_since='2026-01-01' WHERE user_id=$1", follower.User.ID)
 	review := func(expected string, apply bool) (string, error) {
 		t.Helper()
 		var digest, id string
@@ -603,11 +622,20 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,event_id::text,ARRAY(SELECT unnest(event_ids)::text)
 			FROM public.review_catalog_schedule_events_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/published',$5,true,true)`,
 			retired, survivor, []string{mapping}, expected, apply).Scan(&digest, &id, &ids)
-		if err == nil && (id != event || len(ids) != 3 || ids[0] != event || ids[1] != secondEvent || ids[2] != changeEvent) {
+		if err == nil && (len(ids) != 4 || id != ids[0] || !slices.Contains(ids, event) || !slices.Contains(ids, secondEvent) || !slices.Contains(ids, changeEvent) || !slices.Contains(ids, delayID)) {
 			t.Fatalf("unexpected original event IDs: %q %v", id, ids)
 		}
 		return digest, err
 	}
+	if _, err := review("", false); err == nil {
+		t.Fatal("delay notice accepted without confirmation on the same track")
+	}
+	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id,revision)
+		SELECT $1,1,'SUB','2026-01-02T00:00:00Z','RELEASED',id,3
+		FROM data_sources WHERE provider_key='synthetic-published-merge'`, retired)
+	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
+		VALUES($1,$2,'EPISODE_RELEASED','ANIME',$3,'{"number":1,"track":"SUB","releasedAt":"2026-01-02T00:00:00Z"}','2026-01-02T00:00:00Z')`, event, eventKey(1), retired)
+	queueExec(t, owner, `UPDATE domain_events SET payload=jsonb_set(payload,'{direction}',to_jsonb('EARLIER'::text)) WHERE id=$1`, changeEvent)
 	if _, err := review("", false); err == nil {
 		t.Fatal("schedule notice with the wrong movement direction accepted")
 	}
@@ -633,10 +661,17 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		SELECT 1 FROM domain_events WHERE id=$5 AND event_key=$6 AND aggregate_id=$3
 	) AND EXISTS (
 		SELECT 1 FROM domain_events WHERE id=$7 AND event_key=$8 AND aggregate_id=$3
+	) AND EXISTS (
+		SELECT 1 FROM domain_events WHERE id=$9 AND event_type='EPISODE_DELAY_REPORTED' AND aggregate_id=$3
 	) AND (
 		SELECT count(*) FROM airing_schedule WHERE anime_id=$4 AND actual_released_at IS NOT NULL
-	)=2`, event, eventKey(1), retired, survivor, secondEvent, eventKey(2), changeEvent, changeKey).Scan(&preserved); err != nil || !preserved {
+	)=2`, event, eventKey(1), retired, survivor, secondEvent, eventKey(2), changeEvent, changeKey, delayID).Scan(&preserved); err != nil || !preserved {
 		t.Fatalf("event identity or confirmation lost: %t %v", preserved, err)
+	}
+	delay.AnimeID = survivor
+	delay.ExpectedRevision = 3
+	if result, err := catalogsync.PublishReviewedDelay(ctx, writer, delay, delay.ObservedAt, true); !errors.Is(err, catalogsync.ErrConflict) || result.Published {
+		t.Fatalf("published delay could be recreated after merge: %+v %v", result, err)
 	}
 	page, err := repo.NotificationHistory(ctx, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != notice || page.Items[0].ReadAt == nil ||
