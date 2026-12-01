@@ -24,6 +24,7 @@ func run() error {
 	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
 	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve matching published schedule and episode-release events")
+	publishedPredictions := flag.Bool("retain-published-predictions", false, "review an unconfirmed prediction history with published schedule changes")
 	expectedScheduleDigest := flag.String("expected-schedule-digest", "", "schedule digest from review preview")
 	expectedRelationDigest := flag.String("expected-relation-digest", "", "relation digest from side story preview")
 	expectedDigest := flag.String("expected-metadata-digest", "", "observation digest from metadata preview")
@@ -37,10 +38,16 @@ func run() error {
 		return nil
 	})
 	flag.Parse()
-	schedule := *prediction || *confirmedSchedule || *publishedRelease
+	scheduleModes := 0
+	for _, enabled := range []bool{*prediction, *confirmedSchedule, *publishedRelease, *publishedPredictions} {
+		if enabled {
+			scheduleModes++
+		}
+	}
+	schedule := scheduleModes > 0
 	dsn := os.Getenv("CATALOG_PLACEHOLDER_MERGE_DATABASE_URL")
 	if flag.NArg() != 0 || dsn == "" || (!*metadata && *expectedDigest != "") || (*metadata && *apply && *expectedDigest == "") ||
-		(*metadata && *sideStory) || (schedule && (*metadata || *sideStory)) || (*prediction && *confirmedSchedule) || (*publishedRelease && (*prediction || *confirmedSchedule)) ||
+		(*metadata && *sideStory) || (schedule && (*metadata || *sideStory)) || scheduleModes > 1 ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!*sideStory && *expectedRelationDigest != "") || (*sideStory && *apply && *expectedRelationDigest == "") {
 		return errors.New("missing command inputs")
 	}
@@ -75,10 +82,10 @@ func run() error {
 			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationID, &relationDigest, &archivedRelationID); err != nil {
 			return err
 		}
-	} else if *publishedRelease {
+	} else if *publishedRelease || *publishedPredictions {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_id::text,schedule_digest,schedule_ids,event_id::text,event_ids
-			FROM public.review_catalog_schedule_events_merge($1,$2,$3,$4,$5,$6,true,true)`,
-			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleID, &scheduleDigest, &scheduleIDs, &eventID, &eventIDs); err != nil {
+			FROM public.review_catalog_schedule_events_merge($1,$2,$3,$4,$5,$6,$7,true)`,
+			first, second, ids, *expectedScheduleDigest, *reference, *apply, *publishedRelease).Scan(&found, &scheduleID, &scheduleDigest, &scheduleIDs, &eventID, &eventIDs); err != nil {
 			return err
 		}
 	} else if schedule {

@@ -690,3 +690,84 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		t.Fatalf("retained event audit may be removed by downgrade: %v", err)
 	}
 }
+
+func TestReviewedPublishedPredictionsPreserveScheduleChange(t *testing.T) {
+	_, owner, _, runtimeDSN := testDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000141"
+	const survivor = "30000000-0000-4000-8000-000000000142"
+	const mapping = "30000000-0000-4000-8000-000000000143"
+	const event = "30000000-0000-4000-8000-000000000144"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-published-prediction','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-published-prediction','synthetic-id')`, mapping, retired)
+	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
+		SELECT $1,1,'SUB','2026-01-02T00:00:00Z'::timestamptz+revision*interval '1 hour','SCHEDULED',id,revision
+		FROM data_sources CROSS JOIN generate_series(1,2) revision WHERE provider_key='synthetic-published-prediction'`, retired)
+	key := "schedule:" + retired + ":1:SUB:2"
+	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
+		VALUES($1,$2,'SCHEDULE_CHANGED','ANIME',$3,
+		'{"number":1,"track":"SUB","revision":2,"provider":"synthetic-published-prediction",
+		  "previousSchedule":"2026-01-02T01:00:00Z","currentSchedule":"2026-01-02T02:00:00Z","direction":"LATER"}',
+		  '2026-01-01T04:00:00Z')`, event, key, retired)
+	review := func(expected string, apply, includeConfirmed, preserveEvent bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,event_id::text
+			FROM public.review_catalog_schedule_events_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/prediction',$5,$6,$7)`,
+			retired, survivor, []string{mapping}, expected, apply, includeConfirmed, preserveEvent).Scan(&digest, &id)
+		if err == nil && id != event {
+			t.Fatalf("unexpected retained prediction event: %q", id)
+		}
+		return digest, err
+	}
+	if _, err := review("", false, false, false); err == nil {
+		t.Fatal("ordinary prediction mode accepted published history")
+	}
+	if _, err := review("", false, true, true); err == nil {
+		t.Fatal("confirmed mode accepted a prediction-only history")
+	}
+	digest, err := review("", false, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := review(digest, true, false, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var preserved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM domain_events WHERE id=$1 AND event_key=$2 AND aggregate_id=$3
+	) AND (
+		SELECT count(*) FROM airing_schedule WHERE anime_id=$4 AND actual_released_at IS NULL
+	)=2`, event, key, retired, survivor).Scan(&preserved); err != nil || !preserved {
+		t.Fatalf("prediction history changed incorrectly: %t %v", preserved, err)
+	}
+	queueExec(t, owner, `INSERT INTO catalog_schedule_observations(source_id,anime_id,observed_at)
+		SELECT id,$1,'2026-01-01' FROM data_sources WHERE provider_key='synthetic-published-prediction'`, survivor)
+	confirmedAt := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
+	now := confirmedAt.Add(time.Hour)
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-published-prediction", ObservedAt: now,
+		Titles: []feed.Title{{
+			ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "UNKNOWN",
+			Episodes: []feed.Episode{{Number: 1, Track: "SUB", ReleasedAt: &confirmedAt}},
+		}},
+	}
+	result, err := catalogsync.ImportWithOptions(ctx, owner, snapshot, now, catalogsync.ImportOptions{SchedulesOnly: true})
+	if err != nil || result.ScheduleRevisions != 1 || result.ReleaseEvents != 1 {
+		t.Fatalf("new release could not publish after prediction merge: %+v %v", result, err)
+	}
+
+	down, err := os.ReadFile("../../../migrations/000046_retain_published_predictions.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("prediction event audit may be removed by downgrade: %v", err)
+	}
+}
