@@ -97,6 +97,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed canonical merge with one approved side-story relationship preserved or an equivalent duplicate archived
 - [x] Reviewed canonical merge preserving prediction and confirmed schedule histories without published events, with their provider mapping
 - [x] Reviewed schedule merge retaining matching published episode, schedule-change, and reviewed delay events, including schedule changes before confirmation and the provider's observation timestamp without replaying delivery
+- [x] Reviewed metadata merge preserving an original season announcement without replaying delivery
 - [ ] Canonical entity merges with dependent-data correction/retraction
 - [x] Reviewed offline observation ingestion with evidence/confidence and conservative non-spoiler series scope
 - [ ] Real evidence corpus and broader reviewed scope coverage
