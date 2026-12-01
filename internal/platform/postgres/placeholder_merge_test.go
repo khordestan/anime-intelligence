@@ -2,6 +2,8 @@ package postgres_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/url"
 	"os"
 	"strings"
@@ -534,5 +536,97 @@ func TestReviewedConfirmedSchedulePreservesReleaseWithoutPublishing(t *testing.T
 	}
 	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
 		t.Fatalf("confirmation review type may be removed by downgrade: %v", err)
+	}
+}
+
+func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
+	db, owner, _, runtimeDSN := testDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	account, err := db.Register(ctx, "published-merge@example.test", "synthetic-published-merge-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifyAccount(t, db, account.Token)
+	const retired = "30000000-0000-4000-8000-000000000131"
+	const survivor = "30000000-0000-4000-8000-000000000132"
+	const mapping = "30000000-0000-4000-8000-000000000133"
+	const event = "30000000-0000-4000-8000-000000000134"
+	const notice = "30000000-0000-4000-8000-000000000135"
+	eventKey := fmt.Sprintf("episode:%x", sha256.Sum256([]byte(`["EPISODE_RELEASED","`+retired+`",1,"SUB"]`)))
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-published-merge','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-published-merge','synthetic-id')`, mapping, retired)
+	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id)
+		SELECT $1,1,'SUB','2026-01-02T00:00:00Z','RELEASED',id
+		FROM data_sources WHERE provider_key='synthetic-published-merge'`, retired)
+	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
+		VALUES($1,$2,'EPISODE_RELEASED','ANIME',$3,'{"number":1,"track":"SUB","releasedAt":"2026-01-02T00:00:00Z"}','2026-01-02T00:00:00Z')`, event, eventKey, retired)
+	queueExec(t, owner, `INSERT INTO notifications(id,user_id,event_id,title,body,read_at)
+		VALUES($1,$2,$3,'Synthetic published notice','Original notice body',now())`, notice, account.User.ID, event)
+	repo := db.Repository(account.Token)
+	if ok, err := repo.Follow(ctx, survivor, "SUB"); err != nil || !ok {
+		t.Fatalf("follow survivor: %t %v", ok, err)
+	}
+	follower, err := db.Register(ctx, "published-follower@example.test", "synthetic-follower-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifyAccount(t, db, follower.Token)
+	followerRepo := db.Repository(follower.Token)
+	if ok, err := followerRepo.Follow(ctx, survivor, "SUB"); err != nil || !ok {
+		t.Fatalf("follow survivor: %t %v", ok, err)
+	}
+	queueExec(t, owner, "UPDATE user_follows SET created_at='2026-01-01' WHERE user_id=$1", follower.User.ID)
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,event_id::text
+			FROM public.review_catalog_schedule_event_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/published',$5,true,true)`,
+			retired, survivor, []string{mapping}, expected, apply).Scan(&digest, &id)
+		if err == nil && id != event {
+			t.Fatalf("unexpected original event ID: %q", id)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "INSERT INTO release_email_jobs(user_id,event_id) VALUES($1,$2)", account.User.ID, event)
+	if _, err := review(digest, true); err == nil {
+		t.Fatal("event with pending email delivery accepted")
+	}
+	queueExec(t, owner, "DELETE FROM release_email_jobs WHERE user_id=$1", account.User.ID)
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var preserved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM domain_events WHERE id=$1 AND event_key=$2 AND aggregate_id=$3
+	) AND EXISTS (
+		SELECT 1 FROM airing_schedule WHERE anime_id=$4 AND actual_released_at='2026-01-02T00:00:00Z'
+	)`, event, eventKey, retired, survivor).Scan(&preserved); err != nil || !preserved {
+		t.Fatalf("event identity or confirmation lost: %t %v", preserved, err)
+	}
+	page, err := repo.NotificationHistory(ctx, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != notice || page.Items[0].ReadAt == nil ||
+		page.Items[0].Body != "Original notice body" || page.Items[0].AnimeID != survivor {
+		t.Fatalf("notice history changed incorrectly: %+v %v", page, err)
+	}
+	page, err = followerRepo.NotificationHistory(ctx, "")
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("historical release delivered to a survivor follower: %+v %v", page, err)
+	}
+	down, err := os.ReadFile("../../../migrations/000042_retain_published_release.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("retained event audit may be removed by downgrade: %v", err)
 	}
 }
