@@ -698,21 +698,34 @@ func TestReviewedPublishedPredictionsPreserveScheduleChange(t *testing.T) {
 	const retired = "30000000-0000-4000-8000-000000000141"
 	const survivor = "30000000-0000-4000-8000-000000000142"
 	const mapping = "30000000-0000-4000-8000-000000000143"
-	const event = "30000000-0000-4000-8000-000000000144"
 	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
 	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
 		VALUES('synthetic-published-prediction','Synthetic source',true,'https://example.test/policy')`)
 	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
 		VALUES($1,$2,'synthetic-published-prediction','synthetic-id')`, mapping, retired)
-	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
-		SELECT $1,1,'SUB','2026-01-02T00:00:00Z'::timestamptz+revision*interval '1 hour','SCHEDULED',id,revision
-		FROM data_sources CROSS JOIN generate_series(1,2) revision WHERE provider_key='synthetic-published-prediction'`, retired)
+	observedAt := time.Date(2026, 1, 1, 4, 0, 0, 0, time.UTC)
+	scheduledAt := time.Date(2026, 1, 2, 1, 0, 0, 0, time.UTC)
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-published-prediction", ObservedAt: observedAt.Add(-time.Hour),
+		Titles: []feed.Title{{
+			ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "UNKNOWN",
+			Episodes: []feed.Episode{{Number: 1, Track: "SUB", ScheduledAt: &scheduledAt}},
+		}},
+	}
+	options := catalogsync.ImportOptions{SchedulesOnly: true, ScheduleChangeEvents: true}
+	if result, err := catalogsync.ImportWithOptions(ctx, owner, snapshot, observedAt, options); err != nil || result.ScheduleRevisions != 1 {
+		t.Fatalf("initial prediction import: %+v %v", result, err)
+	}
+	snapshot.ObservedAt = observedAt
+	scheduledAt = scheduledAt.Add(time.Hour)
+	if result, err := catalogsync.ImportWithOptions(ctx, owner, snapshot, observedAt, options); err != nil || result.ScheduleChangeEvents != 1 {
+		t.Fatalf("changed prediction import: %+v %v", result, err)
+	}
 	key := "schedule:" + retired + ":1:SUB:2"
-	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
-		VALUES($1,$2,'SCHEDULE_CHANGED','ANIME',$3,
-		'{"number":1,"track":"SUB","revision":2,"provider":"synthetic-published-prediction",
-		  "previousSchedule":"2026-01-02T01:00:00Z","currentSchedule":"2026-01-02T02:00:00Z","direction":"LATER"}',
-		  '2026-01-01T04:00:00Z')`, event, key, retired)
+	var event string
+	if err := owner.QueryRow(ctx, "SELECT id::text FROM domain_events WHERE event_key=$1", key).Scan(&event); err != nil {
+		t.Fatal(err)
+	}
 	review := func(expected string, apply, includeConfirmed, preserveEvent bool) (string, error) {
 		t.Helper()
 		var digest, id string
@@ -734,6 +747,15 @@ func TestReviewedPublishedPredictionsPreserveScheduleChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	latestObservation := observedAt.Add(time.Minute)
+	queueExec(t, owner, "UPDATE catalog_schedule_observations SET observed_at=$2 WHERE anime_id=$1", retired, latestObservation)
+	if _, err := review(digest, true, false, true); err == nil {
+		t.Fatal("review accepted after the observation timestamp changed")
+	}
+	digest, err = review("", false, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		if got, err := review(digest, true, false, true); err != nil || got != digest {
 			t.Fatalf("apply or exact replay: %q %v", got, err)
@@ -747,17 +769,14 @@ func TestReviewedPublishedPredictionsPreserveScheduleChange(t *testing.T) {
 	)=2`, event, key, retired, survivor).Scan(&preserved); err != nil || !preserved {
 		t.Fatalf("prediction history changed incorrectly: %t %v", preserved, err)
 	}
-	queueExec(t, owner, `INSERT INTO catalog_schedule_observations(source_id,anime_id,observed_at)
-		SELECT id,$1,'2026-01-01' FROM data_sources WHERE provider_key='synthetic-published-prediction'`, survivor)
+	var movedObservation time.Time
+	if err := owner.QueryRow(ctx, "SELECT observed_at FROM catalog_schedule_observations WHERE anime_id=$1", survivor).Scan(&movedObservation); err != nil || !movedObservation.Equal(latestObservation) {
+		t.Fatalf("schedule observation was not preserved: %v %v", movedObservation, err)
+	}
 	confirmedAt := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
 	now := confirmedAt.Add(time.Hour)
-	snapshot := feed.Snapshot{
-		Version: 1, Provider: "synthetic-published-prediction", ObservedAt: now,
-		Titles: []feed.Title{{
-			ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "UNKNOWN",
-			Episodes: []feed.Episode{{Number: 1, Track: "SUB", ReleasedAt: &confirmedAt}},
-		}},
-	}
+	snapshot.ObservedAt = now
+	snapshot.Titles[0].Episodes[0] = feed.Episode{Number: 1, Track: "SUB", ReleasedAt: &confirmedAt}
 	result, err := catalogsync.ImportWithOptions(ctx, owner, snapshot, now, catalogsync.ImportOptions{SchedulesOnly: true})
 	if err != nil || result.ScheduleRevisions != 1 || result.ReleaseEvents != 1 {
 		t.Fatalf("new release could not publish after prediction merge: %+v %v", result, err)
