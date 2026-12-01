@@ -166,10 +166,10 @@ var mergeIndirectQueries = []struct{ dependency, query string }{
 		WHERE i.anime_id IN ($1,$2)`},
 }
 
-// Compare public timestamps only when both latest revisions assert a value.
+// Compare the newest revisions. Unknown timestamps cannot establish a conflict.
 const latestScheduleOverlap = `WITH latest AS (
 	SELECT DISTINCT ON (anime_id,episode_number,release_track)
-		anime_id,episode_number,release_track,scheduled_at,actual_released_at
+		anime_id,episode_number,release_track,scheduled_at,actual_released_at,source_id
 	FROM public.airing_schedule WHERE anime_id IN ($1,$2)
 	ORDER BY anime_id,episode_number,release_track,revision DESC
 )
@@ -185,6 +185,8 @@ var mergeConflictQueries = []struct{ kind, query string }{
 	) overlap`},
 	{"conflicting_schedule_predictions", latestScheduleOverlap + `a.scheduled_at<>b.scheduled_at`},
 	{"conflicting_confirmed_release_times", latestScheduleOverlap + `a.actual_released_at<>b.actual_released_at`},
+	{"conflicting_schedule_authorities", latestScheduleOverlap + `a.source_id<>b.source_id`},
+	{"overlapping_schedule_tracks_with_unknown_authority", latestScheduleOverlap + `(a.source_id IS NULL OR b.source_id IS NULL)`},
 	{"owners_tracking_both", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
 	{"owners_with_conflicting_tracker_notes", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
