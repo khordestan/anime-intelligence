@@ -1,12 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test("correcting a Planning title reviews the exact destination and refreshed entry version", async ({ page }) => {
+for (const progress of [
+  { name: "exact progress", entry: { episodesWatched: 2, exactProgress: true } },
+  { name: "a stored total only", entry: { episodesWatched: 0, exactProgress: false, storedEpisodeTotal: 0 } },
+]) test(`correcting a Planning title with ${progress.name} reviews the exact destination and refreshed entry version`, async ({ page }) => {
   const source = { id: "10000000-0000-4000-8000-000000000011", title: "Synthetic duplicate" };
   const target = { id: "10000000-0000-4000-8000-000000000012", title: "Intended synthetic title", releaseYear: 2025, mediaType: "TV" };
   const tracked = { id: "10000000-0000-4000-8000-000000000013", title: "Already tracked title" };
   const oldVersion = "2026-01-01T00:00:00Z", reviewedVersion = "2026-01-01T00:01:00Z";
   const requests: unknown[] = [];
-  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: "PLANNING", episodesWatched: 2, exactProgress: true, updatedAt: oldVersion };
+  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: "PLANNING", ...progress.entry, updatedAt: oldVersion };
   await page.route("**/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());

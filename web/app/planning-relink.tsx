@@ -5,7 +5,7 @@ import { ApiClient, ApiError } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function PlanningRelink({ client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, disabled, onSaved, onError }: {
+export default function PlanningRelink({ client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, disabled, onSaved, onError }: {
   client: ApiClient;
   entryId: string;
   animeId: string;
@@ -13,10 +13,12 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
   title: string;
   updatedAt: string;
   hasProgress: boolean;
+  storedEpisodeTotal?: number;
   disabled: boolean;
   onSaved: () => Promise<void>;
   onError: (error: unknown) => void;
 }) {
+  const needsProgressApproval = hasProgress || storedEpisodeTotal !== undefined;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
@@ -51,7 +53,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
   }
 
   async function save() {
-    if (!review || busy || disabled || (hasProgress && !keepProgress)) return;
+    if (!review || busy || disabled || (needsProgressApproval && !keepProgress)) return;
     const current = ++revision.current;
     setBusy(true);
     setError("");
@@ -59,7 +61,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
       await client.request("/tracker/" + entryId + "/relink-planning", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(keepNote ? { keepNote: true } : {}), ...(hasProgress && keepProgress ? { keepProgress: true } : {}) }),
+        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}) }),
       });
       if (current === revision.current) {
         await onSaved();
@@ -68,7 +70,9 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
     } catch (failure) {
       if (current === revision.current) {
         if (failure instanceof ApiError && failure.code === "planning_destination_progress_incompatible") {
-          setError("Choose a title with a known episode total that covers your saved progress.");
+          setError(storedEpisodeTotal === undefined
+            ? "Choose a title with a known episode total that covers your saved progress."
+            : `Choose a title with a known episode total of ${storedEpisodeTotal}.`);
         } else if (failure instanceof ApiError && (failure.status === 409 || failure.status === 404)) {
           setError("The entry or destination changed. Refresh the library and review again.");
         } else {
@@ -114,11 +118,13 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
                 <input type="checkbox" checked={keepNote} disabled={busy || disabled} onChange={event => setKeepNote(event.target.checked)} />
                 Keep my existing note, if any
               </label>
-              {hasProgress && <label className="mt-2 flex items-center gap-2">
+              {needsProgressApproval && <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={keepProgress} disabled={busy || disabled} onChange={event => setKeepProgress(event.target.checked)} />
-                Keep my episode progress. The destination must support the saved episodes.
+                Keep my episode progress. {storedEpisodeTotal === undefined
+                  ? "The destination must support the saved episodes."
+                  : `The destination must match my stored episode total of ${storedEpisodeTotal}.`}
               </label>}
-              <button type="button" disabled={busy || disabled || (hasProgress && !keepProgress)} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm planning title correction</button>
+              <button type="button" disabled={busy || disabled || (needsProgressApproval && !keepProgress)} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm planning title correction</button>
               <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepNote(false); setKeepProgress(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
