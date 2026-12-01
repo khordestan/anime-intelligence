@@ -122,13 +122,26 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	}
 	queueExec(t, owner, `UPDATE anime_relations SET source_id=(SELECT id FROM data_sources WHERE provider_key='synthetic-merge-provider')
 		WHERE source_anime_id=$1 AND relation_type='SIDE_STORY'`, b)
+	queueExec(t, owner, `UPDATE watch_progress
+		SET watched_episode_numbers=CASE WHEN anime_id=$2 THEN watched_episode_numbers END,
+		    total_episodes=CASE WHEN anime_id=$2 THEN 12 ELSE 24 END
+		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, a, b)
 	changedReport, err := catalogidentity.InspectMergeImpact(ctx, owner, from, to)
 	if err != nil {
 		t.Fatal(err)
 	}
+	changedConflicts := map[string]int64{}
 	for _, conflict := range changedReport.Conflicts {
-		if conflict.Kind == "equivalent_side_story_links" && conflict.Count != 0 {
-			t.Errorf("side-story links with different provider provenance counted as equivalent: %d", conflict.Count)
+		changedConflicts[conflict.Kind] = conflict.Count
+	}
+	for kind, want := range map[string]int64{
+		"equivalent_side_story_links":             0,
+		"owners_with_conflicting_exact_progress":  0,
+		"owners_with_mixed_progress_modes":        1,
+		"owners_with_conflicting_progress_totals": 1,
+	} {
+		if got, ok := changedConflicts[kind]; !ok || got != want {
+			t.Errorf("%s: got %d conflicts (present: %t), want %d", kind, got, ok, want)
 		}
 	}
 	if conflicts["owners_with_conflicting_progress_counts"] != 0 {
