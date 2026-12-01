@@ -302,3 +302,73 @@ func TestReviewedSideStoryMergeArchivesOnlyEquivalentDuplicate(t *testing.T) {
 		t.Fatalf("rollback could discard duplicate relation evidence: %v", err)
 	}
 }
+
+func TestReviewedPredictionMergePreservesUnpublishedSchedule(t *testing.T) {
+	_, owner, _, runtimeDSN := testDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000101"
+	const survivor = "30000000-0000-4000-8000-000000000102"
+	const schedule = "30000000-0000-4000-8000-000000000103"
+	const mapping = "30000000-0000-4000-8000-000000000104"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-prediction','Synthetic prediction source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-prediction','reviewed-synthetic-id')`, mapping, retired)
+	queueExec(t, owner, `INSERT INTO airing_schedule(id,anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id)
+		SELECT $1,$2,1,'SUB','2026-12-10T00:00:00Z','SCHEDULED',id
+		FROM data_sources WHERE provider_key='synthetic-prediction'`, schedule, retired)
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		var ids []string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_id::text,schedule_digest,ARRAY(SELECT unnest(mapping_ids)::text)
+			FROM public.review_catalog_prediction_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/prediction',$5)`,
+			retired, survivor, []string{mapping}, expected, apply).Scan(&id, &digest, &ids)
+		if err == nil && (id != schedule || len(ids) != 1 || ids[0] != mapping) {
+			t.Fatalf("unexpected prediction or mappings: %q %v", id, ids)
+		}
+		return digest, err
+	}
+	before, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "UPDATE airing_schedule SET scheduled_at=scheduled_at+interval '1 hour' WHERE id=$1", schedule)
+	if _, err := review(before, true); err == nil {
+		t.Fatal("stale schedule digest accepted")
+	}
+	digest, err := review("", false)
+	if err != nil || digest == before {
+		t.Fatalf("updated schedule review: %q %v", digest, err)
+	}
+	queueExec(t, owner, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload)
+		VALUES('synthetic-prior-schedule','SCHEDULE_CHANGED','ANIME',$1,'{}')`, retired)
+	if _, err := review(digest, true); err == nil {
+		t.Fatal("prediction with a published event moved")
+	}
+	queueExec(t, owner, "DELETE FROM domain_events WHERE event_key='synthetic-prior-schedule'")
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var moved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM airing_schedule p
+		JOIN anime_external_ids i ON i.anime_id=p.anime_id
+		JOIN data_sources s ON s.id=p.source_id AND s.provider_key=i.provider
+		WHERE p.id=$1 AND p.anime_id=$2 AND i.id=$3 AND p.revision=1 AND p.actual_released_at IS NULL
+		AND p.scheduled_at='2026-12-10T01:00:00Z'
+	) AND NOT EXISTS (SELECT 1 FROM domain_events WHERE aggregate_id IN ($2,$4))`, schedule, survivor, mapping, retired).Scan(&moved); err != nil || !moved {
+		t.Fatalf("prediction, source, or event history changed incorrectly: %t %v", moved, err)
+	}
+	down, err := os.ReadFile("../../../migrations/000038_reviewed_prediction_merge.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("prediction audit may be removed by downgrade: %v", err)
+	}
+}
