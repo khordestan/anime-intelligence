@@ -93,6 +93,14 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 		       ($1,4,'SUB','2025-01-01',NULL,1),
 		       ($2,4,'DUB','2025-01-02',NULL,1)`, a, b)
 
+	queueExec(t, owner, `UPDATE airing_schedule SET source_id=s.id
+		FROM data_sources s
+		WHERE episode_number=1 AND release_track='SUB' AND revision=(
+			CASE WHEN anime_id=$1 THEN 2 ELSE 1 END
+		) AND anime_id IN ($1,$2) AND s.provider_key=(
+			CASE WHEN anime_id=$1 THEN 'synthetic-merge-provider' ELSE 'synthetic-other-provider' END
+		)`, a, b)
+
 	report, err := catalogidentity.InspectMergeImpact(ctx, owner, from, to)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +123,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for _, conflict := range report.Conflicts {
 		conflicts[conflict.Kind] = conflict.Count
 	}
-	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles", "incoming_relation_collisions", "outgoing_relation_collisions", "equivalent_continuity_links", "equivalent_side_story_links", "continuity_links_matching_target_retractions"} {
+	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "conflicting_schedule_authorities", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles", "incoming_relation_collisions", "outgoing_relation_collisions", "equivalent_continuity_links", "equivalent_side_story_links", "continuity_links_matching_target_retractions"} {
 		if conflicts[kind] != 1 {
 			t.Errorf("%s: got %d conflicts, want 1", kind, conflicts[kind])
 		}
@@ -146,6 +154,9 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	}
 	if conflicts["owners_with_conflicting_progress_counts"] != 0 {
 		t.Errorf("identical progress counts reported as a conflict: %v", conflicts)
+	}
+	if conflicts["overlapping_schedule_tracks_with_unknown_authority"] != 2 {
+		t.Fatalf("overlapping schedule tracks with unknown authority = %d, want 2", conflicts["overlapping_schedule_tracks_with_unknown_authority"])
 	}
 	if conflicts["episode_track_overlap"] != 3 {
 		t.Fatalf("episode-track overlap = %d, want 3", conflicts["episode_track_overlap"])

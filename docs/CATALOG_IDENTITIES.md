@@ -53,6 +53,8 @@ The JSON report counts direct foreign-key references for both titles. It include
 
 The same read-only snapshot compares the public title, native title, format, status, release year, airing quarter, episode total and primary provider. The report distinguishes unknown, one-sided, equal and different values. Known zero episode totals remain literal values. It does not include synopsis text, archives or private records. Counts and field differences describe the inspected snapshot. Before applying any canonical merge, separately review field authority, differing watch histories and ratings, release event handling and audit retention. The command has no apply option.
 
+For release history, review overlapping episode and track pairs against the latest revisions. Different known providers and absent provider attribution are reported separately, including when both revisions agree on a release timestamp. A release-history transfer requires review of provider attribution and retained revisions. Published event keys depend on the original title ID, and notices and delivery jobs depend on those event IDs. Schedule movement therefore requires explicit event-preservation and replay rules before the operator can apply it.
+
 ## Merge a reviewed canonical placeholder
 
 Apply migration 000031, reapply runtime grants and provision the dedicated `deployments/catalog-merge-reviewer-role.sql` role. With its connection supplied through `CATALOG_PLACEHOLDER_MERGE_DATABASE_URL`, run `catalog-merge-placeholder -retired=<placeholder-id> -survivor=<canonical-id> -reference=<public-review>` to preview. Review the returned mapping IDs and add `-apply` with a repeated `-expected-mapping-id=<uuid>` for each returned ID.
