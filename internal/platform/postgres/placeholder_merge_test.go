@@ -234,3 +234,69 @@ func TestReviewedSideStoryMergePreservesRelationProvenance(t *testing.T) {
 		t.Fatalf("rollback could discard relation audit evidence: %v", err)
 	}
 }
+
+func TestReviewedSideStoryMergeArchivesOnlyEquivalentDuplicate(t *testing.T) {
+	_, owner, _, runtimeDSN := testDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000091"
+	const survivor = "30000000-0000-4000-8000-000000000092"
+	const neighbor = "10000000-0000-4000-8000-000000000001"
+	const retiredEdge = "30000000-0000-4000-8000-000000000093"
+	const survivorEdge = "30000000-0000-4000-8000-000000000095"
+	const source = "30000000-0000-4000-8000-000000000094"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(id,provider_key,display_name,enabled,policy_url)
+		VALUES($1,'synthetic-side-story','Synthetic side story source',true,'https://example.test/policy')`, source)
+	queueExec(t, owner, `INSERT INTO anime_relations(id,source_anime_id,target_anime_id,relation_type,source_id,confidence)
+		VALUES($1,$3,$5,'SIDE_STORY',$6,0.75),($2,$4,$5,'SIDE_STORY',$6,0.75)`,
+		retiredEdge, survivorEdge, retired, survivor, neighbor, source)
+
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		err := reviewer.QueryRow(ctx, `SELECT relation_id::text,relation_digest FROM public.review_catalog_side_story_merge(
+			$1,$2,ARRAY[]::uuid[],$3,'https://example.test/review/side-story-duplicate',$4)`, retired, survivor, expected, apply).Scan(&id, &digest)
+		if err == nil && id != survivorEdge {
+			t.Fatalf("merge picked the wrong surviving edge: %q", id)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil || len(digest) != 64 {
+		t.Fatalf("equivalent edge preview: %q %v", digest, err)
+	}
+	queueExec(t, owner, `CREATE TABLE synthetic_relation_dependents (
+		relation_id uuid NOT NULL REFERENCES anime_relations(id) ON DELETE CASCADE
+	)`)
+	queueExec(t, owner, "INSERT INTO synthetic_relation_dependents VALUES($1)", retiredEdge)
+	if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "would conflict") {
+		t.Fatalf("apply accepted a dependent relation: %v", err)
+	}
+	queueExec(t, owner, "DROP TABLE synthetic_relation_dependents")
+
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("duplicate edge apply or replay: %q %v", got, err)
+		}
+	}
+	var retained, archived bool
+	err = owner.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime_relations WHERE id=$1 AND source_anime_id=$2)
+		AND NOT EXISTS(SELECT 1 FROM anime_relations WHERE id=$3),
+		EXISTS(SELECT 1 FROM anime_redirects WHERE retired_id=$4 AND transferred_relation_id=$1
+			AND retired_duplicate_relation->>'id'=$3::uuid::text
+			AND retired_duplicate_relation->>'source_anime_id'=$4::uuid::text
+			AND retired_duplicate_relation->>'source_id'=$5::uuid::text
+			AND (retired_duplicate_relation->>'confidence')::numeric=0.75)`,
+		survivorEdge, survivor, retiredEdge, retired, source).Scan(&retained, &archived)
+	if err != nil || !retained || !archived {
+		t.Fatalf("duplicate edge audit or surviving relationship missing: %t %t %v", retained, archived, err)
+	}
+	down, err := os.ReadFile("../../../migrations/000036_reviewed_side_story_duplicates.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("rollback could discard duplicate relation evidence: %v", err)
+	}
+}
