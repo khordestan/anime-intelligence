@@ -37,12 +37,12 @@ export default function ReleaseCalendar({ client, onError }: { client: ApiClient
       {busy && <p role="status" className="mt-3 text-sm text-slate-400">Loading followed schedules…</p>}
       {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
       {calendar && <div className="mt-3">
-        <p className="text-xs text-slate-500">Window: {calendar.from.slice(0,10)} to {calendar.to.slice(0,10)} (end exclusive, UTC)</p>
+        <p className="text-xs text-slate-500">Window: {calendar.from.slice(0,10)} to {calendar.to.slice(0,10)} (end exclusive, UTC). Schedule times use your device time zone.</p>
         {!calendar.items.length && <p className="mt-2 text-sm text-slate-400">No unconfirmed schedules in this window for your followed tracks. Add or change follows in Release alerts.</p>}
         <ul aria-label="Followed schedules" className="mt-3 space-y-3">
           {calendar.items.map(item => <li key={item.animeId + ":" + item.number + ":" + item.track} className="rounded-xl bg-white/5 p-3">
             <p className="text-sm font-medium">{item.title} · Episode {item.number} · {item.track}</p>
-            <p className="mt-1 text-xs text-slate-400">Scheduled {new Date(item.scheduledAt).toLocaleString()} · Unconfirmed · Revision {item.revision}</p>
+            <p className="mt-1 text-xs text-slate-400">Scheduled <time dateTime={item.scheduledAt}>{new Date(item.scheduledAt).toLocaleString(undefined, { timeZoneName: "shortOffset" })}</time> · Unconfirmed · Revision {item.revision}</p>
             <p className="mt-1 text-xs text-slate-500">{item.provider ? "Source: " + item.provider : "Source unavailable"}{item.verifiedAt ? " · Observed " + new Date(item.verifiedAt).toLocaleString() : ""}</p>
           </li>)}
         </ul>

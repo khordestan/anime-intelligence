@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
 async function mockCalendar(page: Page, hold = false) {
   let issued = 0, blocked = false;
   let release = () => {};
@@ -41,6 +43,12 @@ test("follow calendar labels predictions and applies bounded date controls", asy
   await expect(panel.getByText(/Unconfirmed · Revision 3/)).toBeVisible();
   await expect(panel.getByText("Source: synthetic-provider", { exact: true })).toBeVisible();
   await panel.getByLabel("Calendar start date (UTC)", { exact: true }).fill("2026-12-01");
+  await panel.getByRole("button", { name: "Refresh followed schedules", exact: true }).click();
+  await expect(panel.getByText("Window: 2026-12-01 to 2026-12-15 (end exclusive, UTC). Schedule times use your device time zone.")).toBeVisible();
+  const scheduled = panel.locator("time");
+  await expect(scheduled).toHaveAttribute("datetime", "2026-12-01T01:00:00.000Z");
+  await expect(scheduled).toContainText("11/30/2026");
+  await expect(scheduled).toContainText("GMT-8");
   await panel.getByLabel("Calendar days", { exact: true }).selectOption("1");
   await panel.getByRole("button", { name: "Refresh followed schedules", exact: true }).click();
   await expect(panel.getByText(/No unconfirmed schedules in this window/)).toBeVisible();
