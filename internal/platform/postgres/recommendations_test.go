@@ -128,6 +128,19 @@ SELECT $1,id,$2,1,$3,jsonb_build_object('reference',$4::text),'SERIES',$5 FROM a
 	if negative, err := a.PersonalMatches(ctx, 20); err != nil || len(negative.Items) != 2 || negative.Items[0].AnimeID != weak {
 		t.Fatalf("negative reaction failed to change ranking: %+v %v", negative, err)
 	}
+	if found, err := a.SetPersonalMatchDismissed(ctx, strong, true); err != nil || !found {
+		t.Fatal("hide reacted title", err)
+	}
+	if ok, err := a.SetDiscoveryTitleFeedback(ctx, strong, 1); err != nil || !ok {
+		t.Fatal("could not update a saved reaction to a hidden title", err)
+	}
+	saved, err = a.DiscoveryTitleFeedback(ctx, "")
+	if err != nil || len(saved.Items) != 1 || saved.Items[0].Direction != 1 {
+		t.Fatalf("saved hidden reaction was not updated: %+v %v", saved, err)
+	}
+	if found, err := a.SetPersonalMatchDismissed(ctx, strong, false); err != nil || !found {
+		t.Fatal("restore reacted title fixture", err)
+	}
 	down, err := os.ReadFile("../../../migrations/000029_discovery_title_feedback.down.sql")
 	if err != nil {
 		t.Fatal(err)

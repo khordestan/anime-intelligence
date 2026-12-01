@@ -396,11 +396,19 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
           <section aria-label="Saved Discovery title feedback" className="mt-3 text-sm">
             {savedFeedback.items.length === 0 && <p>No saved title feedback.</p>}
             <ul className="space-y-1">
-              {savedFeedback.items.map(item => <li key={item.animeId}>
-                {item.title} · {item.direction > 0 ? "More like this" : "Less like this"}
-                <button type="button" disabled={busy} aria-label={"Clear feedback for " + item.title}
-                  onClick={() => void setTitleFeedback(item, 0)} className="ml-2 text-xs underline">Clear</button>
-              </li>)}
+              {savedFeedback.items.map(item => {
+                const alternateDirection = item.direction > 0 ? -1 : 1;
+                return <li key={item.animeId}>
+                  {item.title} · {item.direction > 0 ? "More like this" : "Less like this"}
+                  <button type="button" disabled={busy}
+                    aria-label={"Change feedback for " + item.title + " to " + (alternateDirection > 0 ? "More like this" : "Less like this")}
+                    onClick={() => void setTitleFeedback(item, alternateDirection)} className="ml-2 text-xs underline">
+                    {alternateDirection > 0 ? "Switch to More like this" : "Switch to Less like this"}
+                  </button>
+                  <button type="button" disabled={busy} aria-label={"Clear feedback for " + item.title}
+                    onClick={() => void setTitleFeedback(item, 0)} className="ml-2 text-xs underline">Clear</button>
+                </li>;
+              })}
             </ul>
             {savedFeedback.nextCursor && <button type="button" disabled={busy}
               onClick={() => void loadSavedFeedback(savedFeedback.nextCursor)} className="mt-2 text-xs underline">

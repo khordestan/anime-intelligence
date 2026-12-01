@@ -63,7 +63,7 @@ Choose a feature in Discovery to prefer, avoid or clear it for Personal Match. P
 
 The **Personal Match results limit** selector requests up to 10, 20, 50 or 100 matches. The current result stays visible after a failed change. The selection is retained while the account dashboard is mounted.
 
-Discovery’s **More like this** and **Less like this** save a private reaction to a title. Select an active reaction again to clear it. **Manage title feedback** includes reactions to titles you later tracked or hid. Personal Match uses the 100 most recent reactions to build fallback signals from eligible positive features. Declared preferences and rating-derived signals take precedence for each feature. The dashboard shows the number of reactions contributing to a fallback signal. Reactions are included in account export and deleted with the account.
+Discovery’s **More like this** and **Less like this** save a private reaction to a title. Select an active reaction again to clear it. **Manage title feedback** lets you switch or clear reactions, including for titles you later tracked or hid. Personal Match uses the 100 most recent reactions to build fallback signals from eligible positive features. Declared preferences and rating-derived signals take precedence for each feature. The dashboard shows the number of reactions contributing to a fallback signal. Reactions are included in account export and deleted with the account.
 
 ### Evaluate Discovery reactions
 

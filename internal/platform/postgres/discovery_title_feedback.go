@@ -10,8 +10,8 @@ import (
 
 var ErrDiscoveryDirection = errors.New("invalid discovery feedback direction")
 
-// SetDiscoveryTitleFeedback records a reaction to a title with currently eligible
-// evidence. Direction zero clears the reaction even if the evidence later changes.
+// SetDiscoveryTitleFeedback creates reactions only for eligible titles. Existing
+// reactions can be updated or cleared if a title later leaves Discovery.
 func (r *Repository) SetDiscoveryTitleFeedback(ctx context.Context, animeID string, direction int) (bool, error) {
 	if direction < -1 || direction > 1 {
 		return false, ErrDiscoveryDirection
@@ -29,13 +29,18 @@ func (r *Repository) SetDiscoveryTitleFeedback(ctx context.Context, animeID stri
 	}
 
 	var eligible bool
-	err = tx.QueryRow(ctx, `WITH latest AS (
+	err = tx.QueryRow(ctx, `WITH updated AS (
+	  UPDATE discovery_title_feedback
+	  SET direction=$3,updated_at=CASE WHEN direction<>$3 THEN now() ELSE updated_at END
+	  WHERE user_id=$1 AND anime_id=$2
+	  RETURNING anime_id
+	), latest AS (
 	  SELECT DISTINCT ON (o.feature_id) o.value
 	  FROM anime_feature_observations o JOIN anime_features f ON f.id=o.feature_id
 	  WHERE o.anime_id=$2 AND `+eligibleRecommendationObservation+`
 	  ORDER BY o.feature_id,o.observed_at DESC,o.id DESC
 	), candidate AS (
-	  SELECT a.id FROM anime a WHERE a.id=$2 AND EXISTS (SELECT 1 FROM latest WHERE value>0)
+	  SELECT a.id FROM anime a WHERE a.id=$2 AND NOT EXISTS (SELECT 1 FROM updated) AND EXISTS (SELECT 1 FROM latest WHERE value>0)
 	    AND NOT EXISTS (SELECT 1 FROM user_anime ua WHERE ua.user_id=$1 AND ua.anime_id=a.id)
 	    AND NOT EXISTS (SELECT 1 FROM personal_match_dismissals d WHERE d.user_id=$1 AND d.anime_id=a.id)
 	), saved AS (
@@ -43,7 +48,7 @@ func (r *Repository) SetDiscoveryTitleFeedback(ctx context.Context, animeID stri
 	  ON CONFLICT (user_id,anime_id) DO UPDATE SET direction=excluded.direction,updated_at=now()
 	  WHERE discovery_title_feedback.direction<>excluded.direction
 	)
-	SELECT EXISTS (SELECT 1 FROM candidate)`, owner.ID, animeID, direction).Scan(&eligible)
+	SELECT EXISTS (SELECT 1 FROM updated) OR EXISTS (SELECT 1 FROM candidate)`, owner.ID, animeID, direction).Scan(&eligible)
 	if err != nil || !eligible {
 		return false, err
 	}
