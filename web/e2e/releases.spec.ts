@@ -41,7 +41,7 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
     if (path === "/auth/logout") return route.fulfill({ status: 204, headers });
     if (path === "/anime/" + anime + "/details") return respond({
       anime: { id: anime, title: "Synthetic Release Sky", mediaType: "TV" },
-      genres: [], studios: [], synonyms: [], tags: [], externalIds: [], relations: [],
+      genres: [], studios: [], synonyms: [], tags: [], externalIds: [], relations: [], episodes: [],
     });
     if (path === "/tracker") return respond({ items: [{ id: "entry", animeId: anime, title: "Synthetic Release Sky", watchStatus: "WATCHING", episodesWatched: 1 }] });
     if (path === "/releases/email-consent") {
