@@ -25,7 +25,7 @@ Updated 2026-12-01 through [main at 55b16c9](https://github.com/khordestan/anime
 
 ## Remaining roadmap work
 
-The verified checkpoint has **201 checked entries and 18 open entries**.
+The verified checkpoint has **202 checked entries and 18 open entries**.
 
 | Milestone | Open | What is needed to close it |
 | --- | ---: | --- |
@@ -42,7 +42,7 @@ Canonical metadata merge previews now reject dependencies outside the approved o
 
 Production hosting, live notification delivery, and deployment rehearsals are deferred while app development continues. Keep using isolated tests with synthetic or approved data for the app workflows.
 
-1. Complete canonical merge handling for dependent records with explicit preservation and retraction rules. The owner’s private tracker correction is available for a first-pass Planning entry with no ratings or archived passes.
+1. Complete canonical merge handling for dependent records with explicit preservation and retraction rules. The owner’s private tracker correction is available for a first-pass Planning entry with no season ratings or archived passes. The owner can approve keeping a series rating.
 2. Expand catalog coverage when provider capabilities and retention terms are approved. Validate new inputs and field accuracy offline before turning on synchronization.
 3. Evaluate Discovery, Personal Match, Global Essentials, and analyst selection on reviewed evidence and representative held-out judgments. The existing offline evaluators can score approved cases and identify gaps without sending user data to a live provider.
 

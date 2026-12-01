@@ -433,7 +433,7 @@ paths:
   /api/v1/tracker/{id}/relink-planning:
     post:
       summary: Replace the verified owner's first-pass Planning entry with the intended canonical title
-      description: An existing note moves only when keepNote is true. Episode progress requires keepProgress and a known sufficient destination total for nonzero progress. A stored episode total moves only with keepProgress and must equal the destination catalog total.
+      description: An existing note moves only when keepNote is true. Episode progress requires keepProgress and a known sufficient destination total for nonzero progress. A stored episode total moves only with keepProgress and must equal the destination catalog total. An existing series rating requires keepSeriesRating. Season ratings block correction.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -453,6 +453,7 @@ paths:
                 expectedUpdatedAt: { type: string, format: date-time }
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
+                keepSeriesRating: { type: boolean, default: false }
       responses:
         "200": { description: Fresh Planning entry at the verified destination }
         "400": { description: Invalid entry or review parameters }

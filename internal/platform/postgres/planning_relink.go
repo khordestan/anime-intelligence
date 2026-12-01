@@ -17,7 +17,7 @@ var (
 
 // RelinkPlanning replaces a first-pass planning entry with explicitly reviewed episode progress. A new ID
 // prevents stale writes to the reviewed source entry from updating the destination.
-func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress bool) (store.Entry, bool, error) {
+func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	tx, owner, err := r.db.productTx(ctx, r.token)
@@ -51,11 +51,13 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 		p.total_episodes,
 		NOT EXISTS(SELECT 1 FROM watch_progress WHERE user_id=$1 AND anime_id=$3)
 		AND NOT EXISTS(SELECT 1 FROM watch_cycles WHERE user_id=$1 AND anime_id=$2)
-		AND NOT EXISTS(SELECT 1 FROM user_ratings WHERE user_id=$1 AND anime_id IN ($2,$3))
+		AND NOT EXISTS(SELECT 1 FROM user_ratings WHERE user_id=$1 AND (
+			anime_id=$3 OR (anime_id=$2 AND (NOT $4 OR scope<>'SERIES' OR season_key IS NOT NULL))
+		))
 		FROM (SELECT $3::uuid AS target_id) target
 		LEFT JOIN anime a ON a.id=target.target_id
 		LEFT JOIN watch_progress p ON p.user_id=$1 AND p.anime_id=$2`,
-		owner.ID, source, targetAnimeID).Scan(&destination, &destinationTotal, &count, &numbers, &storedTotal, &canMove)
+		owner.ID, source, targetAnimeID, keepSeriesRating).Scan(&destination, &destinationTotal, &count, &numbers, &storedTotal, &canMove)
 	if err != nil {
 		return store.Entry{}, true, err
 	}
@@ -95,6 +97,13 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	}
 	if _, err = tx.Exec(ctx, `DELETE FROM watch_progress WHERE user_id=$1 AND anime_id=$2`, owner.ID, source); err != nil {
 		return store.Entry{}, true, err
+	}
+	if keepSeriesRating {
+		if _, err = tx.Exec(ctx, `UPDATE user_ratings SET anime_id=$3
+			WHERE user_id=$1 AND anime_id=$2 AND scope='SERIES' AND season_key IS NULL`,
+			owner.ID, source, targetAnimeID); err != nil {
+			return store.Entry{}, true, err
+		}
 	}
 	if _, err = tx.Exec(ctx, `DELETE FROM user_anime WHERE user_id=$1 AND id=$2`, owner.ID, entryID); err != nil {
 		return store.Entry{}, true, err
