@@ -150,22 +150,49 @@ func episodeCount(e entity) *int {
 	for n:=range unique {return &n}
 	return nil
 }
-func releaseYear(e entity) int {
-	years:=map[int]bool{}
-	for _,raw:=range values(e,"P577") {
-		var v struct{Time string `json:"time"`;Precision int `json:"precision"`}
-		if json.Unmarshal(raw,&v)!=nil || v.Precision<9 {continue}
-		m:=yearPrefix.FindStringSubmatch(v.Time)
-		if len(m)!=2 {continue}
-		n,_:=strconv.Atoi(m[1])
-		if n>=1900 && n<=9999 {years[n]=true}
+func assertedYears(e entity, property string) map[int]bool {
+	years := map[int]bool{}
+	for _, raw := range values(e, property) {
+		var v struct {
+			Time      string `json:"time"`
+			Precision int    `json:"precision"`
+		}
+		if json.Unmarshal(raw, &v) != nil || v.Precision < 9 {
+			continue
+		}
+		m := yearPrefix.FindStringSubmatch(v.Time)
+		if len(m) != 2 {
+			continue
+		}
+		n, _ := strconv.Atoi(m[1])
+		if n >= 1900 && n <= 9999 {
+			years[n] = true
+		}
 	}
-	// Publication dates may describe different regions; choose the earliest
-	// explicitly asserted year without claiming an exact broadcast timestamp.
-	year:=0
-	for n:=range years {if year==0 || n<year {year=n}}
-	return year
+	return years
 }
+
+func releaseYear(e entity, mediaType string) int {
+	// Publication dates may describe different regions.
+	year := 0
+	for n := range assertedYears(e, "P577") {
+		if year == 0 || n < year {
+			year = n
+		}
+	}
+	if year != 0 || mediaType != "TV" {
+		return year
+	}
+	// A TV work can report its start instead of a publication date.
+	startYears := assertedYears(e, "P580")
+	if len(startYears) == 1 {
+		for n := range startYears {
+			return n
+		}
+	}
+	return 0
+}
+
 // Only explicitly asserted supported P31 classes participate. OVA/ONA are
 // more specific distribution formats than the broad anime-film class. No
 // subclass crawl, label guessing, parent-season inference or status promotion.
@@ -220,7 +247,7 @@ func (c *Client) Fetch(ctx context.Context,ids []string)(feed.Snapshot,error) {
 	s:=feed.Snapshot{Version:1,Provider:"wikidata",ObservedAt:c.now().UTC(),Titles:[]feed.Title{}}
 	for _,id:=range ids {
 		e:=items[id]
-		t:=feed.Title{ExternalID:id,Title:label(e),NativeTitle:e.Labels["ja"].Value,MediaType:mediaTypes[id],Status:"UNKNOWN",ReleaseYear:releaseYear(e),EpisodeCount:episodeCount(e)}
+		t:=feed.Title{ExternalID:id,Title:label(e),NativeTitle:e.Labels["ja"].Value,MediaType:mediaTypes[id],Status:"UNKNOWN",ReleaseYear:releaseYear(e,mediaTypes[id]),EpisodeCount:episodeCount(e)}
 		names:=map[string]bool{strings.ToLower(t.Title):true}
 		for _,language:=range []string{"en","ja"} {
 			for _,alias:=range e.Aliases[language] {
