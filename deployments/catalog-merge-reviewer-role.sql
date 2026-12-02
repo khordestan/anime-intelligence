@@ -33,3 +33,5 @@ GRANT EXECUTE ON FUNCTION review_catalog_active_cancellation_merge(uuid, uuid, u
   TO anime_catalog_merge_reviewer;
 GRANT EXECUTE ON FUNCTION review_catalog_metadata_prediction_merge(uuid, uuid, uuid[], text, text, boolean)
   TO anime_catalog_merge_reviewer;
+GRANT EXECUTE ON FUNCTION review_catalog_metadata_schedule_merge(uuid, uuid, uuid[], text, text, boolean, boolean, boolean)
+  TO anime_catalog_merge_reviewer;
