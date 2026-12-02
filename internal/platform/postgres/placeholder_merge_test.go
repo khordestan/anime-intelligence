@@ -1179,3 +1179,77 @@ func testReviewedMetadataReleaseMerge(t *testing.T, published bool) {
 		t.Fatalf("refresh duplicated a transferred episode: %+v %v", result, err)
 	}
 }
+
+func TestReviewedLabelMergePreservesChoiceAndAuditPayloads(t *testing.T) {
+	owner, writer, curator, _, runtimeDSN := fieldReviewDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	retired, baseline, observedAt := fieldFixture(t, owner)
+	const survivor = "30000000-0000-4000-8000-000000000201"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic Field Title')", survivor)
+
+	var mappings []string
+	if err := owner.QueryRow(ctx, "SELECT array_agg(id::text ORDER BY id) FROM anime_external_ids WHERE anime_id=$1", retired).Scan(&mappings); err != nil {
+		t.Fatal(err)
+	}
+	first := labelReview(retired, "genres", []string{"First reviewed genre"}, 0, observedAt.Add(time.Hour))
+	if _, err := catalogsync.ReviewFields(ctx, curator, first, time.Now(), true); err != nil {
+		t.Fatal(err)
+	}
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest, field string
+		err := reviewer.QueryRow(ctx, `SELECT observation_digest,reviewed_field
+			FROM public.review_catalog_field_choice_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/genre',$5)`,
+			retired, survivor, mappings, expected, apply).Scan(&digest, &field)
+		if err == nil && field != "genres" {
+			t.Fatalf("unexpected reviewed field: %q", field)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := labelReview(retired, "genres", []string{"Second reviewed genre"}, 1, observedAt.Add(2*time.Hour))
+	if _, err := catalogsync.ReviewFields(ctx, curator, second, time.Now(), true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := review(digest, true); err == nil {
+		t.Fatal("stale curated choice accepted")
+	}
+	digest, err = review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var originalAudits string
+	if err := owner.QueryRow(ctx, `SELECT jsonb_agg(payload ORDER BY revision)::text
+		FROM catalog_field_choice_audits WHERE anime_id=$1`, retired).Scan(&originalAudits); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var movedAudits string
+	if err := owner.QueryRow(ctx, `SELECT jsonb_agg(payload ORDER BY revision)::text
+		FROM catalog_field_choice_audits WHERE anime_id=$1`, survivor).Scan(&movedAudits); err != nil || movedAudits != originalAudits {
+		t.Fatalf("audit payloads changed when moving the choice: %v", err)
+	}
+	baseline.ObservedAt = observedAt.Add(3 * time.Hour)
+	baseline.Titles[0].Genres = []string{"Refreshed primary genre"}
+	if _, err := catalogsync.Import(ctx, writer, baseline, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var retained bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM catalog_metadata m JOIN catalog_base_metadata b USING(anime_id)
+		JOIN catalog_field_choices c USING(anime_id)
+		WHERE m.anime_id=$1 AND c.field='genres' AND c.revision=2
+		  AND m.payload->'genres'='["Second reviewed genre"]'::jsonb
+		  AND b.payload->'genres'='["Refreshed primary genre"]'::jsonb
+	)`, survivor).Scan(&retained); err != nil || !retained {
+		t.Fatalf("later refresh lost selected genre or primary metadata: %t %v", retained, err)
+	}
+}

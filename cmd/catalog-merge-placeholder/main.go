@@ -23,6 +23,7 @@ func run() error {
 	announcement := flag.Bool("retain-announcement", false, "review an announced metadata observation and its original season event")
 	cancellation := flag.Bool("retain-corrected-cancellation", false, "review metadata and the original cancellation and correction events")
 	activeCancellation := flag.Bool("retain-active-cancellation", false, "review an uncorrected cancellation and matching cancelled metadata")
+	reviewedLabel := flag.Bool("retain-reviewed-label", false, "review one selected catalog label and its audit history")
 	sideStory := flag.Bool("retain-side-story", false, "review transfer of one approved side story link")
 	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
@@ -51,7 +52,7 @@ func run() error {
 	}
 	schedule := scheduleModes > 0
 	metadataModes := 0
-	for _, enabled := range []bool{*metadata, *announcement, *cancellation, *activeCancellation} {
+	for _, enabled := range []bool{*metadata, *announcement, *cancellation, *activeCancellation, *reviewedLabel} {
 		if enabled {
 			metadataModes++
 		}
@@ -82,9 +83,14 @@ func run() error {
 	var observationDigest, relationDigest, scheduleDigest string
 	var relationID, archivedRelationID, scheduleID *string
 	var scheduleIDs []pgtype.UUID
-	var eventID *string
+	var eventID, reviewedField *string
 	var eventIDs []pgtype.UUID
-	if *activeCancellation {
+	if *reviewedLabel {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest,reviewed_field FROM public.review_catalog_field_choice_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest, &reviewedField); err != nil {
+			return err
+		}
+	} else if *activeCancellation {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest,event_ids FROM public.review_catalog_active_cancellation_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest, &eventIDs); err != nil {
 			return err
@@ -153,7 +159,8 @@ func run() error {
 		ScheduleIDs        []pgtype.UUID `json:"scheduleIds,omitempty"`
 		EventID            *string       `json:"eventId,omitempty"`
 		EventIDs           []pgtype.UUID `json:"eventIds,omitempty"`
-	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs})
+		ReviewedField      *string       `json:"reviewedField,omitempty"`
+	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs, reviewedField})
 }
 
 func main() {
