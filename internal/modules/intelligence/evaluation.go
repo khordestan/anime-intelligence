@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -21,6 +22,7 @@ type EvaluationCase struct {
 	Candidates  []Candidate               `json:"candidates"`
 	Excluded    []string                  `json:"excluded"`
 	Relevant    []string                  `json:"relevant"`
+	Irrelevant  []string                  `json:"irrelevant,omitempty"`
 	Feedback    []EvaluationTitleFeedback `json:"feedback,omitempty"`
 }
 
@@ -43,11 +45,19 @@ type RetrievalMetrics struct {
 }
 
 type CaseEvaluation struct {
-	Retrieval     *RetrievalMetrics `json:"retrieval,omitempty"`
-	ID            string            `json:"id"`
-	PersonalMatch RankingMetrics    `json:"personalMatch"`
-	TitleBaseline RankingMetrics    `json:"titleBaseline"`
-	WithFeedback  *FeedbackRanking  `json:"withFeedback,omitempty"`
+	Retrieval        *RetrievalMetrics    `json:"retrieval,omitempty"`
+	ID               string               `json:"id"`
+	PersonalMatch    RankingMetrics       `json:"personalMatch"`
+	TitleBaseline    RankingMetrics       `json:"titleBaseline"`
+	WithFeedback     *FeedbackRanking     `json:"withFeedback,omitempty"`
+	JudgmentCoverage CaseJudgmentCoverage `json:"judgmentCoverage"`
+}
+
+type CaseJudgmentCoverage struct {
+	PersonalMatchUnjudged int      `json:"personalMatchUnjudged"`
+	WithFeedbackUnjudged  *int     `json:"withFeedbackUnjudged,omitempty"`
+	TitleBaselineUnjudged int      `json:"titleBaselineUnjudged"`
+	ReviewCandidateIDs    []string `json:"reviewCandidateIds,omitempty"`
 }
 
 type FeedbackRanking struct {
@@ -217,8 +227,32 @@ func evaluateCase(item EvaluationCase, k, candidateLimit int) (CaseEvaluation, e
 	if len(relevant) == 0 {
 		return CaseEvaluation{}, errors.New("at least one relevant candidate is required")
 	}
+	irrelevant := make(map[string]bool, len(item.Irrelevant))
+	for _, id := range item.Irrelevant {
+		_, known := seen[id]
+		_, skip := excluded[id]
+		_, positive := relevant[id]
+		if !known || skip || positive || irrelevant[id] {
+			return CaseEvaluation{}, errors.New("irrelevant judgments must identify distinct eligible candidates without a relevant judgment")
+		}
+		irrelevant[id] = true
+	}
+
+	needsReview := make(map[string]bool)
+	countUnjudged := func(ids []string) int {
+		count := 0
+		for _, id := range ids {
+			if _, positive := relevant[id]; !positive && !irrelevant[id] {
+				count++
+				needsReview[id] = true
+			}
+		}
+		return count
+	}
+
 	profile := BuildTasteProfile(item.Rated, item.Preferences)
-	personal := evaluateProfile(profile, eligible, relevant, k, candidateLimit)
+	personal, personalIDs := evaluateProfile(profile, eligible, relevant, k, candidateLimit)
+	coverage := CaseJudgmentCoverage{PersonalMatchUnjudged: countUnjudged(personalIDs)}
 	var withFeedback *FeedbackRanking
 	if len(item.Feedback) > 0 {
 		reactions, err := evaluationReactions(item.Feedback, seen)
@@ -226,7 +260,9 @@ func evaluateCase(item EvaluationCase, k, candidateLimit int) (CaseEvaluation, e
 			return CaseEvaluation{}, err
 		}
 		profile.ApplyTitleFeedback(reactions)
-		paired := evaluateProfile(profile, eligible, relevant, k, candidateLimit)
+		paired, pairedIDs := evaluateProfile(profile, eligible, relevant, k, candidateLimit)
+		count := countUnjudged(pairedIDs)
+		coverage.WithFeedbackUnjudged = &count
 		withFeedback = &paired
 	}
 	sort.Slice(eligible, func(i, j int) bool {
@@ -239,12 +275,18 @@ func evaluateCase(item EvaluationCase, k, candidateLimit int) (CaseEvaluation, e
 	for _, candidate := range eligible[:min(k, len(eligible))] {
 		baselineIDs = append(baselineIDs, candidate.AnimeID)
 	}
+	coverage.TitleBaselineUnjudged = countUnjudged(baselineIDs)
+	for id := range needsReview {
+		coverage.ReviewCandidateIDs = append(coverage.ReviewCandidateIDs, id)
+	}
+	slices.Sort(coverage.ReviewCandidateIDs)
 	return CaseEvaluation{
-		ID:            item.ID,
-		Retrieval:     personal.Retrieval,
-		PersonalMatch: personal.Ranking,
-		WithFeedback:  withFeedback,
-		TitleBaseline: rankingMetrics(baselineIDs, relevant, k),
+		JudgmentCoverage: coverage,
+		ID:               item.ID,
+		Retrieval:        personal.Retrieval,
+		PersonalMatch:    personal.Ranking,
+		WithFeedback:     withFeedback,
+		TitleBaseline:    rankingMetrics(baselineIDs, relevant, k),
 	}, nil
 }
 
@@ -271,7 +313,7 @@ func evaluationReactions(feedback []EvaluationTitleFeedback, candidates map[stri
 	return reactions, nil
 }
 
-func evaluateProfile(profile TasteProfile, eligible []Candidate, relevant map[string]struct{}, k, candidateLimit int) FeedbackRanking {
+func evaluateProfile(profile TasteProfile, eligible []Candidate, relevant map[string]struct{}, k, candidateLimit int) (FeedbackRanking, []string) {
 	rankingCandidates := eligible
 	var retrieval *RetrievalMetrics
 	if candidateLimit > 0 {
@@ -289,7 +331,7 @@ func evaluateProfile(profile TasteProfile, eligible []Candidate, relevant map[st
 	for _, match := range ranked {
 		personalIDs = append(personalIDs, match.AnimeID)
 	}
-	return FeedbackRanking{Ranking: rankingMetrics(personalIDs, relevant, k), Retrieval: retrieval}
+	return FeedbackRanking{Ranking: rankingMetrics(personalIDs, relevant, k), Retrieval: retrieval}, personalIDs
 }
 
 func (m *RankingMetrics) add(other RankingMetrics) {

@@ -139,3 +139,37 @@ func TestEvaluatePersonalMatchComparesTitleFeedbackOnHeldOutTitles(t *testing.T)
 		t.Fatal("held-out title accepted as reaction training input")
 	}
 }
+
+func TestEvaluatePersonalMatchReportsMissingJudgmentsAcrossRankings(t *testing.T) {
+	feature := FeatureValue{Key: "synthetic-feature", Value: 1, Confidence: 1}
+	item := EvaluationCase{
+		ID: "synthetic-coverage",
+		Candidates: []Candidate{
+			{AnimeID: "relevant", Title: "A relevant title"},
+			{AnimeID: "unjudged", Title: "B unjudged title", Features: []FeatureValue{feature}},
+			{AnimeID: "irrelevant", Title: "C irrelevant title", Features: []FeatureValue{feature}},
+			{AnimeID: "excluded", Title: "D excluded title"},
+		},
+		Excluded:   []string{"excluded"},
+		Relevant:   []string{"relevant"},
+		Irrelevant: []string{"irrelevant"},
+		Feedback:   []EvaluationTitleFeedback{{AnimeID: "training", Direction: 1, Features: []FeatureValue{feature}}},
+	}
+	suite := EvaluationSuite{Version: 1, CandidateLimit: 2, Cases: []EvaluationCase{item}}
+	report, err := EvaluatePersonalMatch(suite, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coverage := report.Cases[0].JudgmentCoverage
+	if coverage.PersonalMatchUnjudged != 0 || coverage.TitleBaselineUnjudged != 1 ||
+		coverage.WithFeedbackUnjudged == nil || *coverage.WithFeedbackUnjudged != 1 ||
+		len(coverage.ReviewCandidateIDs) != 1 || coverage.ReviewCandidateIDs[0] != "unjudged" {
+		t.Fatalf("unexpected judgment coverage: %+v", coverage)
+	}
+	for _, invalid := range [][]string{{"relevant"}, {"excluded"}, {"unknown"}, {"irrelevant", "irrelevant"}} {
+		suite.Cases[0].Irrelevant = invalid
+		if _, err := EvaluatePersonalMatch(suite, 2); err == nil {
+			t.Fatalf("accepted invalid judgments: %v", invalid)
+		}
+	}
+}
