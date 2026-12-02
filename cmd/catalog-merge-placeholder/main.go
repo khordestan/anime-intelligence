@@ -28,6 +28,7 @@ func run() error {
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
 	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve matching published schedule and episode-release events")
 	publishedPredictions := flag.Bool("retain-published-predictions", false, "review an unconfirmed prediction history with published schedule changes")
+	metadataPredictions := flag.Bool("retain-metadata-predictions", false, "review matching primary metadata with unpublished schedule predictions")
 	expectedScheduleDigest := flag.String("expected-schedule-digest", "", "schedule digest from review preview")
 	expectedRelationDigest := flag.String("expected-relation-digest", "", "relation digest from side story preview")
 	expectedDigest := flag.String("expected-metadata-digest", "", "observation digest from metadata preview")
@@ -42,7 +43,7 @@ func run() error {
 	})
 	flag.Parse()
 	scheduleModes := 0
-	for _, enabled := range []bool{*prediction, *confirmedSchedule, *publishedRelease, *publishedPredictions} {
+	for _, enabled := range []bool{*prediction, *confirmedSchedule, *publishedRelease, *publishedPredictions, *metadataPredictions} {
 		if enabled {
 			scheduleModes++
 		}
@@ -105,6 +106,12 @@ func run() error {
 	} else if *sideStory {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_id::text,relation_digest,archived_relation_id::text FROM public.review_catalog_side_story_merge_plan($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationID, &relationDigest, &archivedRelationID); err != nil {
+			return err
+		}
+	} else if *metadataPredictions {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_id::text,schedule_digest,schedule_ids
+			FROM public.review_catalog_metadata_prediction_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleID, &scheduleDigest, &scheduleIDs); err != nil {
 			return err
 		}
 	} else if *publishedRelease || *publishedPredictions {

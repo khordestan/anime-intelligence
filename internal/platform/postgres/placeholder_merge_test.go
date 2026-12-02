@@ -1013,3 +1013,82 @@ func TestReviewedActiveCancellationAllowsOneLaterCorrection(t *testing.T) {
 		t.Fatal("catalog writer with review reference access passed the privilege check")
 	}
 }
+
+func TestReviewedMetadataPredictionMergePreservesFullImport(t *testing.T) {
+	owner, writer, _, runtimeDSN := queuedDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000181"
+	const survivor = "30000000-0000-4000-8000-000000000182"
+	const mapping = "30000000-0000-4000-8000-000000000183"
+	queueExec(t, owner, `INSERT INTO anime(id,canonical_title,media_type,status)
+		VALUES($1,'Synthetic duplicate','TV','UNKNOWN'),($2,'Synthetic duplicate','TV','UNKNOWN')`, retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-full-prediction','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-full-prediction','synthetic-id')`, mapping, retired)
+
+	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	prediction := now.Add(24 * time.Hour)
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-full-prediction", ObservedAt: now,
+		Titles: []feed.Title{{
+			ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "UNKNOWN",
+			Genres: []string{"Synthetic adventure"}, Episodes: []feed.Episode{{Number: 1, Track: "SUB", ScheduledAt: &prediction}},
+		}},
+	}
+	if result, err := catalogsync.Import(ctx, writer, snapshot, now); err != nil || result.ScheduleRevisions != 1 || result.ReleaseEvents != 0 {
+		t.Fatalf("full import: %+v %v", result, err)
+	}
+	var schedule string
+	if err := owner.QueryRow(ctx, "SELECT id::text FROM airing_schedule WHERE anime_id=$1", retired).Scan(&schedule); err != nil {
+		t.Fatal(err)
+	}
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,schedule_id::text
+			FROM public.review_catalog_metadata_prediction_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/full-import',$5)`,
+			retired, survivor, []string{mapping}, expected, apply).Scan(&digest, &id)
+		if err == nil && id != schedule {
+			t.Fatalf("unexpected prediction ID: %q", id)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot.ObservedAt = now.Add(time.Hour)
+	snapshot.Titles[0].Genres = []string{"Synthetic mystery"}
+	if _, err := catalogsync.Import(ctx, writer, snapshot, snapshot.ObservedAt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := review(digest, true); err == nil {
+		t.Fatal("stale full catalog review accepted")
+	}
+	digest, err = review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var preserved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM catalog_metadata m
+		JOIN catalog_base_metadata b USING(anime_id,source_id,observed_at,payload)
+		JOIN airing_schedule a USING(anime_id,source_id)
+		WHERE m.anime_id=$1 AND a.id=$2 AND a.scheduled_at=$3 AND a.actual_released_at IS NULL
+		  AND m.payload->'genres'='["Synthetic mystery"]'::jsonb
+	) AND NOT EXISTS (SELECT 1 FROM domain_events WHERE aggregate_id IN ($1,$4))`,
+		survivor, schedule, prediction, retired).Scan(&preserved); err != nil || !preserved {
+		t.Fatalf("metadata or prediction was lost: %t %v", preserved, err)
+	}
+	snapshot.ObservedAt = snapshot.ObservedAt.Add(time.Hour)
+	if result, err := catalogsync.Import(ctx, writer, snapshot, snapshot.ObservedAt); err != nil || result.ScheduleRevisions != 0 || result.ReleaseEvents != 0 {
+		t.Fatalf("later refresh duplicated transferred history: %+v %v", result, err)
+	}
+}

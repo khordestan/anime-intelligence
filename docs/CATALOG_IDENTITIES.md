@@ -97,6 +97,12 @@ Refresh the reviewer grants and review the cancellation and correction in `event
 
 Migration 000050 adds `-retain-active-cancellation` for matching cancelled metadata and an original cancellation that has yet to be corrected. Refresh both the reviewer and catalog writer grants. Review the event ID, observation digest, and mapping IDs before applying. A subsequent approved provider correction publishes once under the surviving title and points to the original cancellation event ID. The original cancellation remains tied to the retired title, and later refreshes cannot repeat either event.
 
+### Preserve metadata and predictions from a full import
+
+Migration 000051 adds `-retain-metadata-predictions`. It transfers matching primary metadata and unpublished predictions from the same approved provider, preserving both metadata copies, their observation time, schedule revision IDs, and exact provider mappings. Any retained prediction claims must match schedule timestamps. The destination must have no metadata authority or schedule history. Published events, confirmed releases, relationship claims, and reviewed field overrides are outside this mode.
+
+Refresh the reviewer grants and review the schedule IDs, digest, and mapping IDs before applying with the same mode and `-expected-schedule-digest`. The digest also covers the retained metadata.
+
 ## Correct a Planning entry
 
 A verified account can correct its own first-pass Planning entry by selecting the intended canonical title and reviewing the replacement. The operation uses the current entry version and creates a fresh entry ID, so stale controls for the original title cannot change the destination. Archived passes and season ratings block correction. The owner can approve moving an existing series rating with its original rating time. The owner can explicitly carry over an existing note and recorded episode progress during review. A nonzero count or exact selection requires a known destination episode total that covers it. Exact selections keep their episode numbers. The correction also preserves a stored progress total when the owner approves keeping progress and the destination has the same known catalog total. A different or unknown destination total blocks the correction. The workflow changes a private Planning entry, while provider mappings and canonical merge reviews use the operator tools above.
