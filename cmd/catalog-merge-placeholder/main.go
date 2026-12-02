@@ -25,6 +25,7 @@ func run() error {
 	activeCancellation := flag.Bool("retain-active-cancellation", false, "review an uncorrected cancellation and matching cancelled metadata")
 	reviewedLabel := flag.Bool("retain-reviewed-label", false, "review one selected catalog label and its audit history")
 	reviewedChoices := flag.Bool("retain-reviewed-fields", false, "review selected or restored catalog fields and their audit histories")
+	sideStories := flag.Bool("retain-side-stories", false, "review transfer of multiple approved side story links")
 	sideStory := flag.Bool("retain-side-story", false, "review transfer of one approved side story link")
 	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
@@ -59,10 +60,11 @@ func run() error {
 		}
 	}
 	metadataReview := metadataModes > 0
+	relationReview := *sideStory || *sideStories
 	dsn := os.Getenv("CATALOG_PLACEHOLDER_MERGE_DATABASE_URL")
 	if flag.NArg() != 0 || dsn == "" || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
-		metadataModes > 1 || (metadataReview && *sideStory) || (schedule && (metadataReview || *sideStory)) || scheduleModes > 1 || (*primaryMetadata && (!schedule || *metadataPredictions)) ||
-		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!*sideStory && *expectedRelationDigest != "") || (*sideStory && *apply && *expectedRelationDigest == "") {
+		metadataModes > 1 || (*sideStory && *sideStories) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && (!schedule || *metadataPredictions)) ||
+		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!relationReview && *expectedRelationDigest != "") || (relationReview && *apply && *expectedRelationDigest == "") {
 		return errors.New("missing command inputs")
 	}
 	var first, second pgtype.UUID
@@ -83,7 +85,7 @@ func run() error {
 	var found []pgtype.UUID
 	var observationDigest, relationDigest, scheduleDigest string
 	var relationID, archivedRelationID, scheduleID *string
-	var scheduleIDs []pgtype.UUID
+	var relationIDs, scheduleIDs []pgtype.UUID
 	var eventID, reviewedField *string
 	var reviewedFields []string
 	var eventIDs []pgtype.UUID
@@ -115,6 +117,11 @@ func run() error {
 	} else if *metadata {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest FROM public.review_catalog_metadata_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest); err != nil {
+			return err
+		}
+	} else if *sideStories {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_ids,relation_digest FROM public.review_catalog_side_stories_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationIDs, &relationDigest); err != nil {
 			return err
 		}
 	} else if *sideStory {
@@ -168,7 +175,8 @@ func run() error {
 		EventIDs           []pgtype.UUID `json:"eventIds,omitempty"`
 		ReviewedField      *string       `json:"reviewedField,omitempty"`
 		ReviewedFields     []string      `json:"reviewedFields,omitempty"`
-	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs, reviewedField, reviewedFields})
+		RelationIDs        []pgtype.UUID `json:"relationIds,omitempty"`
+	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs, reviewedField, reviewedFields, relationIDs})
 }
 
 func main() {
