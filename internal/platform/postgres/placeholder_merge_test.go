@@ -85,8 +85,41 @@ func TestPlaceholderMergeRechecksMappingsAndPreservesPublicIdentity(t *testing.T
 		t.Fatal(err)
 	}
 	verifyAccount(t, db, session.Token)
-	if _, err := db.Repository(session.Token).Add(ctx, occupied, "PLANNING", 0); err != nil {
+	repo := db.Repository(session.Token)
+	if _, err := repo.Add(ctx, occupied, "PLANNING", 0); err != nil {
 		t.Fatal(err)
+	}
+	sourceEntry, err := repo.Add(ctx, placeholder, "PLANNING", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, `UPDATE user_anime SET notes=CASE WHEN anime_id=$2 THEN 'Synthetic source note' ELSE 'Synthetic target note' END
+		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, placeholder, occupied)
+	for _, apply := range []bool{false, true} {
+		if _, err := review(reviewer, placeholder, []string{mapping}, apply); err == nil || !strings.Contains(err.Error(), "dependent records") {
+			t.Fatalf("merge with duplicate owner tracker state, apply=%t: %v", apply, err)
+		}
+	}
+	var retained int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM user_anime
+		WHERE user_id=$1 AND anime_id IN ($2,$3) AND notes<>''`, session.User.ID, placeholder, occupied).Scan(&retained); err != nil || retained != 2 {
+		t.Fatalf("rejected merge changed owner tracker state: count=%d err=%v", retained, err)
+	}
+	if removed, err := repo.Remove(ctx, sourceEntry.ID); err != nil || !removed {
+		t.Fatalf("owner reconciliation: removed=%t err=%v", removed, err)
+	}
+	for _, id := range []string{placeholder, occupied} {
+		if followed, err := repo.Follow(ctx, id, "SUB"); err != nil || !followed {
+			t.Fatalf("follow %s: followed=%t err=%v", id, followed, err)
+		}
+	}
+	for _, apply := range []bool{false, true} {
+		if _, err := review(reviewer, placeholder, []string{mapping}, apply); err == nil || !strings.Contains(err.Error(), "dependent records") {
+			t.Fatalf("merge with duplicate owner follows, apply=%t: %v", apply, err)
+		}
+	}
+	if removed, err := repo.Unfollow(ctx, placeholder); err != nil || !removed {
+		t.Fatalf("owner follow reconciliation: removed=%t err=%v", removed, err)
 	}
 	if _, err := review(reviewer, occupied, []string{}, true); err == nil || !strings.Contains(err.Error(), "dependent records") {
 		t.Fatalf("merge could discard a private dependency: %v", err)
@@ -110,7 +143,6 @@ func TestPlaceholderMergeRechecksMappingsAndPreservesPublicIdentity(t *testing.T
 			t.Fatalf("merge with an unrecognized dependency, apply=%t: %v", apply, err)
 		}
 	}
-	var retained int
 	if err := owner.QueryRow(ctx, "SELECT count(*) FROM synthetic_catalog_dependents WHERE anime_id=$1", placeholder).Scan(&retained); err != nil || retained != 1 {
 		t.Fatalf("merge refusal failed to preserve the dependent row: count=%d err=%v", retained, err)
 	}
@@ -120,7 +152,7 @@ func TestPlaceholderMergeRechecksMappingsAndPreservesPublicIdentity(t *testing.T
 			t.Fatalf("merge and replay: %v %v", ids, err)
 		}
 	}
-	repo := db.Repository("")
+	repo = db.Repository("")
 	if got, found, err := repo.GetAnime(ctx, placeholder); err != nil || !found || got.ID != survivor {
 		t.Fatalf("canonical redirect: %+v %t %v", got, found, err)
 	}

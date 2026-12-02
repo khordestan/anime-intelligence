@@ -1,5 +1,8 @@
 # Implementation Log
 
+## 2026-12-02 — Owner reconciliation before canonical merge
+
+Recorded the policy that canonical merges must not choose precedence for private owner data. Added a PostgreSQL regression proving a same-owner duplicate tracker with conflicting notes blocks both preview and apply without changing either entry; the owner can explicitly remove the retired entry before the operator retries. Documented that merge-impact output remains aggregate and that the merge rechecks dependencies transactionally.
 
 ## 2026-11-25 — Confirmed-release catalog filter
 
