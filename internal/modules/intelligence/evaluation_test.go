@@ -93,7 +93,13 @@ func TestEvaluatePersonalMatchComparesTitleFeedbackOnHeldOutTitles(t *testing.T)
 		report.Cases[1].WithFeedback != nil {
 		t.Fatalf("paired report: %+v %v", report, err)
 	}
-	if len(report.FeedbackByDirection) != 1 || report.FeedbackByDirection["positiveOnly"] != *report.FeedbackComparison {
+	positive := report.FeedbackByDirection["positiveOnly"]
+	if len(report.FeedbackByDirection) != 1 || positive.CaseCount != 1 ||
+		positive.WithoutFeedback != report.FeedbackComparison.WithoutFeedback ||
+		positive.WithFeedback != report.FeedbackComparison.WithFeedback ||
+		positive.Retrieval == nil || report.FeedbackComparison.Retrieval == nil ||
+		*positive.Retrieval != *report.FeedbackComparison.Retrieval ||
+		*positive.Retrieval != (FeedbackRetrievalComparison{WithFeedbackMeanRecall: 1}) {
 		t.Fatalf("single direction comparison: %+v", report.FeedbackByDirection)
 	}
 	negative := withFeedback
@@ -112,9 +118,21 @@ func TestEvaluatePersonalMatchComparesTitleFeedbackOnHeldOutTitles(t *testing.T)
 		group := report.FeedbackByDirection[direction]
 		item := report.Cases[caseIndex]
 		if group.CaseCount != 1 || item.WithFeedback == nil ||
-			group.WithoutFeedback != item.PersonalMatch || group.WithFeedback != item.WithFeedback.Ranking {
+			group.WithoutFeedback != item.PersonalMatch || group.WithFeedback != item.WithFeedback.Ranking ||
+			group.Retrieval == nil || group.Retrieval.WithoutFeedbackMeanRecall != item.Retrieval.Recall ||
+			group.Retrieval.WithFeedbackMeanRecall != item.WithFeedback.Retrieval.Recall {
 			t.Fatalf("unexpected %s comparison: %+v", direction, group)
 		}
+	}
+	paired := report.FeedbackComparison.Retrieval
+	if paired == nil || paired.WithoutFeedbackMeanRecall != 0 || paired.WithFeedbackMeanRecall != 2.0/3 {
+		t.Fatalf("unexpected paired retrieval comparison: %+v", paired)
+	}
+	suite.CandidateLimit = 0
+	report, err = EvaluatePersonalMatch(suite, 1)
+	if err != nil || report.FeedbackComparison == nil || report.FeedbackComparison.Retrieval != nil ||
+		report.FeedbackByDirection["positiveOnly"].Retrieval != nil {
+		t.Fatalf("uncapped report included retrieval comparisons: %+v %v", report, err)
 	}
 	suite.Cases[0].Feedback[0].AnimeID = "held-out"
 	if _, err = EvaluatePersonalMatch(suite, 1); err == nil {

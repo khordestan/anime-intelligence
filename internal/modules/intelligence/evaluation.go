@@ -56,21 +56,40 @@ type FeedbackRanking struct {
 }
 
 type FeedbackComparison struct {
-	CaseCount       int            `json:"caseCount"`
-	WithoutFeedback RankingMetrics `json:"withoutFeedbackMean"`
-	WithFeedback    RankingMetrics `json:"withFeedbackMean"`
+	CaseCount       int                          `json:"caseCount"`
+	WithoutFeedback RankingMetrics               `json:"withoutFeedbackMean"`
+	WithFeedback    RankingMetrics               `json:"withFeedbackMean"`
+	Retrieval       *FeedbackRetrievalComparison `json:"retrieval,omitempty"`
+}
+
+type FeedbackRetrievalComparison struct {
+	WithoutFeedbackMeanRecall float64 `json:"withoutFeedbackMeanRecall"`
+	WithFeedbackMeanRecall    float64 `json:"withFeedbackMeanRecall"`
 }
 
 func (comparison *FeedbackComparison) add(result CaseEvaluation) {
 	comparison.CaseCount++
 	comparison.WithoutFeedback.add(result.PersonalMatch)
 	comparison.WithFeedback.add(result.WithFeedback.Ranking)
+	if result.Retrieval != nil {
+		if comparison.Retrieval == nil {
+			comparison.Retrieval = &FeedbackRetrievalComparison{}
+		}
+		comparison.Retrieval.WithoutFeedbackMeanRecall += result.Retrieval.Recall
+		comparison.Retrieval.WithFeedbackMeanRecall += result.WithFeedback.Retrieval.Recall
+	}
 }
 
 func (comparison FeedbackComparison) mean() FeedbackComparison {
 	n := float64(comparison.CaseCount)
 	comparison.WithoutFeedback.divide(n)
 	comparison.WithFeedback.divide(n)
+	if comparison.Retrieval != nil {
+		comparison.Retrieval = &FeedbackRetrievalComparison{
+			WithoutFeedbackMeanRecall: comparison.Retrieval.WithoutFeedbackMeanRecall / n,
+			WithFeedbackMeanRecall:    comparison.Retrieval.WithFeedbackMeanRecall / n,
+		}
+	}
 	return comparison
 }
 
