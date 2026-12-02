@@ -89,12 +89,15 @@ func TestPlaceholderMergeRechecksMappingsAndPreservesPublicIdentity(t *testing.T
 	if _, err := repo.Add(ctx, occupied, "PLANNING", 0); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := repo.Add(ctx, survivor, "PLANNING", 0); err != nil {
+		t.Fatal(err)
+	}
 	sourceEntry, err := repo.Add(ctx, placeholder, "PLANNING", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	queueExec(t, owner, `UPDATE user_anime SET notes=CASE WHEN anime_id=$2 THEN 'Synthetic source note' ELSE 'Synthetic target note' END
-		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, placeholder, occupied)
+		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, placeholder, survivor)
 	for _, apply := range []bool{false, true} {
 		if _, err := review(reviewer, placeholder, []string{mapping}, apply); err == nil || !strings.Contains(err.Error(), "dependent records") {
 			t.Fatalf("merge with duplicate owner tracker state, apply=%t: %v", apply, err)
@@ -102,13 +105,16 @@ func TestPlaceholderMergeRechecksMappingsAndPreservesPublicIdentity(t *testing.T
 	}
 	var retained int
 	if err := owner.QueryRow(ctx, `SELECT count(*) FROM user_anime
-		WHERE user_id=$1 AND anime_id IN ($2,$3) AND notes<>''`, session.User.ID, placeholder, occupied).Scan(&retained); err != nil || retained != 2 {
-		t.Fatalf("rejected merge changed owner tracker state: count=%d err=%v", retained, err)
+		WHERE user_id=$1 AND (
+			(anime_id=$2 AND notes='Synthetic source note') OR
+			(anime_id=$3 AND notes='Synthetic target note')
+		)`, session.User.ID, placeholder, survivor).Scan(&retained); err != nil || retained != 2 {
+		t.Fatalf("rejected merge did not preserve both exact owner notes: count=%d err=%v", retained, err)
 	}
 	if removed, err := repo.Remove(ctx, sourceEntry.ID); err != nil || !removed {
 		t.Fatalf("owner reconciliation: removed=%t err=%v", removed, err)
 	}
-	for _, id := range []string{placeholder, occupied} {
+	for _, id := range []string{placeholder, survivor} {
 		if followed, err := repo.Follow(ctx, id, "SUB"); err != nil || !followed {
 			t.Fatalf("follow %s: followed=%t err=%v", id, followed, err)
 		}
