@@ -79,6 +79,8 @@ Migration 000036 also accepts a matching side-story link already on the survivor
 
 Migration 000055 adds `-retain-side-stories` for up to 100 approved side-story links, including incoming and outgoing links. Review the sorted `relationIds`, the relation digest, and the mapping IDs before applying with the same mode. Each link keeps its ID, direction, provider and confidence. This mode requires unoccupied destination slots for every link. Use the single-link mode to review an equivalent duplicate.
 
+Migration 000056 adds `-include-primary-metadata` to `-retain-side-stories`. Each outgoing side-story claim must resolve through an exact mapping to one of the preserved links from the same approved provider. The relation digest also covers the primary observation and the mappings that resolve its claims. This review requires an unused destination metadata slot and excludes incoming links, schedule claims, and field decisions. Later imports can refresh the surviving title and keep the original link IDs.
+
 ### Preserve an unpublished schedule prediction
 
 Migration 000038 adds a review mode for identical public titles when the retired title has exactly one first-revision prediction from an enabled provider with a reviewed policy and an exact mapping. Both titles must have no published events. The destination must have no schedule rows, and the prediction must have no confirmation. The existing dependency guard also checks for other references to the retired title.

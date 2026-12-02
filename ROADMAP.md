@@ -94,7 +94,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Owner-scoped correction of first-pass Planning entries with reviewed exact destinations and explicit note, compatible episode progress, and series rating preservation
 - [x] Reviewed canonical merge of identical public titles with one transferable primary observation and dependency validation during preview
 - [x] Canonical merge reviews flag conflicting release times, predictions and indirect continuity cycles
-- [x] Reviewed canonical merge preserving multiple approved side-story relationships or archiving a single equivalent duplicate
+- [x] Reviewed canonical merge preserving multiple approved side-story relationships, including matching primary metadata with outgoing side-story claims, or archiving a single equivalent duplicate
 - [x] Reviewed canonical merge preserving prediction and confirmed schedule histories without published events, with their provider mapping
 - [x] Reviewed schedule merge retaining matching published episode, schedule-change, and reviewed delay events, including schedule changes before confirmation and the provider's observation timestamp without replaying delivery
 - [x] Reviewed metadata merge preserving an original season announcement without replaying delivery

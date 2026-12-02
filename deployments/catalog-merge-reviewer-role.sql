@@ -41,3 +41,5 @@ GRANT EXECUTE ON FUNCTION review_catalog_field_choices_merge(uuid, uuid, uuid[],
   TO anime_catalog_merge_reviewer;
 GRANT EXECUTE ON FUNCTION review_catalog_side_stories_merge(uuid, uuid, uuid[], text, text, boolean)
   TO anime_catalog_merge_reviewer;
+GRANT EXECUTE ON FUNCTION review_catalog_metadata_side_stories_merge(uuid, uuid, uuid[], text, text, boolean)
+  TO anime_catalog_merge_reviewer;
