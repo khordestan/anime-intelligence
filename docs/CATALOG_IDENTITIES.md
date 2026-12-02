@@ -99,9 +99,9 @@ Migration 000050 adds `-retain-active-cancellation` for matching cancelled metad
 
 ### Preserve metadata and predictions from a full import
 
-Migration 000051 adds `-retain-metadata-predictions`. It transfers matching primary metadata and unpublished predictions from the same approved provider, preserving both metadata copies, their observation time, schedule revision IDs, and exact provider mappings. Any retained prediction claims must match schedule timestamps. The destination must have no metadata authority or schedule history. Published events, confirmed releases, relationship claims, and reviewed field overrides are outside this mode.
+Migration 000051 adds `-retain-metadata-predictions`. It transfers matching primary metadata and unpublished predictions from the same approved provider, preserving both metadata copies, their observation time, schedule revision IDs, and exact provider mappings. Any retained prediction claims must match schedule timestamps. The destination must have no metadata authority or schedule history. Relationship claims and reviewed field overrides are outside this mode.
 
-Refresh the reviewer grants and review the schedule IDs, digest, and mapping IDs before applying with the same mode and `-expected-schedule-digest`. The digest also covers the retained metadata.
+Refresh the reviewer grants and review the schedule IDs, digest, and mapping IDs before applying with the same mode and `-expected-schedule-digest`. The digest also covers the retained metadata. Migration 000052 adds `-include-primary-metadata` for the regular schedule modes, including `-retain-confirmed-schedule`, `-retain-published-release`, and `-retain-published-predictions`. A retained schedule or confirmation claim must match a stored revision for the same episode and track. Original published events keep their title and event IDs. The same delivery and provider checks apply.
 
 ## Correct a Planning entry
 

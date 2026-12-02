@@ -1092,3 +1092,90 @@ func TestReviewedMetadataPredictionMergePreservesFullImport(t *testing.T) {
 		t.Fatalf("later refresh duplicated transferred history: %+v %v", result, err)
 	}
 }
+
+func TestReviewedMetadataReleaseMergePreservesFullImport(t *testing.T) {
+	for _, published := range []bool{false, true} {
+		t.Run(fmt.Sprintf("published=%t", published), func(t *testing.T) {
+			testReviewedMetadataReleaseMerge(t, published)
+		})
+	}
+}
+
+func testReviewedMetadataReleaseMerge(t *testing.T, published bool) {
+	owner, writer, _, runtimeDSN := queuedDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000191"
+	const survivor = "30000000-0000-4000-8000-000000000192"
+	const mapping = "30000000-0000-4000-8000-000000000193"
+	queueExec(t, owner, `INSERT INTO anime(id,canonical_title)
+		VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')`, retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-full-release','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-full-release','synthetic-id')`, mapping, retired)
+
+	confirmedAt := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	now := confirmedAt.Add(time.Hour)
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-full-release", ObservedAt: confirmedAt.Add(-time.Hour),
+		Titles: []feed.Title{{
+			ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "UNKNOWN",
+			Episodes: []feed.Episode{{Number: 1, Track: "SUB", ScheduledAt: &confirmedAt}},
+		}},
+	}
+	if published {
+		if result, err := catalogsync.Import(ctx, writer, snapshot, now); err != nil || result.ScheduleRevisions != 1 {
+			t.Fatalf("initial prediction: %+v %v", result, err)
+		}
+	}
+	snapshot.ObservedAt = now
+	snapshot.Titles[0].Episodes[0].ReleasedAt = &confirmedAt
+	result, err := catalogsync.Import(ctx, writer, snapshot, now)
+	if err != nil || result.ScheduleRevisions != 1 || (result.ReleaseEvents == 1) != published {
+		t.Fatalf("confirmed full import: %+v %v", result, err)
+	}
+	var schedule string
+	if err := owner.QueryRow(ctx, "SELECT id::text FROM airing_schedule WHERE anime_id=$1 AND actual_released_at IS NOT NULL", retired).Scan(&schedule); err != nil {
+		t.Fatal(err)
+	}
+	review := func(expected string, apply, preserve bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		var events []string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,schedule_id::text,ARRAY(SELECT unnest(event_ids)::text)
+			FROM public.review_catalog_metadata_schedule_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/full-release',$5,true,$6)`,
+			retired, survivor, []string{mapping}, expected, apply, preserve).Scan(&digest, &id, &events)
+		if err == nil && (id != schedule || (len(events) == 1) != published) {
+			t.Fatalf("unexpected schedule or events: %q %v", id, events)
+		}
+		return digest, err
+	}
+	if _, err := review("", false, !published); err == nil {
+		t.Fatal("review accepted the wrong event mode")
+	}
+	digest, err := review("", false, published)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := review(digest, true, published); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var preserved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM catalog_metadata m
+		JOIN catalog_base_metadata b USING(anime_id,source_id,observed_at,payload)
+		JOIN airing_schedule a USING(anime_id,source_id)
+		WHERE m.anime_id=$1 AND a.id=$2 AND a.actual_released_at=$3
+	) AND NOT EXISTS (SELECT 1 FROM domain_events WHERE aggregate_id=$1)
+	  AND (EXISTS (SELECT 1 FROM domain_events WHERE aggregate_id=$4 AND event_type='EPISODE_RELEASED'))=$5`,
+		survivor, schedule, confirmedAt, retired, published).Scan(&preserved); err != nil || !preserved {
+		t.Fatalf("metadata, confirmation, or original event not preserved: %t %v", preserved, err)
+	}
+	snapshot.ObservedAt = now.Add(time.Hour)
+	if result, err := catalogsync.Import(ctx, writer, snapshot, snapshot.ObservedAt); err != nil || result.ScheduleRevisions != 0 || result.ReleaseEvents != 0 {
+		t.Fatalf("refresh duplicated a transferred episode: %+v %v", result, err)
+	}
+}

@@ -29,6 +29,7 @@ func run() error {
 	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve matching published schedule and episode-release events")
 	publishedPredictions := flag.Bool("retain-published-predictions", false, "review an unconfirmed prediction history with published schedule changes")
 	metadataPredictions := flag.Bool("retain-metadata-predictions", false, "review matching primary metadata with unpublished schedule predictions")
+	primaryMetadata := flag.Bool("include-primary-metadata", false, "include matching primary metadata in a reviewed schedule mode")
 	expectedScheduleDigest := flag.String("expected-schedule-digest", "", "schedule digest from review preview")
 	expectedRelationDigest := flag.String("expected-relation-digest", "", "relation digest from side story preview")
 	expectedDigest := flag.String("expected-metadata-digest", "", "observation digest from metadata preview")
@@ -58,7 +59,7 @@ func run() error {
 	metadataReview := metadataModes > 0
 	dsn := os.Getenv("CATALOG_PLACEHOLDER_MERGE_DATABASE_URL")
 	if flag.NArg() != 0 || dsn == "" || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
-		metadataModes > 1 || (metadataReview && *sideStory) || (schedule && (metadataReview || *sideStory)) || scheduleModes > 1 ||
+		metadataModes > 1 || (metadataReview && *sideStory) || (schedule && (metadataReview || *sideStory)) || scheduleModes > 1 || (*primaryMetadata && (!schedule || *metadataPredictions)) ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!*sideStory && *expectedRelationDigest != "") || (*sideStory && *apply && *expectedRelationDigest == "") {
 		return errors.New("missing command inputs")
 	}
@@ -106,6 +107,15 @@ func run() error {
 	} else if *sideStory {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_id::text,relation_digest,archived_relation_id::text FROM public.review_catalog_side_story_merge_plan($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationID, &relationDigest, &archivedRelationID); err != nil {
+			return err
+		}
+	} else if *primaryMetadata {
+		includeConfirmed := *confirmedSchedule || *publishedRelease
+		preserveEvents := *publishedRelease || *publishedPredictions
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_id::text,schedule_digest,schedule_ids,event_id::text,event_ids
+			FROM public.review_catalog_metadata_schedule_merge($1,$2,$3,$4,$5,$6,$7,$8)`,
+			first, second, ids, *expectedScheduleDigest, *reference, *apply, includeConfirmed, preserveEvents).
+			Scan(&found, &scheduleID, &scheduleDigest, &scheduleIDs, &eventID, &eventIDs); err != nil {
 			return err
 		}
 	} else if *metadataPredictions {
