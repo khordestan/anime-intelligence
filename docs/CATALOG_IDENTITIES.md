@@ -77,6 +77,8 @@ Reapply the dedicated merge reviewer grants. Preview with `catalog-merge-placeho
 
 Migration 000036 also accepts a matching side-story link already on the survivor when its provider, confidence, and other relation facts are identical. Review both links before applying. With migration 000037 and refreshed reviewer grants, the preview returns the surviving link as `relationId` and the link to archive as `archivedRelationId`. The digest binds both records. Apply keeps the survivor’s link and stores a snapshot of the removed duplicate in the redirect audit. Any foreign key to the relation table blocks duplicate removal.
 
+Migration 000055 adds `-retain-side-stories` for up to 100 approved side-story links, including incoming and outgoing links. Review the sorted `relationIds`, the relation digest, and the mapping IDs before applying with the same mode. Each link keeps its ID, direction, provider and confidence. This mode requires unoccupied destination slots for every link. Use the single-link mode to review an equivalent duplicate.
+
 ### Preserve an unpublished schedule prediction
 
 Migration 000038 adds a review mode for identical public titles when the retired title has exactly one first-revision prediction from an enabled provider with a reviewed policy and an exact mapping. Both titles must have no published events. The destination must have no schedule rows, and the prediction must have no confirmation. The existing dependency guard also checks for other references to the retired title.

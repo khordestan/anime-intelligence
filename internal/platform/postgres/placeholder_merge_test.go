@@ -1337,3 +1337,66 @@ func TestReviewedFieldsMergePreservesCombinedProjectionAndAuditPayloads(t *testi
 		t.Fatalf("later refresh lost selected genre or primary metadata: %t %v", retained, err)
 	}
 }
+
+func TestReviewedSideStoriesMergePreservesBothDirections(t *testing.T) {
+	_, owner, _, runtimeDSN := testDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000221"
+	const survivor = "30000000-0000-4000-8000-000000000222"
+	const neighbor = "10000000-0000-4000-8000-000000000001"
+	const other = "30000000-0000-4000-8000-000000000223"
+	const incoming = "30000000-0000-4000-8000-000000000224"
+	const outgoing = "30000000-0000-4000-8000-000000000225"
+	const source = "30000000-0000-4000-8000-000000000226"
+	const mapping = "30000000-0000-4000-8000-000000000227"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate'),($3,'Synthetic side story')", retired, survivor, other)
+	queueExec(t, owner, `INSERT INTO data_sources(id,provider_key,display_name,enabled,policy_url)
+		VALUES($1,'synthetic-side-story','Synthetic side story source',true,'https://example.test/policy')`, source)
+	queueExec(t, owner, `INSERT INTO anime_relations(id,source_anime_id,target_anime_id,relation_type,source_id,confidence)
+		VALUES($1,$2,$3,'SIDE_STORY',$4,0.75),($5,$3,$6,'SIDE_STORY',$4,0.95)`, incoming, neighbor, retired, source, outgoing, other)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-side-story','old-synthetic-id')`, mapping, retired)
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest string
+		var ids, maps []string
+		err := reviewer.QueryRow(ctx, `SELECT relation_digest, ARRAY(SELECT unnest(relation_ids)::text), ARRAY(SELECT unnest(mapping_ids)::text)
+			FROM public.review_catalog_side_stories_merge($1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/side-stories',$5)`,
+			retired, survivor, mapping, expected, apply).Scan(&digest, &ids, &maps)
+		if err == nil && (!slices.Equal(ids, []string{incoming, outgoing}) || !slices.Equal(maps, []string{mapping})) {
+			t.Fatalf("unexpected side story review %v %v", ids, maps)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "UPDATE anime_relations SET confidence=0.8 WHERE id=$1", incoming)
+	if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("stale review result: %v", err)
+	}
+	digest, err = review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "INSERT INTO anime_relations(source_anime_id,target_anime_id,relation_type) VALUES($1,$2,'SIDE_STORY')", survivor, other)
+	if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "would conflict") {
+		t.Fatalf("colliding review result: %v", err)
+	}
+	queueExec(t, owner, "DELETE FROM anime_relations WHERE source_anime_id=$1 AND target_anime_id=$2", survivor, other)
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	var transferred int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM anime_relations r
+		WHERE r.source_id=$1 AND r.relation_type='SIDE_STORY' AND
+			((r.id=$2 AND r.source_anime_id=$3 AND r.target_anime_id=$4 AND r.confidence=0.8) OR
+			 (r.id=$5 AND r.source_anime_id=$4 AND r.target_anime_id=$6 AND r.confidence=0.95))`,
+		source, incoming, neighbor, survivor, outgoing, other).Scan(&transferred); err != nil || transferred != 2 {
+		t.Fatalf("edge provenance or direction changed: %d %v", transferred, err)
+	}
+}
