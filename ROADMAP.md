@@ -100,6 +100,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed metadata merge preserving an original season announcement without replaying delivery
 - [x] Reviewed metadata merge preserving original cancellation and correction events, including corrections published after the merge
 - [x] Reviewed merge preserving matching primary metadata, schedules, and eligible published events from a full provider import
+- [x] Reviewed metadata merge preserving one selected catalog label and its original audit payloads
 - [ ] Canonical entity merges with dependent-data correction/retraction
 - [x] Reviewed offline observation ingestion with evidence/confidence and conservative non-spoiler series scope
 - [ ] Real evidence corpus and broader reviewed scope coverage
