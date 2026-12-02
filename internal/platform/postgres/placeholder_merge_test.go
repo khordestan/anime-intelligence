@@ -1493,3 +1493,87 @@ func TestReviewedMetadataSideStoriesPreserveImportAndRefresh(t *testing.T) {
 		t.Fatalf("refresh failed or replaced relation IDs: %v %v %v", refreshed, ids, err)
 	}
 }
+
+func TestReviewedIncomingSideStoriesKeepOriginalClaims(t *testing.T) {
+	owner, writer, _, runtimeDSN := queuedDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000241"
+	const survivor = "30000000-0000-4000-8000-000000000242"
+	const mapping = "30000000-0000-4000-8000-000000000243"
+	const provider = "synthetic-incoming-side-stories"
+	queueExec(t, owner, `INSERT INTO anime(id,canonical_title)
+		VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')`, retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES($1,'Synthetic source',true,'https://example.test/policy')`, provider)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,$3,'synthetic-target')`, mapping, retired, provider)
+
+	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	snapshot := feed.Snapshot{Version: 1, Provider: provider, ObservedAt: now, Titles: []feed.Title{
+		{ExternalID: "synthetic-one", Title: "Synthetic first story", MediaType: "TV", Status: "UNKNOWN", Relations: []feed.Relation{{ExternalID: "synthetic-target", Type: "SIDE_STORY"}}},
+		{ExternalID: "synthetic-two", Title: "Synthetic second story", MediaType: "TV", Status: "UNKNOWN", Relations: []feed.Relation{{ExternalID: "synthetic-target", Type: "SIDE_STORY"}}},
+	}}
+	if _, err := catalogsync.Import(ctx, writer, snapshot, now); err != nil {
+		t.Fatal(err)
+	}
+	var originalIDs []string
+	if err := owner.QueryRow(ctx, "SELECT array_agg(id::text ORDER BY id) FROM anime_relations WHERE target_anime_id=$1", retired).Scan(&originalIDs); err != nil || len(originalIDs) != 2 {
+		t.Fatalf("imported relation IDs: %v %v", originalIDs, err)
+	}
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest string
+		var ids, maps []string
+		err := reviewer.QueryRow(ctx, `SELECT relation_digest, ARRAY(SELECT unnest(relation_ids)::text), ARRAY(SELECT unnest(mapping_ids)::text)
+			FROM public.review_catalog_incoming_side_stories_merge($1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/incoming-side-stories',$5)`,
+			retired, survivor, mapping, expected, apply).Scan(&digest, &ids, &maps)
+		if err == nil && (!slices.Equal(ids, originalIDs) || !slices.Equal(maps, []string{mapping})) {
+			t.Fatalf("review IDs changed: %v %v", ids, maps)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot.ObservedAt = now.Add(time.Hour)
+	if _, err := catalogsync.Import(ctx, writer, snapshot, snapshot.ObservedAt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("changed metadata accepted: %v", err)
+	}
+	digest, err = review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "CREATE TABLE synthetic_title_dependency (anime_id uuid REFERENCES anime(id))")
+	queueExec(t, owner, "INSERT INTO synthetic_title_dependency VALUES ($1)", retired)
+	if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "has dependent records") {
+		t.Fatalf("unhandled dependency was accepted: %v", err)
+	}
+	var unmoved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM anime_external_ids WHERE anime_id=$1 AND id=$2)
+		AND (SELECT count(*) FROM anime_relations WHERE target_anime_id=$1)=2`,
+		retired, mapping).Scan(&unmoved); err != nil || !unmoved {
+		t.Fatalf("failed merge left partial changes: %v %v", unmoved, err)
+	}
+	queueExec(t, owner, "DROP TABLE synthetic_title_dependency")
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	snapshot.ObservedAt = now.Add(2 * time.Hour)
+	if _, err := catalogsync.Import(ctx, writer, snapshot, snapshot.ObservedAt); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	if err := owner.QueryRow(ctx, `SELECT array_agg(r.id::text ORDER BY r.id)
+		FROM anime_relations r JOIN catalog_metadata m ON m.anime_id=r.source_anime_id AND m.source_id=r.source_id
+		WHERE r.target_anime_id=$1 AND m.observed_at=$2 AND m.payload->'relations'->0->>'externalId'='synthetic-target'`,
+		survivor, snapshot.ObservedAt).Scan(&ids); err != nil || !slices.Equal(ids, originalIDs) {
+		t.Fatalf("refresh altered claims or replaced relation IDs: %v %v", ids, err)
+	}
+}
