@@ -103,11 +103,13 @@ Migration 000051 adds `-retain-metadata-predictions`. It transfers matching prim
 
 Refresh the reviewer grants and review the schedule IDs, digest, and mapping IDs before applying with the same mode and `-expected-schedule-digest`. The digest also covers the retained metadata. Migration 000052 adds `-include-primary-metadata` for the regular schedule modes, including `-retain-confirmed-schedule`, `-retain-published-release`, and `-retain-published-predictions`. A retained schedule or confirmation claim must match a stored revision for the same episode and track. Original published events keep their title and event IDs. The same delivery and provider checks apply.
 
-### Preserve a reviewed catalog label
+### Preserve reviewed catalog fields
 
 Migration 000053 adds `-retain-reviewed-label` for otherwise identical public titles when the retired title has one selected label field and the surviving title has no catalog metadata or field choices. The review checks that the projected metadata matches the selection and that the issuing provider has an approved exact mapping. It moves the primary observation, projection, choice, and up to 100 audit revisions. Each audit payload stays intact, including the title ID used when it was written.
 
-Refresh reviewer grants and review `reviewedField`, `observationDigest`, and the mapping IDs from preview. Apply with the same mode, expected metadata digest, and mapping IDs. Later provider imports still update the primary observation while keeping the reviewed label. The mode covers genres, studios, synonyms, themes, demographics, and tags. Scalar overrides, multiple choices, and histories with public release or relationship records require separate review rules.
+Refresh reviewer grants and review `reviewedField`, `observationDigest`, and the mapping IDs from preview. Apply with the same mode, expected metadata digest, and mapping IDs. Later provider imports still update the primary observation while keeping the reviewed label. The mode covers genres, studios, synonyms, themes, demographics, and tags.
+
+Migration 000054 adds `-retain-reviewed-fields` for several reviewed choices, including scalar selections and fields restored to the primary observation. Preview returns the ordered `reviewedFields` list and a digest covering the combined projection and original revision history of each field. Review the list, digest, and mapping IDs before applying with the same mode and expected metadata digest. This mode requires a title without schedule or relationship records.
 
 ## Correct a Planning entry
 
