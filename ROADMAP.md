@@ -211,7 +211,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Offline Personal Match ranking evaluator with repeatable fixtures and a baseline
 - [x] Private Discovery title feedback with editable saved reactions and bounded explainable Personal Match learning
 - [x] Paired offline Personal Match evaluation with and without title reactions
-- [x] Paired feedback evaluation of ranking and capped retrieval grouped by reaction direction
+- [x] Paired feedback evaluation of ranking and capped retrieval grouped by reaction direction, with unjudged result counts and candidate IDs for review
 - [ ] Representative feedback learning evaluation datasets
 
 ## Milestone 6 — AI and discovery
