@@ -27,3 +27,5 @@ GRANT EXECUTE ON FUNCTION review_catalog_schedule_events_merge(uuid, uuid, uuid[
   TO anime_catalog_merge_reviewer;
 GRANT EXECUTE ON FUNCTION review_catalog_announcement_merge(uuid, uuid, uuid[], text, text, boolean)
   TO anime_catalog_merge_reviewer;
+GRANT EXECUTE ON FUNCTION review_catalog_corrected_cancellation_merge(uuid, uuid, uuid[], text, text, boolean)
+  TO anime_catalog_merge_reviewer;

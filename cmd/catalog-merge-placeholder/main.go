@@ -21,6 +21,7 @@ func run() error {
 	apply := flag.Bool("apply", false, "apply the reviewed merge")
 	metadata := flag.Bool("retain-metadata", false, "review transfer of one matching approved observation")
 	announcement := flag.Bool("retain-announcement", false, "review an announced metadata observation and its original season event")
+	cancellation := flag.Bool("retain-corrected-cancellation", false, "review metadata and the original cancellation and correction events")
 	sideStory := flag.Bool("retain-side-story", false, "review transfer of one approved side story link")
 	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
@@ -46,10 +47,10 @@ func run() error {
 		}
 	}
 	schedule := scheduleModes > 0
-	metadataReview := *metadata || *announcement
+	metadataReview := *metadata || *announcement || *cancellation
 	dsn := os.Getenv("CATALOG_PLACEHOLDER_MERGE_DATABASE_URL")
 	if flag.NArg() != 0 || dsn == "" || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
-		(*metadata && *announcement) || (metadataReview && *sideStory) || (schedule && (metadataReview || *sideStory)) || scheduleModes > 1 ||
+		(*metadata && *announcement) || (*cancellation && (*metadata || *announcement)) || (metadataReview && *sideStory) || (schedule && (metadataReview || *sideStory)) || scheduleModes > 1 ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!*sideStory && *expectedRelationDigest != "") || (*sideStory && *apply && *expectedRelationDigest == "") {
 		return errors.New("missing command inputs")
 	}
@@ -74,7 +75,12 @@ func run() error {
 	var scheduleIDs []pgtype.UUID
 	var eventID *string
 	var eventIDs []pgtype.UUID
-	if *announcement {
+	if *cancellation {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest,event_ids FROM public.review_catalog_corrected_cancellation_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest, &eventIDs); err != nil {
+			return err
+		}
+	} else if *announcement {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest,event_id::text FROM public.review_catalog_announcement_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest, &eventID); err != nil {
 			return err

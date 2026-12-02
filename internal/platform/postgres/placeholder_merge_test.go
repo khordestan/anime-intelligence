@@ -868,3 +868,79 @@ func TestReviewedSeasonAnnouncementPreservesOriginalEvent(t *testing.T) {
 		t.Fatalf("retained announcement audit may be removed by downgrade: %v", err)
 	}
 }
+
+func TestReviewedCorrectedCancellationRetainsBothEventsWithoutReplay(t *testing.T) {
+	owner, writer, _, runtimeDSN := queuedDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000161"
+	const survivor = "30000000-0000-4000-8000-000000000162"
+	const mapping = "30000000-0000-4000-8000-000000000163"
+	queueExec(t, owner, `INSERT INTO anime(id,canonical_title,media_type,status)
+		VALUES($1,'Synthetic duplicate','TV','RELEASING'),($2,'Synthetic duplicate','TV','RELEASING')`, retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-corrected-cancellation','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-corrected-cancellation','synthetic-id')`, mapping, retired)
+
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-corrected-cancellation", ObservedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
+		Titles: []feed.Title{{ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "RELEASING"}},
+	}
+	options := catalogsync.ImportOptions{CancellationEvents: true, CancellationCorrectionEvents: true}
+	refresh := func(status string, cancellations, corrections int) {
+		t.Helper()
+		snapshot.ObservedAt = snapshot.ObservedAt.Add(time.Hour)
+		snapshot.Titles[0].Status = status
+		out, err := catalogsync.ImportWithOptions(ctx, writer, snapshot, snapshot.ObservedAt, options)
+		if err != nil || out.CancellationEvents != cancellations || out.CancellationCorrectionEvents != corrections {
+			t.Fatalf("%s refresh: %+v %v", status, out, err)
+		}
+	}
+	refresh("RELEASING", 0, 0)
+	refresh("CANCELLED", 1, 0)
+
+	review := func(expected string, apply bool) (string, []string, error) {
+		t.Helper()
+		var digest string
+		var ids []string
+		err := reviewer.QueryRow(ctx, `SELECT observation_digest,ARRAY(SELECT unnest(event_ids)::text)
+			FROM public.review_catalog_corrected_cancellation_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/cancellation',$5)`,
+			retired, survivor, []string{mapping}, expected, apply).Scan(&digest, &ids)
+		return digest, ids, err
+	}
+	if _, _, err := review("", false); err == nil {
+		t.Fatal("cancellation accepted before correction")
+	}
+	refresh("RELEASING", 0, 1)
+	digest, eventIDs, err := review("", false)
+	if err != nil || len(eventIDs) != 2 || eventIDs[0] == eventIDs[1] {
+		t.Fatalf("unexpected corrected cancellation review: %v %v", eventIDs, err)
+	}
+	for range 2 {
+		if got, ids, err := review(digest, true); err != nil || got != digest || !slices.Equal(ids, eventIDs) {
+			t.Fatalf("apply or exact replay: %q %v %v", got, ids, err)
+		}
+	}
+	refresh("CANCELLED", 0, 0)
+	refresh("RELEASING", 0, 0)
+
+	var preserved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM domain_events WHERE id=$1 AND event_type='TITLE_CANCELLED' AND aggregate_id=$3
+	) AND EXISTS (
+		SELECT 1 FROM domain_events WHERE id=$2 AND event_type='TITLE_CANCELLATION_CORRECTED' AND aggregate_id=$3
+		AND payload->>'cancellationEventId'=$1::uuid::text
+	) AND NOT EXISTS (
+		SELECT 1 FROM domain_events WHERE aggregate_id=$4 AND event_type IN ('TITLE_CANCELLED','TITLE_CANCELLATION_CORRECTED')
+	)`, eventIDs[0], eventIDs[1], retired, survivor).Scan(&preserved); err != nil || !preserved {
+		t.Fatalf("cancellation and correction identity changed incorrectly: %t %v", preserved, err)
+	}
+	down, err := os.ReadFile("../../../migrations/000049_retain_corrected_cancellation.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("retained cancellation audit may be removed by downgrade: %v", err)
+	}
+}
