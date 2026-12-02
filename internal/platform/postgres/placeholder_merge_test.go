@@ -790,3 +790,81 @@ func TestReviewedPublishedPredictionsPreserveScheduleChange(t *testing.T) {
 		t.Fatalf("prediction event audit may be removed by downgrade: %v", err)
 	}
 }
+
+func TestReviewedSeasonAnnouncementPreservesOriginalEvent(t *testing.T) {
+	owner, writer, _, runtimeDSN := queuedDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000151"
+	const survivor = "30000000-0000-4000-8000-000000000152"
+	const mapping = "30000000-0000-4000-8000-000000000153"
+	queueExec(t, owner, `INSERT INTO anime(id,canonical_title,media_type,status)
+		VALUES($1,'Synthetic duplicate','TV','ANNOUNCED'),($2,'Synthetic duplicate','TV','ANNOUNCED')`, retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-announcement','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-announcement','synthetic-id')`, mapping, retired)
+
+	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-announcement", ObservedAt: now.Add(-time.Hour),
+		Titles: []feed.Title{{ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "UNKNOWN"}},
+	}
+	if _, err := catalogsync.Import(ctx, writer, snapshot, now); err != nil {
+		t.Fatal(err)
+	}
+	snapshot.ObservedAt = now
+	snapshot.Titles[0].Status = "ANNOUNCED"
+	if out, err := catalogsync.Import(ctx, writer, snapshot, now); err != nil || out.SeasonAnnouncements != 1 {
+		t.Fatalf("initial announcement: %+v %v", out, err)
+	}
+	key := "season-announced:" + retired
+	var event string
+	if err := owner.QueryRow(ctx, "SELECT id::text FROM domain_events WHERE event_key=$1", key).Scan(&event); err != nil {
+		t.Fatal(err)
+	}
+	review := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest, id string
+		err := reviewer.QueryRow(ctx, `SELECT observation_digest,event_id::text
+			FROM public.review_catalog_announcement_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/announcement',$5)`,
+			retired, survivor, []string{mapping}, expected, apply).Scan(&digest, &id)
+		if err == nil && id != event {
+			t.Fatalf("unexpected retained announcement: %q", id)
+		}
+		return digest, err
+	}
+	digest, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := review(digest, true); err != nil || got != digest {
+			t.Fatalf("apply or exact replay: %q %v", got, err)
+		}
+	}
+	for _, status := range []string{"UNKNOWN", "ANNOUNCED"} {
+		snapshot.ObservedAt = snapshot.ObservedAt.Add(time.Hour)
+		snapshot.Titles[0].Status = status
+		if out, err := catalogsync.Import(ctx, writer, snapshot, snapshot.ObservedAt); err != nil || out.SeasonAnnouncements != 0 {
+			t.Fatalf("announcement replayed during refresh: %+v %v", out, err)
+		}
+	}
+	var preserved bool
+	if err := owner.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM domain_events WHERE id=$1 AND event_key=$2 AND aggregate_id=$3
+	) AND NOT EXISTS (
+		SELECT 1 FROM domain_events WHERE event_key='season-announced:'||$4::uuid
+	) AND EXISTS (
+		SELECT 1 FROM catalog_metadata WHERE anime_id=$4 AND payload->>'status'='ANNOUNCED'
+	)`, event, key, retired, survivor).Scan(&preserved); err != nil || !preserved {
+		t.Fatalf("announcement identity or metadata changed incorrectly: %t %v", preserved, err)
+	}
+	down, err := os.ReadFile("../../../migrations/000048_retain_season_announcement.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
+		t.Fatalf("retained announcement audit may be removed by downgrade: %v", err)
+	}
+}
