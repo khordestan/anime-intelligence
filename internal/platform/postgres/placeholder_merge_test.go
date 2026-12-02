@@ -944,3 +944,72 @@ func TestReviewedCorrectedCancellationRetainsBothEventsWithoutReplay(t *testing.
 		t.Fatalf("retained cancellation audit may be removed by downgrade: %v", err)
 	}
 }
+
+func TestReviewedActiveCancellationAllowsOneLaterCorrection(t *testing.T) {
+	owner, writer, _, runtimeDSN := queuedDB(t)
+	ctx := context.Background()
+	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
+	const retired = "30000000-0000-4000-8000-000000000171"
+	const survivor = "30000000-0000-4000-8000-000000000172"
+	const mapping = "30000000-0000-4000-8000-000000000173"
+	queueExec(t, owner, `INSERT INTO anime(id,canonical_title,media_type,status)
+		VALUES($1,'Synthetic duplicate','TV','CANCELLED'),($2,'Synthetic duplicate','TV','CANCELLED')`, retired, survivor)
+	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES('synthetic-active-cancellation','Synthetic source',true,'https://example.test/policy')`)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-active-cancellation','synthetic-id')`, mapping, retired)
+
+	snapshot := feed.Snapshot{
+		Version: 1, Provider: "synthetic-active-cancellation", ObservedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
+		Titles: []feed.Title{{ExternalID: "synthetic-id", Title: "Synthetic duplicate", MediaType: "TV", Status: "RELEASING"}},
+	}
+	options := catalogsync.ImportOptions{CancellationEvents: true, CancellationCorrectionEvents: true}
+	refresh := func(status string, cancellations, corrections int) {
+		t.Helper()
+		snapshot.ObservedAt = snapshot.ObservedAt.Add(time.Hour)
+		snapshot.Titles[0].Status = status
+		out, err := catalogsync.ImportWithOptions(ctx, writer, snapshot, snapshot.ObservedAt, options)
+		if err != nil || out.CancellationEvents != cancellations || out.CancellationCorrectionEvents != corrections {
+			t.Fatalf("%s refresh: %+v %v", status, out, err)
+		}
+	}
+	refresh("RELEASING", 0, 0)
+	refresh("CANCELLED", 1, 0)
+	review := func(expected string, apply bool) (string, string, error) {
+		t.Helper()
+		var digest, id string
+		err := reviewer.QueryRow(ctx, `SELECT observation_digest,event_ids[1]::text
+			FROM public.review_catalog_active_cancellation_merge($1,$2,$3::text[]::uuid[],$4,'https://example.test/review/active',$5)`,
+			retired, survivor, []string{mapping}, expected, apply).Scan(&digest, &id)
+		return digest, id, err
+	}
+	digest, event, err := review("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, id, err := review(digest, true); err != nil || got != digest || id != event {
+			t.Fatalf("apply or exact replay: %q %q %v", got, id, err)
+		}
+	}
+	refresh("RELEASING", 0, 1)
+	refresh("CANCELLED", 0, 0)
+	refresh("RELEASING", 0, 0)
+	var count int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM domain_events WHERE aggregate_id=$2
+		AND event_type='TITLE_CANCELLATION_CORRECTED' AND event_key='title-cancellation-corrected:'||$1::uuid
+		AND payload->>'cancellationEventId'=$1::uuid::text`, event, survivor).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("new correction did not refer to the original event: %d %v", count, err)
+	}
+	if _, err := writer.Exec(ctx, "SELECT review_reference FROM anime_redirects"); err == nil {
+		t.Fatal("catalog writer gained access to merge review references")
+	}
+	var writerRole string
+	if err := writer.QueryRow(ctx, "SELECT current_user").Scan(&writerRole); err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "GRANT SELECT(review_reference) ON anime_redirects TO "+pgx.Identifier{writerRole}.Sanitize())
+	if err := catalogsync.CheckWriter(ctx, writer); err == nil {
+		t.Fatal("catalog writer with review reference access passed the privilege check")
+	}
+}

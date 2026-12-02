@@ -28,11 +28,16 @@ AND c.relkind IN ('r','p','v','m','f')
 AND (n.nspname<>'public' OR c.relkind<>'r' OR c.relrowsecurity OR c.relforcerowsecurity
 OR c.relname NOT IN ('anime','anime_external_ids','data_sources','source_records',
 'catalog_identity_retractions','catalog_continuity_retractions','catalog_continuity_additions','catalog_base_metadata','catalog_field_choices','catalog_field_choice_audits','catalog_schedule_observations','catalog_sync_state','catalog_fetch_state','catalog_fetch_jobs','catalog_metadata','anime_relations',
-'airing_schedule','domain_events','anime_features','anime_feature_observations'))
+'airing_schedule','domain_events','anime_features','anime_feature_observations','anime_redirects'))
 AND (has_any_column_privilege(current_user,c.oid,'SELECT') OR has_any_column_privilege(current_user,c.oid,'INSERT')
 OR has_any_column_privilege(current_user,c.oid,'UPDATE') OR has_any_column_privilege(current_user,c.oid,'REFERENCES')
 OR has_table_privilege(current_user,c.oid,'DELETE') OR has_table_privilege(current_user,c.oid,'TRUNCATE')
 OR has_table_privilege(current_user,c.oid,'TRIGGER')))
+OR has_any_column_privilege(current_user,'public.anime_redirects','INSERT,UPDATE,REFERENCES')
+OR has_table_privilege(current_user,'public.anime_redirects','DELETE,TRUNCATE,TRIGGER')
+OR EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid='public.anime_redirects'::regclass
+ AND a.attnum>0 AND NOT a.attisdropped AND a.attname NOT IN ('retired_id','anime_id','retained_cancellation_event_id')
+ AND has_column_privilege(current_user,a.attrelid,a.attnum,'SELECT'))
 OR EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE left(n.nspname::text,3)<>'pg_' AND n.nspname<>'information_schema'
 AND p.prosecdef AND has_function_privilege(current_user,p.oid,'EXECUTE'))
