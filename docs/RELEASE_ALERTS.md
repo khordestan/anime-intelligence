@@ -144,6 +144,8 @@ Set the optional `RELEASE_PUSH_ALTERNATE_STORAGE_KEY` to a distinct, canonical B
 
 ## Correct a follow
 
-The verified owner can move an existing follow to another active title through `POST /api/v1/follows/{id}/relink`. Review the source follow using its read endpoint and submit the destination UUID, its source `createdAt` as `expectedCreatedAt`, and the reviewed track, scope, and schedule notice setting. A changed source or an existing follow on the destination blocks the correction.
+In **Release alerts**, choose **Correct follow**, search for the intended title, and review the destination and saved settings before selecting **Move follow**. After a successful move, the list returns to the newest follows.
+
+The verified owner can also move an existing follow to another active title through `POST /api/v1/follows/{id}/relink`. Review the source follow using its read endpoint and submit the destination UUID, its source `createdAt` as `expectedCreatedAt`, and the reviewed track, scope, and schedule notice setting. A changed source or an existing follow on the destination blocks the correction.
 
 The move is atomic and keeps the selected track, scope, and schedule notice preference. The new follow starts fresh notification eligibility, including the schedule consent timestamp when enabled. Existing notices remain in history.

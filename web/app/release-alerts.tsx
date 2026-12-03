@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClient, ApiError } from "../lib/api";
+import FollowRelink from "./follow-relink";
 import CatalogDetails from "./catalog-details";
 import ProviderCredit from "./provider-credit";
 import ReleaseEmailSettings from "./release-email-settings";
@@ -151,12 +152,13 @@ export default function ReleaseAlerts({ client, library, onError }: {
       }
     }
   }
-  async function mutate(path: string, method: string, body?: object, followDraftID?: string) {
+  async function mutate(path: string, method: string, body?: object, followDraftID?: string, correctedFollow = false) {
     if (inFlight.current) return;
     inFlight.current = true;
     const current = ++revision.current;
     setBusy(true);
     setMessage("");
+    let saved = false;
     try {
       await client.request<void>(path, {
         method,
@@ -164,6 +166,17 @@ export default function ReleaseAlerts({ client, library, onError }: {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (!alive.current || current !== revision.current) return;
+      saved = true;
+      if (correctedFollow) {
+        followPageCursor.current = "";
+        setFollowCursor("");
+        setFollows(items => items.filter(item => item.animeId !== followDraftID));
+        if (selectedTitleID.current === followDraftID) {
+          selectedTitleID.current = "";
+          setSelectedID("");
+          setSelectedFollow(null);
+        }
+      }
       await read(current, cursor);
       if (alive.current && current === revision.current && followDraftID) {
         setFollowDrafts(drafts => {
@@ -172,10 +185,16 @@ export default function ReleaseAlerts({ client, library, onError }: {
           return next;
         });
       }
-      if (alive.current && current === revision.current) setMessage("Release alerts updated.");
+      if (alive.current && current === revision.current) setMessage(correctedFollow ? "Release follow moved." : "Release alerts updated.");
     } catch (error) {
       if (alive.current && current === revision.current) {
-        setMessage("Could not update release alerts. Try again.");
+        if (saved) {
+          setMessage(correctedFollow ? "Release follow moved. Refresh alerts to see the change." : "Release alerts saved. Refresh alerts to see the change.");
+        } else if (correctedFollow && error instanceof ApiError && (error.status === 404 || error.status === 409)) {
+          setMessage("The follow or destination changed. Refresh alerts and review the move again.");
+        } else {
+          setMessage("Could not update release alerts. Try again.");
+        }
         onError(error);
       }
     } finally {
@@ -249,6 +268,14 @@ export default function ReleaseAlerts({ client, library, onError }: {
                 className="text-xs text-violet-200 underline disabled:opacity-50">{follow ? "Save settings" : "Follow releases"}</button>
               {follow && <button disabled={busy} aria-label={"Stop alerts " + title}
                 onClick={() => void mutate("/follows/" + id + "?scope=" + (follow.scope ?? "ANIME"), "DELETE", undefined, id)} className="text-xs text-rose-200 underline disabled:opacity-50">Stop alerts</button>}
+              {follow?.createdAt && <FollowRelink
+                key={JSON.stringify([follow.createdAt, follow.track, follow.scope, follow.scheduleNotices])}
+                client={client} animeId={id} title={title} track={follow.track} scope={follow.scope ?? "ANIME"}
+                scheduleNotices={follow.scheduleNotices ?? false} disabled={busy} onError={onError}
+                onSave={targetAnimeId => mutate("/follows/" + id + "/relink", "POST", {
+                  targetAnimeId, expectedCreatedAt: follow.createdAt, track: follow.track,
+                  scope: follow.scope ?? "ANIME", scheduleNotices: follow.scheduleNotices ?? false,
+                }, id, true)} />}
             </li>;
           })}
         </ul>
