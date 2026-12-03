@@ -16,6 +16,9 @@ func relinkViewing(db *postgres.DB, mode string) func(http.ResponseWriter, *http
 	case "watching":
 		relink = (*postgres.Repository).RelinkWatching
 		invalidCode, progressCode, changedCode = "invalid_watching_relink", "watching_destination_progress_incompatible", "watching_entry_changed"
+	case "completed":
+		relink = (*postgres.Repository).RelinkCompleted
+		invalidCode, progressCode, changedCode = "invalid_completed_relink", "completed_destination_progress_incompatible", "completed_entry_changed"
 	case "rewatch":
 		relink = (*postgres.Repository).RelinkRewatch
 		invalidCode, progressCode, changedCode = "invalid_rewatch_relink", "rewatch_destination_progress_incompatible", "rewatch_entry_changed"
@@ -40,7 +43,7 @@ func relinkViewing(db *postgres.DB, mode string) func(http.ResponseWriter, *http
 			return
 		}
 		entry, found, err := relink(db.Repository(token), r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, postgres.ViewingRelinkOptions{
-			KeepNote: body.KeepNote, KeepProgress: body.KeepProgress,
+			KeepHistory: body.KeepHistory, KeepNote: body.KeepNote, KeepProgress: body.KeepProgress,
 			KeepSeriesRating: body.KeepSeriesRating, KeepSeasonRating: body.KeepSeasonRating,
 		})
 		switch {

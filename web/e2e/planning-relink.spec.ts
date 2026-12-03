@@ -5,6 +5,7 @@ for (const progress of [
   { status: "Planning", name: "a stored total and series rating", entry: { episodesWatched: 0, exactProgress: false, storedEpisodeTotal: 0, rating: 4 } },
   { status: "Watching", name: "exact progress and a series rating", entry: { episodesWatched: 2, exactProgress: true, rating: 4 } },
   { status: "rewatch", name: "exact progress, an archive, and a season rating", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2, seasonRating: 3 } },
+  { status: "completed", name: "exact progress and an archive", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2 } },
 ]) test(`correcting a ${progress.status} title with ${progress.name} reviews the exact destination and refreshed entry version`, async ({ page }) => {
   const mode = progress.status.toLowerCase();
   const confirmName = `Confirm ${mode} title correction`;
@@ -74,7 +75,7 @@ for (const progress of [
       await expect(confirm).toBeDisabled();
       await panel.getByRole("checkbox", { name: "Keep my series rating of 4 out of 5." }).check();
     }
-    if (mode === "rewatch") {
+    if (progress.entry.watchCycle === 2) {
       await expect(confirm).toBeDisabled();
       await panel.getByRole("checkbox", { name: "Keep my archived viewing passes" }).check();
     }
@@ -102,7 +103,7 @@ for (const progress of [
   }
   await expect(library.getByRole("heading", { name: target.title, exact: true })).toBeVisible();
   await expect(library.getByRole("heading", { name: source.title, exact: true })).toHaveCount(0);
-  const approvals = { ...(progress.entry.rating ? { keepSeriesRating: true } : {}), ...(mode === "rewatch" ? { keepHistory: true } : {}), ...(progress.entry.seasonRating ? { keepSeasonRating: true } : {}) };
+  const approvals = { ...(progress.entry.rating ? { keepSeriesRating: true } : {}), ...(progress.entry.watchCycle === 2 ? { keepHistory: true } : {}), ...(progress.entry.seasonRating ? { keepSeasonRating: true } : {}) };
   expect(requests).toEqual([
     { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true, ...approvals },
     { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals },

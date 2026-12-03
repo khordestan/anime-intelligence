@@ -23,6 +23,10 @@ func TestWatchingRelinkPreservesReviewedFirstPass(t *testing.T) {
 	testFirstPassRelink(t, "WATCHING", "relink-watching", "2026-01-02")
 }
 
+func TestCompletedRelinkPreservesReviewedFirstPass(t *testing.T) {
+	testFirstPassRelink(t, "COMPLETED", "relink-completed", "2026-01-02")
+}
+
 func testFirstPassRelink(t *testing.T, status, endpoint, startedAt string) {
 	t.Helper()
 	db, admin, _, _ := testDB(t)
@@ -46,6 +50,9 @@ func testFirstPassRelink(t *testing.T, status, endpoint, startedAt string) {
 	}
 	if startedAt != "" {
 		queueExec(t, admin, "UPDATE user_anime SET started_at=$1::date WHERE id=$2", startedAt, entry.ID)
+	}
+	if status == "COMPLETED" {
+		queueExec(t, admin, "UPDATE user_anime SET completed_at=DATE '2026-01-03' WHERE id=$1", entry.ID)
 	}
 	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
 	move := func(token, destination string, expected time.Time, want int, options ...string) store.Entry {
@@ -158,6 +165,12 @@ func testFirstPassRelink(t *testing.T, status, endpoint, startedAt string) {
 	var movedStart string
 	if err := admin.QueryRow(ctx, "SELECT COALESCE(started_at::text,'') FROM user_anime WHERE id=$1", relinked.ID).Scan(&movedStart); err != nil || movedStart != startedAt {
 		t.Fatalf("replacement changed the start date: %q %v", movedStart, err)
+	}
+	if status == "COMPLETED" {
+		var movedCompletion string
+		if err := admin.QueryRow(ctx, "SELECT completed_at::text FROM user_anime WHERE id=$1", relinked.ID).Scan(&movedCompletion); err != nil || movedCompletion != "2026-01-03" {
+			t.Fatalf("replacement changed the completion date: %q %v", movedCompletion, err)
+		}
 	}
 	move(owner.Token, target, note.UpdatedAt, 404)
 	if _, found, err := repo.UpdateCycle(ctx, entry.ID, nil, nil, 1); err != nil || found {

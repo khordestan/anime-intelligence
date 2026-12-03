@@ -15,6 +15,15 @@ import (
 )
 
 func TestReviewedRewatchCorrectionPreservesArchive(t *testing.T) {
+	testReviewedArchiveCorrection(t, false)
+}
+
+func TestReviewedCompletedCorrectionPreservesArchive(t *testing.T) {
+	testReviewedArchiveCorrection(t, true)
+}
+
+func testReviewedArchiveCorrection(t *testing.T, completed bool) {
+	t.Helper()
 	db, admin, _, _ := testDB(t)
 	ctx := context.Background()
 	owner, err := db.Register(ctx, "rewatch-relink@example.test", "synthetic-rewatch-relink-password")
@@ -39,6 +48,16 @@ func TestReviewedRewatchCorrectionPreservesArchive(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("start rewatch: %t %v", found, err)
 	}
+	endpoint, noConsent := "rewatch", http.StatusBadRequest
+	if completed {
+		endpoint, noConsent = "completed", http.StatusConflict
+		status := "COMPLETED"
+		current, found, err = repo.UpdateCycle(ctx, entry.ID, &status, nil, 2)
+		if err != nil || !found {
+			t.Fatalf("complete rewatch: %t %v", found, err)
+		}
+		queueExec(t, admin, "UPDATE user_anime SET completed_at=DATE '2026-01-03' WHERE id=$1", entry.ID)
+	}
 	archive := func(anime string) string {
 		t.Helper()
 		var result string
@@ -58,7 +77,7 @@ func TestReviewedRewatchCorrectionPreservesArchive(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/tracker/"+entry.ID+"/relink-rewatch", strings.NewReader(string(body)))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tracker/"+entry.ID+"/relink-"+endpoint, strings.NewReader(string(body)))
 		req.Header.Set("Authorization", "Bearer "+owner.Token)
 		req.Header.Set("Content-Type", "application/json")
 		reply := httptest.NewRecorder()
@@ -66,7 +85,7 @@ func TestReviewedRewatchCorrectionPreservesArchive(t *testing.T) {
 		if reply.Code != expected {
 			t.Fatalf("relink status %d, want %d: %s", reply.Code, expected, reply.Body.String())
 		}
-		if progressConflict && !strings.Contains(reply.Body.String(), "rewatch_destination_progress_incompatible") {
+		if progressConflict && !strings.Contains(reply.Body.String(), endpoint+"_destination_progress_incompatible") {
 			t.Fatalf("unexpected progress error: %s", reply.Body.String())
 		}
 		var moved store.Entry
@@ -75,7 +94,7 @@ func TestReviewedRewatchCorrectionPreservesArchive(t *testing.T) {
 		}
 		return moved
 	}
-	relink(false, http.StatusBadRequest, false)
+	relink(false, noConsent, false)
 	queueExec(t, admin, "UPDATE anime SET episode_count=6 WHERE id=$1", target)
 	relink(true, http.StatusConflict, true)
 	if archive(source) != original {
@@ -94,6 +113,15 @@ func TestReviewedRewatchCorrectionPreservesArchive(t *testing.T) {
 	moved := relink(true, http.StatusOK, false)
 	if moved.ID == entry.ID || moved.AnimeID != target || moved.WatchCycle != 2 || moved.Rating != 5 || archive(target) != original {
 		t.Fatalf("replacement lost original rewatch state: %+v", moved)
+	}
+	if moved.WatchStatus != current.WatchStatus {
+		t.Fatalf("watch status changed: %q", moved.WatchStatus)
+	}
+	if completed {
+		var completion string
+		if err := admin.QueryRow(ctx, "SELECT completed_at::text FROM user_anime WHERE id=$1", moved.ID).Scan(&completion); err != nil || completion != "2026-01-03" {
+			t.Fatalf("completion date changed: %q %v", completion, err)
+		}
 	}
 	history, found, err := repo.WatchHistory(ctx, moved.ID, 0)
 	if err != nil || !found || len(history.Items) != 1 || history.Items[0].Total == nil || *history.Items[0].Total != 12 {
