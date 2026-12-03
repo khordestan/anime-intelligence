@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const anime = "10000000-0000-4000-8000-000000000001";
+const correctedAnime = "10000000-0000-4000-8000-000000000002";
+const followCreatedAt = "2026-01-02T00:00:00Z";
 async function mockReleases(page: Page, holdFirst = false, history = false, backlog = false, pagedFollows = false, typedNotices = false) {
   let issued = 0;
   let release = () => {};
@@ -8,8 +10,9 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
   let historyFailed = false;
   let latestChecks = 0;
   let followPageFailed = false;
+  let rejectCorrection = true;
   const calls: { path: string; query: string; method: string; token: string; body: unknown }[] = [];
-  const follows = new Map<string, { animeId: string; title: string; track: string; scope?: string; scheduleNotices?: boolean }[]>();
+  const follows = new Map<string, { animeId: string; title: string; track: string; scope?: string; scheduleNotices?: boolean; createdAt?: string }[]>();
   const emailConsent = new Map<string, string | null>();
   const notices = new Map<string, { id: string; title: string; body: string; createdAt: string; readAt?: string; animeId?: string; animeTitle?: string }[]>();
   await page.route("http://localhost:8080/api/v1**", async route => {
@@ -26,7 +29,9 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     calls.push({ path, query: url.search, method: request.method(), token, body: request.postData() ? request.postDataJSON() : undefined });
     if (path === "") return respond({ authenticationRequired: true, identityDeliveryAvailable: false });
-    if (path === "/anime") return respond({ items: [{ id: anime, title: "Synthetic Release Sky", mediaType: "TV" }] });
+    if (path === "/anime") return respond({ items: url.searchParams.get("q") === "Synthetic Corrected"
+      ? [{ id: correctedAnime, title: "Synthetic Corrected", mediaType: "TV", releaseYear: 2026 }]
+      : [{ id: anime, title: "Synthetic Release Sky", mediaType: "TV" }] });
     if (path === "/auth/login") {
       const id = String(++issued);
       const token = id.padStart(43, "a");
@@ -67,12 +72,22 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
       }
       return respond({ items: follows.get(token) });
     }
+    if (path === "/follows/" + anime + "/relink") {
+      if (rejectCorrection) {
+        rejectCorrection = false;
+        return respond({ error: "follow_relink_conflict" }, 409);
+      }
+      const current = follows.get(token)?.find(item => item.animeId === anime);
+      if (!current) return respond({ error: "follow_relink_conflict" }, 409);
+      follows.set(token, [{ ...current, animeId: correctedAnime, title: "Synthetic Corrected", createdAt: "2026-01-03T00:00:00Z" }]);
+      return route.fulfill({ status: 204, headers });
+    }
     if (path === "/follows/" + anime) {
       if (request.method() === "GET") {
         const follow = follows.get(token)?.find(item => item.animeId === anime);
         return follow ? respond(follow) : respond({ error: "follow_not_found" }, 404);
       }
-      follows.set(token, request.method() === "DELETE" ? [] : [{ animeId: anime, title: "Synthetic Release Sky", track: request.postDataJSON().track, scope: request.postDataJSON().scope, scheduleNotices: request.postDataJSON().scheduleNotices }]);
+      follows.set(token, request.method() === "DELETE" ? [] : [{ animeId: anime, title: "Synthetic Release Sky", createdAt: followCreatedAt, track: request.postDataJSON().track, scope: request.postDataJSON().scope, scheduleNotices: request.postDataJSON().scheduleNotices }]);
       return route.fulfill({ status: 204, headers });
     }
     if (path === "/notifications/summary") {
@@ -311,4 +326,47 @@ test("notification kind combines with unread filtering and keeps the account-wid
   await kind.selectOption("release");
   await expect(panel.getByText("Synthetic reviewed delay")).toHaveCount(0);
   await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+});
+
+test("owner reviews a destination before moving a release follow", async ({ page }) => {
+  const api = await mockReleases(page);
+  await page.goto("/");
+  await login(page, "follow-correction@example.test");
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await panel.getByLabel("Release track Synthetic Release Sky", { exact: true }).selectOption("DUB");
+  await panel.getByLabel("Release scope Synthetic Release Sky", { exact: true }).selectOption("FRANCHISE");
+  await panel.getByRole("checkbox", { name: "Schedule changes and cancellations Synthetic Release Sky", exact: true }).check();
+  await panel.getByRole("button", { name: "Follow releases Synthetic Release Sky", exact: true }).click();
+
+  const search = async () => {
+    await panel.getByRole("button", { name: "Correct release follow for Synthetic Release Sky", exact: true }).click();
+    const review = panel.getByRole("region", { name: "Correct release follow for Synthetic Release Sky" });
+    await review.getByRole("textbox", { name: "Search for the correct title" }).fill("Synthetic Corrected");
+    await review.getByRole("button", { name: "Search catalog" }).click();
+    await review.getByRole("button", { name: "Synthetic Corrected (2026) · TV" }).click();
+    await expect(review.getByText("Move the follow from Synthetic Release Sky to Synthetic Corrected.")).toBeVisible();
+    await expect(review.getByText(/Keep all linked seasons, DUB, and schedule notices on/)).toBeVisible();
+    return review;
+  };
+
+  let review = await search();
+  const relinks = () => api.calls.filter(call => call.method === "POST" && call.path === "/follows/" + anime + "/relink");
+  expect(relinks()).toHaveLength(0);
+  await review.getByRole("button", { name: "Move follow", exact: true }).click();
+  await expect(panel.getByText("The follow or destination changed. Refresh alerts and review the move again.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Release Sky" })).toBeVisible();
+  await review.getByRole("button", { name: "Cancel correction" }).click();
+  await panel.getByRole("button", { name: "Refresh alerts", exact: true }).click();
+
+  review = await search();
+  await review.getByRole("button", { name: "Move follow", exact: true }).click();
+  await expect(panel.getByText("Release follow moved.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Corrected" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Release Sky" })).toHaveCount(0);
+  await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+  expect(relinks()).toHaveLength(2);
+  expect(relinks()[1].body).toEqual({
+    targetAnimeId: correctedAnime, expectedCreatedAt: followCreatedAt, track: "DUB", scope: "FRANCHISE", scheduleNotices: true,
+  });
 });
