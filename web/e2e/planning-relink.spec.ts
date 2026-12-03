@@ -4,7 +4,7 @@ for (const progress of [
   { status: "Planning", name: "exact progress", entry: { episodesWatched: 2, exactProgress: true } },
   { status: "Planning", name: "a stored total and series rating", entry: { episodesWatched: 0, exactProgress: false, storedEpisodeTotal: 0, rating: 4 } },
   { status: "Watching", name: "exact progress and a series rating", entry: { episodesWatched: 2, exactProgress: true, rating: 4 } },
-  { status: "rewatch", name: "exact progress and an archive", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2 } },
+  { status: "rewatch", name: "exact progress, an archive, and a season rating", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2, seasonRating: 3 } },
 ]) test(`correcting a ${progress.status} title with ${progress.name} reviews the exact destination and refreshed entry version`, async ({ page }) => {
   const mode = progress.status.toLowerCase();
   const confirmName = `Confirm ${mode} title correction`;
@@ -43,6 +43,9 @@ for (const progress of [
       if (requests.length === 2) {
         return reply({ error: mode + "_destination_progress_incompatible" }, 409);
       }
+      if (requests.length === 3 && progress.entry.seasonRating) {
+        return reply({ error: "relink_season_rating_incompatible" }, 409);
+      }
       entry = { ...entry, id: "new-entry", animeId: target.id, title: target.title };
       return reply(entry);
     }
@@ -75,6 +78,10 @@ for (const progress of [
       await expect(confirm).toBeDisabled();
       await panel.getByRole("checkbox", { name: "Keep my archived viewing passes" }).check();
     }
+    if (progress.entry.seasonRating) {
+      await expect(confirm).toBeDisabled();
+      await panel.getByRole("checkbox", { name: "Keep my season rating of 3 out of 5." }).check();
+    }
     await expect(confirm).toBeEnabled();
     return panel;
   }
@@ -89,12 +96,17 @@ for (const progress of [
   await next.getByRole("button", { name: confirmName }).click();
   await expect(next.getByRole("alert")).toContainText("Choose a title with a known episode total");
   await next.getByRole("button", { name: confirmName }).click();
+  if (progress.entry.seasonRating) {
+    await expect(next.getByRole("alert")).toContainText("matching sourced season and part");
+    await next.getByRole("button", { name: confirmName }).click();
+  }
   await expect(library.getByRole("heading", { name: target.title, exact: true })).toBeVisible();
   await expect(library.getByRole("heading", { name: source.title, exact: true })).toHaveCount(0);
-  const approvals = { ...(progress.entry.rating ? { keepSeriesRating: true } : {}), ...(mode === "rewatch" ? { keepHistory: true } : {}) };
+  const approvals = { ...(progress.entry.rating ? { keepSeriesRating: true } : {}), ...(mode === "rewatch" ? { keepHistory: true } : {}), ...(progress.entry.seasonRating ? { keepSeasonRating: true } : {}) };
   expect(requests).toEqual([
     { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true, ...approvals },
     { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals },
     { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals },
+    ...(progress.entry.seasonRating ? [{ targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals }] : []),
   ]);
 });
