@@ -141,3 +141,9 @@ The optional API loopback listener configured by `HTTP_METRICS_ADDR` exposes `an
 ### Stage a browser storage key change
 
 Set the optional `RELEASE_PUSH_ALTERNATE_STORAGE_KEY` to a distinct, canonical Base64 key. New subscriptions are always sealed with the primary key. Reads accept both keys. First deploy the new value as the alternate across every replica while keeping the original primary. Once all replicas can read both, promote the new key to primary and retain the original as alternate on every replica. This also permits reverting the primary while both keys remain installed. During its regular scans, the worker reseals an alternate-key registration with its primary key in the transaction that already holds the owner and registration locks. This covers dormant registrations as they become due, while preserving consent and existing work. During the mixed-primary phase, either configured generation can read what the other writes. After every worker uses the new primary, allow the queue to revisit deferred registrations and retain the old key until live registrations and required backups are ready for retirement.
+
+## Correct a follow
+
+The verified owner can move an existing follow to another active title through `POST /api/v1/follows/{id}/relink`. Review the source follow using its read endpoint and submit the destination UUID, its source `createdAt` as `expectedCreatedAt`, and the reviewed track, scope, and schedule notice setting. A changed source or an existing follow on the destination blocks the correction.
+
+The move is atomic and keeps the selected track, scope, and schedule notice preference. The new follow starts fresh notification eligibility, including the schedule consent timestamp when enabled. Existing notices remain in history.

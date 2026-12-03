@@ -72,6 +72,7 @@ func registerReleaseRoutes(mux *http.ServeMux,db *postgres.DB,protect func(func(
 		}
 		writeJSON(w, http.StatusOK, follow)
 	}))
+	registerFollowRelinkRoute(mux, db, protect)
 	mux.HandleFunc("PUT /api/v1/follows/{id}",protect(func(w http.ResponseWriter,r *http.Request,token string,_ postgres.User){
 		id:=r.PathValue("id")
 		if !validSessionID(id) {authError(w,400,"invalid_anime_id");return}
