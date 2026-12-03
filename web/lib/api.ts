@@ -60,7 +60,8 @@ export class ApiClient {
         if (
           (response.status === 409 &&
             (body?.error === "follow_limit_reached" ||
-              body?.error === "planning_destination_progress_incompatible")) ||
+              body?.error === "planning_destination_progress_incompatible" ||
+              body?.error === "watching_destination_progress_incompatible")) ||
           (response.status === 403 &&
             body?.error === "email_verification_required") ||
           (response.status === 401 &&
