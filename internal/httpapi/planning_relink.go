@@ -9,12 +9,16 @@ import (
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 )
 
-func relinkFirstPass(db *postgres.DB, watching bool) func(http.ResponseWriter, *http.Request, string, postgres.User) {
+func relinkViewing(db *postgres.DB, mode string) func(http.ResponseWriter, *http.Request, string, postgres.User) {
 	relink := (*postgres.Repository).RelinkPlanning
 	invalidCode, progressCode, changedCode := "invalid_planning_relink", "planning_destination_progress_incompatible", "planning_entry_changed"
-	if watching {
+	switch mode {
+	case "watching":
 		relink = (*postgres.Repository).RelinkWatching
 		invalidCode, progressCode, changedCode = "invalid_watching_relink", "watching_destination_progress_incompatible", "watching_entry_changed"
+	case "rewatch":
+		relink = (*postgres.Repository).RelinkRewatch
+		invalidCode, progressCode, changedCode = "invalid_rewatch_relink", "rewatch_destination_progress_incompatible", "rewatch_entry_changed"
 	}
 	return func(w http.ResponseWriter, r *http.Request, token string, user postgres.User) {
 		if !user.EmailVerified {
@@ -22,6 +26,7 @@ func relinkFirstPass(db *postgres.DB, watching bool) func(http.ResponseWriter, *
 			return
 		}
 		var body struct {
+			KeepHistory       bool      `json:"keepHistory"`
 			KeepProgress      bool      `json:"keepProgress"`
 			KeepSeriesRating  bool      `json:"keepSeriesRating"`
 			KeepNote          bool      `json:"keepNote"`
@@ -29,7 +34,7 @@ func relinkFirstPass(db *postgres.DB, watching bool) func(http.ResponseWriter, *
 			ExpectedUpdatedAt time.Time `json:"expectedUpdatedAt"`
 		}
 		entryID := r.PathValue("id")
-		if !validSessionID(entryID) || decodeAuth(w, r, &body) != nil || !validSessionID(body.TargetAnimeID) || body.ExpectedUpdatedAt.IsZero() {
+		if !validSessionID(entryID) || decodeAuth(w, r, &body) != nil || !validSessionID(body.TargetAnimeID) || body.ExpectedUpdatedAt.IsZero() || (mode == "rewatch" && !body.KeepHistory) {
 			authError(w, http.StatusBadRequest, invalidCode)
 			return
 		}

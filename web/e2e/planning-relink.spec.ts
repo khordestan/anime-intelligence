@@ -4,6 +4,7 @@ for (const progress of [
   { status: "Planning", name: "exact progress", entry: { episodesWatched: 2, exactProgress: true } },
   { status: "Planning", name: "a stored total and series rating", entry: { episodesWatched: 0, exactProgress: false, storedEpisodeTotal: 0, rating: 4 } },
   { status: "Watching", name: "exact progress and a series rating", entry: { episodesWatched: 2, exactProgress: true, rating: 4 } },
+  { status: "rewatch", name: "exact progress and an archive", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2 } },
 ]) test(`correcting a ${progress.status} title with ${progress.name} reviews the exact destination and refreshed entry version`, async ({ page }) => {
   const mode = progress.status.toLowerCase();
   const confirmName = `Confirm ${mode} title correction`;
@@ -12,7 +13,7 @@ for (const progress of [
   const tracked = { id: "10000000-0000-4000-8000-000000000013", title: "Already tracked title" };
   const oldVersion = "2026-01-01T00:00:00Z", reviewedVersion = "2026-01-01T00:01:00Z";
   const requests: unknown[] = [];
-  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: progress.status.toUpperCase(), ...progress.entry, updatedAt: oldVersion };
+  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: mode === "rewatch" ? "WATCHING" : progress.status.toUpperCase(), ...progress.entry, updatedAt: oldVersion };
   await page.route("**/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -70,6 +71,10 @@ for (const progress of [
       await expect(confirm).toBeDisabled();
       await panel.getByRole("checkbox", { name: "Keep my series rating of 4 out of 5." }).check();
     }
+    if (mode === "rewatch") {
+      await expect(confirm).toBeDisabled();
+      await panel.getByRole("checkbox", { name: "Keep my archived viewing passes" }).check();
+    }
     await expect(confirm).toBeEnabled();
     return panel;
   }
@@ -86,10 +91,10 @@ for (const progress of [
   await next.getByRole("button", { name: confirmName }).click();
   await expect(library.getByRole("heading", { name: target.title, exact: true })).toBeVisible();
   await expect(library.getByRole("heading", { name: source.title, exact: true })).toHaveCount(0);
-  const ratingApproval = progress.entry.rating ? { keepSeriesRating: true } : {};
+  const approvals = { ...(progress.entry.rating ? { keepSeriesRating: true } : {}), ...(mode === "rewatch" ? { keepHistory: true } : {}) };
   expect(requests).toEqual([
-    { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true, ...ratingApproval },
-    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...ratingApproval },
-    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...ratingApproval },
+    { targetAnimeId: target.id, expectedUpdatedAt: oldVersion, keepProgress: true, ...approvals },
+    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals },
+    { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals },
   ]);
 });

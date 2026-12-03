@@ -18,15 +18,20 @@ var (
 // RelinkPlanning replaces a first-pass planning entry with explicitly reviewed episode progress. A new ID
 // prevents stale writes to the reviewed source entry from updating the destination.
 func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
-	return r.relinkFirstPass(ctx, entryID, targetAnimeID, "PLANNING", expected, keepNote, keepProgress, keepSeriesRating)
+	return r.relinkViewing(ctx, entryID, targetAnimeID, "PLANNING", false, expected, keepNote, keepProgress, keepSeriesRating)
 }
 
 // RelinkWatching moves a reviewed first viewing while preserving its start date.
 func (r *Repository) RelinkWatching(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
-	return r.relinkFirstPass(ctx, entryID, targetAnimeID, "WATCHING", expected, keepNote, keepProgress, keepSeriesRating)
+	return r.relinkViewing(ctx, entryID, targetAnimeID, "WATCHING", false, expected, keepNote, keepProgress, keepSeriesRating)
 }
 
-func (r *Repository) relinkFirstPass(ctx context.Context, entryID, targetAnimeID, status string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
+// RelinkRewatch carries the active rewatch and its complete archive to a reviewed destination.
+func (r *Repository) RelinkRewatch(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
+	return r.relinkViewing(ctx, entryID, targetAnimeID, "WATCHING", true, expected, keepNote, keepProgress, keepSeriesRating)
+}
+
+func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, status string, rewatch bool, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	tx, owner, err := r.db.productTx(ctx, r.token)
@@ -37,18 +42,19 @@ func (r *Repository) relinkFirstPass(ctx context.Context, entryID, targetAnimeID
 
 	var source string
 	var updatedAt time.Time
+	var cycle int
 	var eligible bool
 	var notes *string
 	err = tx.QueryRow(ctx, `SELECT anime_id::text,updated_at,
-		watch_status=$3 AND watch_cycle=1 AND completed_at IS NULL AND ($3='WATCHING' OR started_at IS NULL),notes
-		FROM user_anime WHERE id=$1 AND user_id=$2 FOR UPDATE`, entryID, owner.ID, status).Scan(&source, &updatedAt, &eligible, &notes)
+		watch_status=$3 AND completed_at IS NULL AND ($3='WATCHING' OR started_at IS NULL),notes,watch_cycle
+		FROM user_anime WHERE id=$1 AND user_id=$2 FOR UPDATE`, entryID, owner.ID, status).Scan(&source, &updatedAt, &eligible, &notes, &cycle)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.Entry{}, false, nil
 	}
 	if err != nil {
 		return store.Entry{}, false, err
 	}
-	if !eligible || (!keepNote && notes != nil && *notes != "") || !updatedAt.Equal(expected) || source == targetAnimeID {
+	if !eligible || (cycle > 1) != rewatch || (!keepNote && notes != nil && *notes != "") || !updatedAt.Equal(expected) || source == targetAnimeID {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
 	}
 
@@ -59,14 +65,14 @@ func (r *Repository) relinkFirstPass(ctx context.Context, entryID, targetAnimeID
 	err = tx.QueryRow(ctx, `SELECT a.id IS NOT NULL,a.episode_count,COALESCE(p.episodes_watched,0),p.watched_episode_numbers,
 		p.total_episodes,
 		NOT EXISTS(SELECT 1 FROM watch_progress WHERE user_id=$1 AND anime_id=$3)
-		AND NOT EXISTS(SELECT 1 FROM watch_cycles WHERE user_id=$1 AND anime_id=$2)
+		AND ($5 OR NOT EXISTS(SELECT 1 FROM watch_cycles WHERE user_id=$1 AND anime_id=$2))
 		AND NOT EXISTS(SELECT 1 FROM user_ratings WHERE user_id=$1 AND (
 			anime_id=$3 OR (anime_id=$2 AND (NOT $4 OR scope<>'SERIES' OR season_key IS NOT NULL))
 		))
 		FROM (SELECT $3::uuid AS target_id) target
 		LEFT JOIN anime a ON a.id=target.target_id
 		LEFT JOIN watch_progress p ON p.user_id=$1 AND p.anime_id=$2`,
-		owner.ID, source, targetAnimeID, keepSeriesRating).Scan(&destination, &destinationTotal, &count, &numbers, &storedTotal, &canMove)
+		owner.ID, source, targetAnimeID, keepSeriesRating, rewatch).Scan(&destination, &destinationTotal, &count, &numbers, &storedTotal, &canMove)
 	if err != nil {
 		return store.Entry{}, true, err
 	}
@@ -81,14 +87,31 @@ func (r *Repository) relinkFirstPass(ctx context.Context, entryID, targetAnimeID
 		return store.Entry{}, true, ErrPlanningRelinkConflict
 	}
 
+	var archive []byte
+	if rewatch {
+		var archived, preceding, maxEpisode int
+		err := tx.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE cycle_number<$3),
+			COALESCE(max(COALESCE(watched_episode_numbers[cardinality(watched_episode_numbers)],episodes_watched)),0),
+			COALESCE(jsonb_agg(to_jsonb(c) ORDER BY cycle_number),'[]'::jsonb)
+			FROM watch_cycles c WHERE user_id=$1 AND anime_id=$2`,
+			owner.ID, source, cycle).Scan(&archived, &preceding, &maxEpisode, &archive)
+		if err != nil {
+			return store.Entry{}, true, err
+		}
+		if archived != cycle-1 || preceding != archived {
+			return store.Entry{}, true, ErrPlanningRelinkConflict
+		}
+		highestEpisode = max(highestEpisode, maxEpisode)
+	}
+
 	if (highestEpisode > 0 && (destinationTotal == nil || highestEpisode > *destinationTotal)) ||
 		(storedTotal != nil && (destinationTotal == nil || *storedTotal != *destinationTotal)) {
 		return store.Entry{}, true, ErrPlanningRelinkProgress
 	}
 
 	var newEntryID string
-	err = tx.QueryRow(ctx, `INSERT INTO user_anime(user_id,anime_id,watch_status,notes,started_at)
-		SELECT user_id,$2,watch_status,notes,started_at FROM user_anime WHERE user_id=$1 AND id=$3
+	err = tx.QueryRow(ctx, `INSERT INTO user_anime(user_id,anime_id,watch_status,notes,started_at,watch_cycle)
+		SELECT user_id,$2,watch_status,notes,started_at,watch_cycle FROM user_anime WHERE user_id=$1 AND id=$3
 		ON CONFLICT(user_id,anime_id) DO NOTHING RETURNING id::text`,
 		owner.ID, targetAnimeID, entryID).Scan(&newEntryID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -117,6 +140,16 @@ func (r *Repository) relinkFirstPass(ctx context.Context, entryID, targetAnimeID
 	}
 	if _, err = tx.Exec(ctx, `DELETE FROM user_anime WHERE user_id=$1 AND id=$2`, owner.ID, entryID); err != nil {
 		return store.Entry{}, true, err
+	}
+	if rewatch {
+		// Deleting the source cascades its archive. Restore the exact snapshots
+		// with their original IDs for the destination in the same transaction.
+		if _, err := tx.Exec(ctx, `INSERT INTO watch_cycles
+			(id,user_id,anime_id,cycle_number,episodes_watched,total_episodes,watched_episode_numbers,rating,archived_at)
+			SELECT id,$1,$2,cycle_number,episodes_watched,total_episodes,watched_episode_numbers,rating,archived_at
+			FROM jsonb_populate_recordset(NULL::watch_cycles,$3::jsonb)`, owner.ID, targetAnimeID, archive); err != nil {
+			return store.Entry{}, true, err
+		}
 	}
 	entry, err := scanEntry(tx.QueryRow(ctx, entrySelect+` WHERE ua.user_id=$1 AND ua.id=$2`, owner.ID, newEntryID))
 	if err != nil {
