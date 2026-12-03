@@ -18,6 +18,15 @@ var (
 // RelinkPlanning replaces a first-pass planning entry with explicitly reviewed episode progress. A new ID
 // prevents stale writes to the reviewed source entry from updating the destination.
 func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
+	return r.relinkFirstPass(ctx, entryID, targetAnimeID, "PLANNING", expected, keepNote, keepProgress, keepSeriesRating)
+}
+
+// RelinkWatching moves a reviewed first viewing while preserving its start date.
+func (r *Repository) RelinkWatching(ctx context.Context, entryID, targetAnimeID string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
+	return r.relinkFirstPass(ctx, entryID, targetAnimeID, "WATCHING", expected, keepNote, keepProgress, keepSeriesRating)
+}
+
+func (r *Repository) relinkFirstPass(ctx context.Context, entryID, targetAnimeID, status string, expected time.Time, keepNote, keepProgress, keepSeriesRating bool) (store.Entry, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	tx, owner, err := r.db.productTx(ctx, r.token)
@@ -28,18 +37,18 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 
 	var source string
 	var updatedAt time.Time
-	var eligiblePlanning bool
+	var eligible bool
 	var notes *string
 	err = tx.QueryRow(ctx, `SELECT anime_id::text,updated_at,
-		watch_status='PLANNING' AND watch_cycle=1 AND started_at IS NULL AND completed_at IS NULL,notes
-		FROM user_anime WHERE id=$1 AND user_id=$2 FOR UPDATE`, entryID, owner.ID).Scan(&source, &updatedAt, &eligiblePlanning, &notes)
+		watch_status=$3 AND watch_cycle=1 AND completed_at IS NULL AND ($3='WATCHING' OR started_at IS NULL),notes
+		FROM user_anime WHERE id=$1 AND user_id=$2 FOR UPDATE`, entryID, owner.ID, status).Scan(&source, &updatedAt, &eligible, &notes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.Entry{}, false, nil
 	}
 	if err != nil {
 		return store.Entry{}, false, err
 	}
-	if !eligiblePlanning || (!keepNote && notes != nil && *notes != "") || !updatedAt.Equal(expected) || source == targetAnimeID {
+	if !eligible || (!keepNote && notes != nil && *notes != "") || !updatedAt.Equal(expected) || source == targetAnimeID {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
 	}
 
@@ -78,9 +87,10 @@ func (r *Repository) RelinkPlanning(ctx context.Context, entryID, targetAnimeID 
 	}
 
 	var newEntryID string
-	err = tx.QueryRow(ctx, `INSERT INTO user_anime(user_id,anime_id,watch_status,notes)
-		VALUES($1,$2,'PLANNING',$3) ON CONFLICT(user_id,anime_id) DO NOTHING RETURNING id::text`,
-		owner.ID, targetAnimeID, notes).Scan(&newEntryID)
+	err = tx.QueryRow(ctx, `INSERT INTO user_anime(user_id,anime_id,watch_status,notes,started_at)
+		SELECT user_id,$2,watch_status,notes,started_at FROM user_anime WHERE user_id=$1 AND id=$3
+		ON CONFLICT(user_id,anime_id) DO NOTHING RETURNING id::text`,
+		owner.ID, targetAnimeID, entryID).Scan(&newEntryID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
 	}

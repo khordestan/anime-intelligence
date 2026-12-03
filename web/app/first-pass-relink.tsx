@@ -5,7 +5,8 @@ import { ApiClient, ApiError } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function PlanningRelink({ client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, disabled, onSaved, onError }: {
+export default function FirstPassRelink({ status, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, disabled, onSaved, onError }: {
+  status: "PLANNING" | "WATCHING";
   client: ApiClient;
   entryId: string;
   animeId: string;
@@ -19,6 +20,8 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
   onSaved: () => Promise<void>;
   onError: (error: unknown) => void;
 }) {
+  const mode = status === "WATCHING" ? "watching" : "planning";
+  const entryLabel = status === "WATCHING" ? "Watching" : "Planning";
   const needsProgressApproval = hasProgress || storedEpisodeTotal !== undefined;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,7 +65,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
     setBusy(true);
     setError("");
     try {
-      await client.request("/tracker/" + entryId + "/relink-planning", {
+      await client.request("/tracker/" + entryId + "/relink-" + mode, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}) }),
@@ -73,14 +76,14 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
       }
     } catch (failure) {
       if (current === revision.current) {
-        if (failure instanceof ApiError && failure.code === "planning_destination_progress_incompatible") {
+        if (failure instanceof ApiError && failure.code === mode + "_destination_progress_incompatible") {
           setError(storedEpisodeTotal === undefined
             ? "Choose a title with a known episode total that covers your saved progress."
             : `Choose a title with a known episode total of ${storedEpisodeTotal}.`);
         } else if (failure instanceof ApiError && (failure.status === 409 || failure.status === 404)) {
           setError("The entry or destination changed. Refresh the library and review again.");
         } else {
-          setError("Could not correct the planning title. Try again.");
+          setError(`Could not correct the ${mode} title. Try again.`);
         }
         onError(failure);
       }
@@ -92,7 +95,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
   return (
     <div className="mt-4 border-t border-white/10 pt-3 text-xs">
       {open ? (
-        <section aria-label={"Correct planning title for " + title}>
+        <section aria-label={`Correct ${mode} title for ${title}`}>
           {!review && (
             <form onSubmit={search} className="flex items-end gap-2">
               <label className="grow">
@@ -117,7 +120,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
           ) : <p className="mt-2 text-slate-300">No other title matches.</p>)}
           {review && (
             <div className="mt-2 text-slate-300">
-              <p>Replace the Planning entry for <strong>{title}</strong> with a new Planning entry for <strong>{review.title.title}</strong>?</p>
+              <p>Replace the {entryLabel} entry for <strong>{title}</strong> with a new {entryLabel} entry for <strong>{review.title.title}</strong>?</p>
               <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={keepNote} disabled={busy || disabled} onChange={event => setKeepNote(event.target.checked)} />
                 Keep my existing note, if any
@@ -132,7 +135,7 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
                 <input type="checkbox" checked={keepSeriesRating} disabled={busy || disabled} onChange={event => setKeepSeriesRating(event.target.checked)} />
                 Keep my series rating of {seriesRating} out of 5.
               </label>}
-              <button type="button" disabled={busy || disabled || needsApproval} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm planning title correction</button>
+              <button type="button" disabled={busy || disabled || needsApproval} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm {mode} title correction</button>
               <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
@@ -148,8 +151,8 @@ export default function PlanningRelink({ client, entryId, animeId, trackedAnimeI
             setError("");
           }} className="mt-2 underline">Cancel correction</button>
         </section>
-      ) : <button type="button" disabled={busy || disabled} aria-label={"Correct planning title for " + title}
-        onClick={() => setOpen(true)} className="text-violet-200 underline disabled:opacity-50">Correct planning title</button>}
+      ) : <button type="button" disabled={busy || disabled} aria-label={`Correct ${mode} title for ${title}`}
+        onClick={() => setOpen(true)} className="text-violet-200 underline disabled:opacity-50">Correct {mode} title</button>}
     </div>
   );
 }

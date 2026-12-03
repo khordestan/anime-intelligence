@@ -16,6 +16,15 @@ import (
 )
 
 func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
+	testFirstPassRelink(t, "PLANNING", "relink-planning", "")
+}
+
+func TestWatchingRelinkPreservesReviewedFirstPass(t *testing.T) {
+	testFirstPassRelink(t, "WATCHING", "relink-watching", "2026-01-02")
+}
+
+func testFirstPassRelink(t *testing.T, status, endpoint, startedAt string) {
+	t.Helper()
 	db, admin, _, _ := testDB(t)
 	ctx := context.Background()
 	register := func(email string) postgres.Session {
@@ -31,9 +40,12 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 	const source = "10000000-0000-4000-8000-000000000001"
 	const target = "10000000-0000-4000-8000-000000000002"
 	repo := db.Repository(owner.Token)
-	entry, err := repo.Add(ctx, source, "PLANNING", 0)
+	entry, err := repo.Add(ctx, source, status, 0)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if startedAt != "" {
+		queueExec(t, admin, "UPDATE user_anime SET started_at=$1::date WHERE id=$2", startedAt, entry.ID)
 	}
 	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
 	move := func(token, destination string, expected time.Time, want int, options ...string) store.Entry {
@@ -46,7 +58,7 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request := httptest.NewRequest("POST", "/api/v1/tracker/"+entry.ID+"/relink-planning", bytes.NewReader(body))
+		request := httptest.NewRequest("POST", "/api/v1/tracker/"+entry.ID+"/"+endpoint, bytes.NewReader(body))
 		if token != "" {
 			request.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -72,6 +84,11 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 	move(other.Token, target, entry.UpdatedAt, 404)
 	move(owner.Token, "10000000-0000-4000-8000-000000009999", entry.UpdatedAt, 404)
 	move(owner.Token, source, entry.UpdatedAt, 409)
+	if status == "WATCHING" {
+		queueExec(t, admin, "UPDATE user_anime SET watch_cycle=2 WHERE id=$1", entry.ID)
+		move(owner.Token, target, entry.UpdatedAt, 409)
+		queueExec(t, admin, "UPDATE user_anime SET watch_cycle=1 WHERE id=$1", entry.ID)
+	}
 	if used, err := repo.Add(ctx, target, "PLANNING", 0); err != nil {
 		t.Fatal(err)
 	} else {
@@ -134,9 +151,13 @@ func TestPlanningRelinkRequiresOwnedReviewedEmptyEntry(t *testing.T) {
 		t.Fatal("replacement did not preserve the reviewed note", err)
 	}
 	if relinked.ID == "" || relinked.ID == entry.ID || relinked.AnimeID != target ||
-		relinked.WatchStatus != "PLANNING" || relinked.EpisodesWatched != 2 ||
+		relinked.WatchStatus != status || relinked.EpisodesWatched != 2 ||
 		relinked.StoredEpisodeTotal == nil || *relinked.StoredEpisodeTotal != 11 {
 		t.Fatalf("invalid replacement: %+v", relinked)
+	}
+	var movedStart string
+	if err := admin.QueryRow(ctx, "SELECT COALESCE(started_at::text,'') FROM user_anime WHERE id=$1", relinked.ID).Scan(&movedStart); err != nil || movedStart != startedAt {
+		t.Fatalf("replacement changed the start date: %q %v", movedStart, err)
 	}
 	move(owner.Token, target, note.UpdatedAt, 404)
 	if _, found, err := repo.UpdateCycle(ctx, entry.ID, nil, nil, 1); err != nil || found {

@@ -461,6 +461,37 @@ paths:
         "403": { description: Verified email required }
         "404": { description: Owned source entry or canonical destination absent }
         "409": { description: Stale or ineligible source, destination already tracked, or incompatible destination episode total }
+  /api/v1/tracker/{id}/relink-watching:
+    post:
+      summary: Replace the verified owner's first-pass Watching entry with the intended canonical title
+      description: An existing note moves only when keepNote is true. Episode progress requires keepProgress and a known sufficient destination total for nonzero progress. A stored episode total moves only with keepProgress and must equal the destination catalog total. An existing series rating requires keepSeriesRating. The original start date is preserved. Archived viewing passes and season ratings block correction.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetAnimeId, expectedUpdatedAt]
+              properties:
+                targetAnimeId: { type: string, format: uuid }
+                expectedUpdatedAt: { type: string, format: date-time }
+                keepNote: { type: boolean, default: false }
+                keepProgress: { type: boolean, default: false }
+                keepSeriesRating: { type: boolean, default: false }
+      responses:
+        "200": { description: Fresh Watching entry at the verified destination }
+        "400": { description: Invalid entry or review parameters }
+        "401": { description: Missing or invalid session }
+        "403": { description: Verified email required }
+        "404": { description: Owned source entry or canonical destination absent }
+        "409": { description: Stale or ineligible source, destination already tracked, or incompatible destination episode total }
   /api/v1/tracker/{id}/rewatches:
     parameters:
       - in: path
