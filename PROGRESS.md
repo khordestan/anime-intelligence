@@ -50,6 +50,7 @@ The latest app changes passed hosted checks before merging. [Tracker correction]
 
 ## Verification checkpoint
 
+- Combined incoming side-story and primary metadata preservation passed hosted [CI](https://github.com/khordestan/anime-intelligence/actions/runs/47088912980), [Security](https://github.com/khordestan/anime-intelligence/actions/runs/47088912925) and [release bundle](https://github.com/khordestan/anime-intelligence/actions/runs/47088913017) checks on commit `74558d9` in [#227](https://github.com/khordestan/anime-intelligence/pull/227).
 - Owner reconciliation before canonical merges passed hosted CI and Security on [commit 9b1c398](https://github.com/khordestan/anime-intelligence/commit/9b1c398d9d6ab21f5557416b5d4b0371405d921b): [CI](https://github.com/khordestan/anime-intelligence/actions/runs/47086087761) · [Security](https://github.com/khordestan/anime-intelligence/actions/runs/47086087749).
 - Metadata merge tests preserved source attribution through a later import and refused retirement when a private dependency was present. The migration passed local apply, reapply and rollback on an empty disposable database. [Metadata merge](https://github.com/khordestan/anime-intelligence/pull/147)
 - The verified-owner Planning correction rejected stale or occupied destinations and invalidated the old entry ID. [Planning correction](https://github.com/khordestan/anime-intelligence/pull/146)
