@@ -42,7 +42,7 @@ Canonical merge apply rejects dependencies outside each reviewed mode. The read-
 
 Production hosting, live notification delivery, and deployment rehearsals are deferred while app development continues. Keep using isolated tests with synthetic or approved data for the app workflows.
 
-1. Continue canonical merge handling for dependent records with explicit preservation and retraction rules. A reviewed mode now combines primary metadata and incoming side-story claims. Owners can correct release follows through the reviewed API. Owner-side correction remains required for conflicting private tracker data; the first-pass Planning correction has no season ratings or archived passes and lets owners approve keeping a series rating.
+1. Continue canonical merge handling for dependent records with explicit preservation and retraction rules. A reviewed mode now combines primary metadata and incoming side-story claims. Owners can correct release follows through the reviewed API. Owner-side correction remains required for conflicting private tracker data; first-pass Planning and Watching corrections require entries without season ratings or archived passes and let owners approve keeping a series rating.
 2. The approved one-time Wikidata sample completed validation offline. All three records passed and none were imported. Wider catalog coverage and availability need approved providers, source-use and retention terms, and independent field judgments. [Sample and provider status](docs/PROVIDERS.md)
 3. Evaluate Discovery, Personal Match, Global Essentials, and analyst selection on reviewed evidence and representative held-out judgments. The existing offline evaluators can score approved cases and identify gaps without sending user data to a live provider.
 
