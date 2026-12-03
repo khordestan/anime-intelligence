@@ -694,6 +694,37 @@ paths:
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }
         "404": { description: Missing subscription }
+  /api/v1/follows/{id}/relink:
+    post:
+      summary: Correct the verified owner's release subscription to another title
+      description: Requires the reviewed source subscription timestamp and settings. The destination must be an active title without an existing follow by this owner. The new follow keeps the reviewed settings and begins notification eligibility at correction time. Existing notices remain available.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetAnimeId, expectedCreatedAt, track, scope, scheduleNotices]
+              properties:
+                targetAnimeId: { type: string, format: uuid }
+                expectedCreatedAt: { type: string, format: date-time }
+                track: { type: string, enum: [RAW, SUB, DUB, UNKNOWN, ALL] }
+                scope: { type: string, enum: [ANIME, FRANCHISE] }
+                scheduleNotices: { type: boolean }
+      responses:
+        "204": { description: Owned subscription corrected }
+        "400": { description: Invalid identifier or review fields }
+        "401": { description: Missing or invalid session }
+        "403": { description: Verified email required }
+        "404": { description: Unknown destination anime }
+        "409": { description: Follow changed or missing, or destination conflicts }
   /api/v1/calendar:
     get:
       summary: Read unconfirmed schedules for the verified owner's follows
