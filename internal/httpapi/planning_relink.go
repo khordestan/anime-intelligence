@@ -28,6 +28,7 @@ func relinkViewing(db *postgres.DB, mode string) func(http.ResponseWriter, *http
 		var body struct {
 			KeepHistory       bool      `json:"keepHistory"`
 			KeepProgress      bool      `json:"keepProgress"`
+			KeepSeasonRating  bool      `json:"keepSeasonRating"`
 			KeepSeriesRating  bool      `json:"keepSeriesRating"`
 			KeepNote          bool      `json:"keepNote"`
 			TargetAnimeID     string    `json:"targetAnimeId"`
@@ -38,8 +39,13 @@ func relinkViewing(db *postgres.DB, mode string) func(http.ResponseWriter, *http
 			authError(w, http.StatusBadRequest, invalidCode)
 			return
 		}
-		entry, found, err := relink(db.Repository(token), r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, body.KeepNote, body.KeepProgress, body.KeepSeriesRating)
+		entry, found, err := relink(db.Repository(token), r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, postgres.ViewingRelinkOptions{
+			KeepNote: body.KeepNote, KeepProgress: body.KeepProgress,
+			KeepSeriesRating: body.KeepSeriesRating, KeepSeasonRating: body.KeepSeasonRating,
+		})
 		switch {
+		case errors.Is(err, postgres.ErrViewingRelinkSeason):
+			authError(w, http.StatusConflict, "relink_season_rating_incompatible")
 		case errors.Is(err, postgres.ErrPlanningRelinkProgress):
 			authError(w, http.StatusConflict, progressCode)
 		case errors.Is(err, postgres.ErrPlanningRelinkConflict):

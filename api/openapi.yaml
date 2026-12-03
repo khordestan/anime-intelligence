@@ -433,7 +433,7 @@ paths:
   /api/v1/tracker/{id}/relink-planning:
     post:
       summary: Replace the verified owner's first-pass Planning entry with the intended canonical title
-      description: An existing note moves only when keepNote is true. Episode progress requires keepProgress and a known sufficient destination total for nonzero progress. A stored episode total moves only with keepProgress and must equal the destination catalog total. An existing series rating requires keepSeriesRating. Season ratings block correction.
+      description: An existing note moves only when keepNote is true. Episode progress requires keepProgress and a known sufficient destination total for nonzero progress. A stored episode total moves only with keepProgress and must equal the destination catalog total. An existing series rating requires keepSeriesRating. A canonical season rating requires keepSeasonRating and matching sourced installment evidence.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -454,6 +454,7 @@ paths:
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
+                keepSeasonRating: { type: boolean, default: false }
       responses:
         "200": { description: Fresh Planning entry at the verified destination }
         "400": { description: Invalid entry or review parameters }
@@ -485,6 +486,7 @@ paths:
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
+                keepSeasonRating: { type: boolean, default: false }
       responses:
         "200": { description: Fresh Watching entry at the verified destination }
         "400": { description: Invalid entry or review parameters }
@@ -495,7 +497,7 @@ paths:
   /api/v1/tracker/{id}/relink-rewatch:
     post:
       summary: Replace the verified owner's active rewatch with the intended canonical title
-      description: An existing note moves only when keepNote is true. Episode progress requires keepProgress and a known sufficient destination total for nonzero progress. A stored episode total moves only with keepProgress and must equal the destination catalog total. An existing series rating requires keepSeriesRating. The active cycle and start date are preserved. Requires keepHistory and a complete archive. The destination episode total must cover all recorded episodes. Archived totals and ratings remain as recorded. Season ratings block correction.
+      description: An existing note moves only when keepNote is true. Episode progress requires keepProgress and a known sufficient destination total for nonzero progress. A stored episode total moves only with keepProgress and must equal the destination catalog total. An existing series rating requires keepSeriesRating. The active cycle and start date are preserved. Requires keepHistory and a complete archive. The destination episode total must cover all recorded episodes. Archived totals and ratings remain as recorded. A canonical season rating requires keepSeasonRating and matching sourced installment evidence.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -517,6 +519,7 @@ paths:
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
+                keepSeasonRating: { type: boolean, default: false }
       responses:
         "200": { description: Replacement rewatch entry at the verified destination }
         "400": { description: Invalid entry or review parameters }

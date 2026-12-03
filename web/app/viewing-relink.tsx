@@ -5,7 +5,7 @@ import { ApiClient, ApiError } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function ViewingRelink({ status, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, disabled, onSaved, onError }: {
+export default function ViewingRelink({ status, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, seasonRating, disabled, onSaved, onError }: {
   status: "PLANNING" | "WATCHING" | "REWATCH";
   client: ApiClient;
   entryId: string;
@@ -16,6 +16,7 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
   hasProgress: boolean;
   storedEpisodeTotal?: number;
   seriesRating?: number;
+  seasonRating?: number;
   disabled: boolean;
   onSaved: () => Promise<void>;
   onError: (error: unknown) => void;
@@ -31,6 +32,7 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
   const [keepHistory, setKeepHistory] = useState(false);
   const [keepNote, setKeepNote] = useState(false);
   const [keepProgress, setKeepProgress] = useState(false);
+  const [keepSeasonRating, setKeepSeasonRating] = useState(false);
   const [keepSeriesRating, setKeepSeriesRating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,7 +61,7 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
     }
   }
 
-  const needsApproval = (hasArchive && !keepHistory) || (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating);
+  const needsApproval = (hasArchive && !keepHistory) || (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating) || (!!seasonRating && !keepSeasonRating);
 
   async function save() {
     if (!review || busy || disabled || needsApproval) return;
@@ -70,7 +72,7 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
       await client.request("/tracker/" + entryId + "/relink-" + mode, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(hasArchive && keepHistory ? { keepHistory: true } : {}), ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}) }),
+        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(hasArchive && keepHistory ? { keepHistory: true } : {}), ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}), ...(seasonRating && keepSeasonRating ? { keepSeasonRating: true } : {}) }),
       });
       if (current === revision.current) {
         await onSaved();
@@ -82,6 +84,8 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
           setError(storedEpisodeTotal === undefined
             ? "Choose a title with a known episode total that covers your saved progress."
             : `Choose a title with a known episode total of ${storedEpisodeTotal}.`);
+        } else if (failure instanceof ApiError && failure.code === "relink_season_rating_incompatible") {
+          setError("Choose a title with matching sourced season and part details to keep your season rating.");
         } else if (failure instanceof ApiError && (failure.status === 409 || failure.status === 404)) {
           setError("The entry or destination changed. Refresh the library and review again.");
         } else {
@@ -141,8 +145,12 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
                 <input type="checkbox" checked={keepSeriesRating} disabled={busy || disabled} onChange={event => setKeepSeriesRating(event.target.checked)} />
                 Keep my series rating of {seriesRating} out of 5.
               </label>}
+              {!!seasonRating && <label className="mt-2 flex items-center gap-2">
+                <input type="checkbox" checked={keepSeasonRating} disabled={busy || disabled} onChange={event => setKeepSeasonRating(event.target.checked)} />
+                Keep my season rating of {seasonRating} out of 5.
+              </label>}
               <button type="button" disabled={busy || disabled || needsApproval} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm {mode} title correction</button>
-              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepHistory(false); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
+              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepHistory(false); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setKeepSeasonRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-rose-200">{error}</p>}
@@ -153,6 +161,7 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
             setKeepNote(false);
             setKeepProgress(false);
             setKeepSeriesRating(false);
+            setKeepSeasonRating(false);
             setReview(null);
             setCandidates(null);
             setError("");
