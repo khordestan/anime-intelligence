@@ -64,7 +64,7 @@ func run() error {
 	relationReview := *sideStory || *sideStories || *incomingSideStories
 	dsn := os.Getenv("CATALOG_PLACEHOLDER_MERGE_DATABASE_URL")
 	if flag.NArg() != 0 || dsn == "" || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
-		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || *sideStories)) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories) || *metadataPredictions)) ||
+		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || *sideStories)) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories) || *metadataPredictions)) ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!relationReview && *expectedRelationDigest != "") || (relationReview && *apply && *expectedRelationDigest == "") {
 		return errors.New("missing command inputs")
 	}
@@ -118,6 +118,11 @@ func run() error {
 	} else if *metadata {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest FROM public.review_catalog_metadata_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest); err != nil {
+			return err
+		}
+	} else if *incomingSideStories && *primaryMetadata {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_ids,relation_digest FROM public.review_catalog_metadata_incoming_side_stories_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationIDs, &relationDigest); err != nil {
 			return err
 		}
 	} else if *incomingSideStories {

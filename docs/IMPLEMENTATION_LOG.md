@@ -1,5 +1,9 @@
 # Implementation Log
 
+## 2026-12-03 — Combined incoming side-story and metadata merge
+
+Added migration 000058 and a dedicated reviewed mode to preserve incoming side-story claims together with one matching primary metadata observation. The combined digest binds the metadata, provider authority, mappings and relation review; stale previews fail, exact replays remain idempotent, and the mode rejects metadata relation/episode claims, destination authority, schedules and field decisions. Added PostgreSQL regressions for stale-review rejection, transfer, replay, and guarded migration rollback/reapply. `make check`, the full race-enabled PostgreSQL integration suite, and focused migration rollback/reapply tests passed locally against PostgreSQL 17. All hosted [CI](https://github.com/khordestan/anime-intelligence/actions/runs/47088912980), [Security](https://github.com/khordestan/anime-intelligence/actions/runs/47088912925) and [release bundle](https://github.com/khordestan/anime-intelligence/actions/runs/47088913017) checks passed on implementation commit `74558d9` in [#227](https://github.com/khordestan/anime-intelligence/pull/227).
+
 ## 2026-12-02 — Owner reconciliation before canonical merge
 
 Recorded the policy that canonical merges must not choose precedence for private owner data. Added a PostgreSQL regression proving a same-owner duplicate tracker with conflicting notes blocks both preview and apply without changing either entry; the owner can explicitly remove the retired entry before the operator retries. Documented that merge-impact output remains aggregate and that the merge rechecks dependencies transactionally.

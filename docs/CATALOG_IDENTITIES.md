@@ -85,6 +85,8 @@ Migration 000056 adds `-include-primary-metadata` to `-retain-side-stories`. Eac
 
 Migration 000057 adds `-retain-incoming-side-stories` for otherwise unused duplicate titles whose incoming side-story links are backed by matching provider claims. Preview lists the link and mapping IDs and binds the claims to the digest. Apply moves each exact provider mapping and link endpoint together. The neighboring titles keep their original claims and can refresh normally. Other retired-title dependencies can still block apply and roll back all changes.
 
+Migration 000058 adds `-include-primary-metadata` to `-retain-incoming-side-stories`. It transfers one matching approved primary observation with the links and mappings, but only when the observation has no episode or relation claims, the destination has no metadata authority, and neither title has schedule or reviewed field decisions. Preview with both flags, then apply with the reviewed mapping IDs and `-expected-relation-digest`. The combined digest binds the incoming claims and metadata. Reapply the merge-reviewer grants before using the combined mode.
+
 ### Preserve an unpublished schedule prediction
 
 Migration 000038 adds a review mode for identical public titles when the retired title has exactly one first-revision prediction from an enabled provider with a reviewed policy and an exact mapping. Both titles must have no published events. The destination must have no schedule rows, and the prediction must have no confirmation. The existing dependency guard also checks for other references to the retired title.
