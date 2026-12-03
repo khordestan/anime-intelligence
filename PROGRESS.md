@@ -1,6 +1,6 @@
 # Anime Intelligence implementation status
 
-Updated 2026-12-03 through [main at 9b1c398](https://github.com/khordestan/anime-intelligence/commit/9b1c398d9d6ab21f5557416b5d4b0371405d921b). Use [ROADMAP.md](ROADMAP.md) for the full milestone checklist.
+Updated 2026-12-03 through [main at cb8e760](https://github.com/khordestan/anime-intelligence/commit/cb8e7600c544ace39d7623988f1c1f699d9143a0). Use [ROADMAP.md](ROADMAP.md) for the full milestone checklist.
 
 ## What works
 
@@ -36,21 +36,24 @@ The verified checkpoint has **209 checked entries and 18 open entries**.
 | AI and discovery | 1 | Representative analyst cases and judgments, approved provider configuration, and target deployment budgets for quota tuning. |
 | Production readiness | 4 | An authorized target with ingress, monitoring, backup and key infrastructure, an independent security review, approved recovery objectives and reconciliation records, and representative traffic for load and deployment rehearsals. |
 
-Canonical metadata merge previews now reject dependencies outside the approved observation transfer. The read-only inventory reports release, relationship, and private tracker conflicts as counts. It can inform the rules for preserving dependent records. The test and release workflows also verify migration rollback inventory, prior API startup on the upgraded schema, synthetic WAL replay and recovery timings, and session revocation and concurrent progress across a replacement replica.
+Canonical merge apply rejects dependencies outside each reviewed mode. The read-only inventory reports release, relationship, and private tracker conflicts as counts. Remaining cases need explicit decisions for conflicting owner records, combined dependencies outside the existing modes, and generalized event retraction. The test and release workflows also verify migration rollback inventory, prior API startup on the upgraded schema, synthetic WAL replay and recovery timings, and session revocation and concurrent progress across a replacement replica.
 
 ## App development priorities
 
 Production hosting, live notification delivery, and deployment rehearsals are deferred while app development continues. Keep using isolated tests with synthetic or approved data for the app workflows.
 
 1. Continue canonical merge handling for dependent records with explicit preservation and retraction rules. A reviewed mode now combines primary metadata and incoming side-story claims. Owner-side correction remains required for conflicting private tracker data; the first-pass Planning correction has no season ratings or archived passes and lets owners approve keeping a series rating.
-2. Expand catalog coverage when provider capabilities and retention terms are approved. Validate new inputs and field accuracy offline before turning on synchronization.
+2. The approved one-time Wikidata sample completed validation offline. All three records passed and none were imported. Wider catalog coverage and availability need approved providers, source-use and retention terms, and independent field judgments. [Sample and provider status](docs/PROVIDERS.md)
 3. Evaluate Discovery, Personal Match, Global Essentials, and analyst selection on reviewed evidence and representative held-out judgments. The existing offline evaluators can score approved cases and identify gaps without sending user data to a live provider.
 
 The latest app changes passed hosted checks before merging. [Tracker correction](https://github.com/khordestan/anime-intelligence/pull/177) · [Discovery evaluation review list](https://github.com/khordestan/anime-intelligence/pull/180) · [Saved title reactions](https://github.com/khordestan/anime-intelligence/pull/181) · [Analyst evaluation](https://github.com/khordestan/anime-intelligence/pull/182) · [Analyst scope display](https://github.com/khordestan/anime-intelligence/pull/183)
 
 ## Verification checkpoint
 
-- Combined incoming side-story and primary metadata preservation passed hosted [CI](https://github.com/khordestan/anime-intelligence/actions/runs/47088912980), [Security](https://github.com/khordestan/anime-intelligence/actions/runs/47088912925) and [release bundle](https://github.com/khordestan/anime-intelligence/actions/runs/47088913017) checks on commit `74558d9` in [#227](https://github.com/khordestan/anime-intelligence/pull/227).
+- At `1cce034`, the local PostgreSQL integration suite passed with the race detector and the extended synthetic workload enabled. The dashboard passed 14 unit tests, type checking, an optimized build, and all 60 local Chromium tests with mocked API responses. The hosted checks also passed both browser suites against the Go API and PostgreSQL. [Hosted verification](https://github.com/khordestan/anime-intelligence/actions/runs/46872177917)
+- Personal Match evaluation now compares retrieval with and without feedback and identifies unjudged top results for review. [Paired retrieval evaluation](https://github.com/khordestan/anime-intelligence/pull/224) · [Judgment coverage](https://github.com/khordestan/anime-intelligence/pull/225)
+
+- At `cb8e760`, the catalog merge tests passed locally on disposable PostgreSQL with the race detector. Combined incoming side-story and primary metadata preservation also passed hosted [CI](https://github.com/khordestan/anime-intelligence/actions/runs/47088912980), [Security](https://github.com/khordestan/anime-intelligence/actions/runs/47088912925) and [release bundle](https://github.com/khordestan/anime-intelligence/actions/runs/47088913017) checks on commit `74558d9` in [#227](https://github.com/khordestan/anime-intelligence/pull/227).
 - Owner reconciliation before canonical merges passed hosted CI and Security on [commit 9b1c398](https://github.com/khordestan/anime-intelligence/commit/9b1c398d9d6ab21f5557416b5d4b0371405d921b): [CI](https://github.com/khordestan/anime-intelligence/actions/runs/47086087761) · [Security](https://github.com/khordestan/anime-intelligence/actions/runs/47086087749).
 - Metadata merge tests preserved source attribution through a later import and refused retirement when a private dependency was present. The migration passed local apply, reapply and rollback on an empty disposable database. [Metadata merge](https://github.com/khordestan/anime-intelligence/pull/147)
 - The verified-owner Planning correction rejected stale or occupied destinations and invalidated the old entry ID. [Planning correction](https://github.com/khordestan/anime-intelligence/pull/146)
