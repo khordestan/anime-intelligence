@@ -5,8 +5,8 @@ import { ApiClient, ApiError } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function FirstPassRelink({ status, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, disabled, onSaved, onError }: {
-  status: "PLANNING" | "WATCHING";
+export default function ViewingRelink({ status, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, disabled, onSaved, onError }: {
+  status: "PLANNING" | "WATCHING" | "REWATCH";
   client: ApiClient;
   entryId: string;
   animeId: string;
@@ -20,13 +20,15 @@ export default function FirstPassRelink({ status, client, entryId, animeId, trac
   onSaved: () => Promise<void>;
   onError: (error: unknown) => void;
 }) {
-  const mode = status === "WATCHING" ? "watching" : "planning";
-  const entryLabel = status === "WATCHING" ? "Watching" : "Planning";
+  const mode = status.toLowerCase();
+  const entryLabel = status === "REWATCH" ? "rewatch" : status === "WATCHING" ? "Watching" : "Planning";
+  const hasArchive = status === "REWATCH";
   const needsProgressApproval = hasProgress || storedEpisodeTotal !== undefined;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [review, setReview] = useState<{ title: Candidate; expectedUpdatedAt: string } | null>(null);
+  const [keepHistory, setKeepHistory] = useState(false);
   const [keepNote, setKeepNote] = useState(false);
   const [keepProgress, setKeepProgress] = useState(false);
   const [keepSeriesRating, setKeepSeriesRating] = useState(false);
@@ -57,7 +59,7 @@ export default function FirstPassRelink({ status, client, entryId, animeId, trac
     }
   }
 
-  const needsApproval = (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating);
+  const needsApproval = (hasArchive && !keepHistory) || (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating);
 
   async function save() {
     if (!review || busy || disabled || needsApproval) return;
@@ -68,7 +70,7 @@ export default function FirstPassRelink({ status, client, entryId, animeId, trac
       await client.request("/tracker/" + entryId + "/relink-" + mode, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}) }),
+        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(hasArchive && keepHistory ? { keepHistory: true } : {}), ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}) }),
       });
       if (current === revision.current) {
         await onSaved();
@@ -121,6 +123,10 @@ export default function FirstPassRelink({ status, client, entryId, animeId, trac
           {review && (
             <div className="mt-2 text-slate-300">
               <p>Replace the {entryLabel} entry for <strong>{title}</strong> with a new {entryLabel} entry for <strong>{review.title.title}</strong>?</p>
+              {hasArchive && <label className="mt-2 flex items-center gap-2">
+                <input type="checkbox" checked={keepHistory} disabled={busy || disabled} onChange={event => setKeepHistory(event.target.checked)} />
+                Keep my archived viewing passes
+              </label>}
               <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={keepNote} disabled={busy || disabled} onChange={event => setKeepNote(event.target.checked)} />
                 Keep my existing note, if any
@@ -136,13 +142,14 @@ export default function FirstPassRelink({ status, client, entryId, animeId, trac
                 Keep my series rating of {seriesRating} out of 5.
               </label>}
               <button type="button" disabled={busy || disabled || needsApproval} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm {mode} title correction</button>
-              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
+              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepHistory(false); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-rose-200">{error}</p>}
           <button type="button" disabled={busy} onClick={() => {
             setOpen(false);
             setQuery("");
+            setKeepHistory(false);
             setKeepNote(false);
             setKeepProgress(false);
             setKeepSeriesRating(false);

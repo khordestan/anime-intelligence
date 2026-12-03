@@ -8,7 +8,7 @@ import EpisodeEditor from "./episode-editor";
 import RewatchManager from "./rewatch-manager";
 import MonthlyViewingHistory from "./monthly-viewing-history";
 import NotesEditor from "./notes-editor";
-import FirstPassRelink from "./first-pass-relink";
+import ViewingRelink from "./viewing-relink";
 import CatalogDetails from "./catalog-details";
 import CatalogFilters, { emptyCatalogFilters, type CatalogFilterValues } from "./catalog-filters";
 import GlobalEssentials from "./global-essentials";
@@ -1026,8 +1026,8 @@ export default function Home() {
                 )}
                 {mode === "postgres" && session?.user.emailVerified && (e.watchStatus === "PLANNING" || e.watchStatus === "WATCHING") &&
                   !e.seasonRating &&
-                  (e.watchCycle ?? 1) === 1 && e.updatedAt && (
-                    <FirstPassRelink key={e.watchStatus} status={e.watchStatus} client={client} entryId={e.id} animeId={e.animeId} trackedAnimeIds={trackedAnimeIds} title={e.title} updatedAt={e.updatedAt}
+                  (e.watchStatus === "WATCHING" || (e.watchCycle ?? 1) === 1) && e.updatedAt && (
+                    <ViewingRelink key={e.watchStatus + ":" + (e.watchCycle ?? 1)} status={(e.watchCycle ?? 1) > 1 ? "REWATCH" : e.watchStatus} client={client} entryId={e.id} animeId={e.animeId} trackedAnimeIds={trackedAnimeIds} title={e.title} updatedAt={e.updatedAt}
                       hasProgress={e.episodesWatched > 0 || e.exactProgress === true}
                       storedEpisodeTotal={e.storedEpisodeTotal}
                       seriesRating={e.rating}
