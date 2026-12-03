@@ -43,6 +43,7 @@ PostgreSQL is selected by `DATABASE_URL`; connection/schema/security failures st
 
 ## Key decisions and security constraints
 
+- Canonical merge never applies precedence to private owner data. If a retired title has any owner-scoped tracker or follow record, the merge is refused; owners must reconcile their own state before an operator retries. Impact reports remain aggregate and disclose no owner identities or private values.
 - Never trust request-supplied user IDs. Resolve a bearer digest, acquire account state before session/proof rows, recheck credentials under locks, then run owner-scoped queries with transaction-local RLS context. RLS supplements application authorization.
 - API database role must not own tables or have elevated privileges/BYPASSRLS. Migrations use separate credentials. Require viewing-pass migration 000015 and the expanded read-only catalog grants at startup; prior inbox/outbox deployments must already have current runtime-role grants.
 - Sessions expire after 24 hours. Refresh changes the digest in the same row, preventing remote-revocation races. Password change/reset revokes all sessions; account deletion cascades private records.
