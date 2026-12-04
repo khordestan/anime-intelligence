@@ -15,14 +15,19 @@ import (
 )
 
 func TestReviewedRewatchCorrectionPreservesArchive(t *testing.T) {
-	testReviewedArchiveCorrection(t, false)
+	testReviewedArchiveCorrection(t, "rewatch", "WATCHING")
 }
 
 func TestReviewedCompletedCorrectionPreservesArchive(t *testing.T) {
-	testReviewedArchiveCorrection(t, true)
+	testReviewedArchiveCorrection(t, "completed", "COMPLETED")
 }
 
-func testReviewedArchiveCorrection(t *testing.T, completed bool) {
+func TestReviewedInactiveCorrectionsPreserveArchive(t *testing.T) {
+	t.Run("on hold", func(t *testing.T) { testReviewedArchiveCorrection(t, "on-hold", "ON_HOLD") })
+	t.Run("dropped", func(t *testing.T) { testReviewedArchiveCorrection(t, "dropped", "DROPPED") })
+}
+
+func testReviewedArchiveCorrection(t *testing.T, endpoint, status string) {
 	t.Helper()
 	db, admin, _, _ := testDB(t)
 	ctx := context.Background()
@@ -48,13 +53,12 @@ func testReviewedArchiveCorrection(t *testing.T, completed bool) {
 	if err != nil || !found {
 		t.Fatalf("start rewatch: %t %v", found, err)
 	}
-	endpoint, noConsent := "rewatch", http.StatusBadRequest
-	if completed {
-		endpoint, noConsent = "completed", http.StatusConflict
-		status := "COMPLETED"
+	noConsent := http.StatusBadRequest
+	if status != "WATCHING" {
+		noConsent = http.StatusConflict
 		current, found, err = repo.UpdateCycle(ctx, entry.ID, &status, nil, 2)
 		if err != nil || !found {
-			t.Fatalf("complete rewatch: %t %v", found, err)
+			t.Fatalf("set rewatch status: %t %v", found, err)
 		}
 		queueExec(t, admin, "UPDATE user_anime SET completed_at=DATE '2026-01-03' WHERE id=$1", entry.ID)
 	}
@@ -85,7 +89,7 @@ func testReviewedArchiveCorrection(t *testing.T, completed bool) {
 		if reply.Code != expected {
 			t.Fatalf("relink status %d, want %d: %s", reply.Code, expected, reply.Body.String())
 		}
-		if progressConflict && !strings.Contains(reply.Body.String(), endpoint+"_destination_progress_incompatible") {
+		if progressConflict && !strings.Contains(reply.Body.String(), strings.ReplaceAll(endpoint, "-", "_")+"_destination_progress_incompatible") {
 			t.Fatalf("unexpected progress error: %s", reply.Body.String())
 		}
 		var moved store.Entry
@@ -117,7 +121,7 @@ func testReviewedArchiveCorrection(t *testing.T, completed bool) {
 	if moved.WatchStatus != current.WatchStatus {
 		t.Fatalf("watch status changed: %q", moved.WatchStatus)
 	}
-	if completed {
+	if status != "WATCHING" {
 		var completion string
 		if err := admin.QueryRow(ctx, "SELECT completed_at::text FROM user_anime WHERE id=$1", moved.ID).Scan(&completion); err != nil || completion != "2026-01-03" {
 			t.Fatalf("completion date changed: %q %v", completion, err)

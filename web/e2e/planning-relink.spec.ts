@@ -6,6 +6,8 @@ for (const progress of [
   { status: "Watching", name: "exact progress and a series rating", entry: { episodesWatched: 2, exactProgress: true, rating: 4 } },
   { status: "rewatch", name: "exact progress, an archive, and a season rating", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2, seasonRating: 3 } },
   { status: "completed", name: "exact progress and an archive", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2 } },
+  { status: "on-hold", name: "exact progress and an archive", entry: { episodesWatched: 2, exactProgress: true, watchCycle: 2 } },
+  { status: "dropped", name: "exact progress", entry: { episodesWatched: 2, exactProgress: true } },
 ]) test(`correcting a ${progress.status} title with ${progress.name} reviews the exact destination and refreshed entry version`, async ({ page }) => {
   const mode = progress.status.toLowerCase();
   const confirmName = `Confirm ${mode} title correction`;
@@ -14,7 +16,7 @@ for (const progress of [
   const tracked = { id: "10000000-0000-4000-8000-000000000013", title: "Already tracked title" };
   const oldVersion = "2026-01-01T00:00:00Z", reviewedVersion = "2026-01-01T00:01:00Z";
   const requests: unknown[] = [];
-  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: mode === "rewatch" ? "WATCHING" : progress.status.toUpperCase(), ...progress.entry, updatedAt: oldVersion };
+  let entry = { id: "old-entry", animeId: source.id, title: source.title, watchStatus: mode === "rewatch" ? "WATCHING" : progress.status.toUpperCase().replace("-", "_"), ...progress.entry, updatedAt: oldVersion };
   await page.route("**/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -42,7 +44,7 @@ for (const progress of [
         return reply({ error: mode + "_entry_changed" }, 409);
       }
       if (requests.length === 2) {
-        return reply({ error: mode + "_destination_progress_incompatible" }, 409);
+        return reply({ error: mode.replace("-", "_") + "_destination_progress_incompatible" }, 409);
       }
       if (requests.length === 3 && progress.entry.seasonRating) {
         return reply({ error: "relink_season_rating_incompatible" }, 409);

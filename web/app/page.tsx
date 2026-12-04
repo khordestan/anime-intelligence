@@ -1024,7 +1024,7 @@ export default function Home() {
                 {mode === "postgres" && session?.user.emailVerified && (
                   <NotesEditor client={client} id={e.id} title={e.title} disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
                 )}
-                {mode === "postgres" && session?.user.emailVerified && (e.watchStatus === "PLANNING" || e.watchStatus === "WATCHING" || e.watchStatus === "COMPLETED") &&
+                {mode === "postgres" && session?.user.emailVerified && (e.watchStatus === "PLANNING" || e.watchStatus === "WATCHING" || e.watchStatus === "COMPLETED" || e.watchStatus === "ON_HOLD" || e.watchStatus === "DROPPED") &&
                   (e.watchStatus !== "PLANNING" || (e.watchCycle ?? 1) === 1) && e.updatedAt && (
                     <ViewingRelink key={e.watchStatus + ":" + (e.watchCycle ?? 1)} status={e.watchStatus === "WATCHING" && (e.watchCycle ?? 1) > 1 ? "REWATCH" : e.watchStatus} hasArchive={(e.watchCycle ?? 1) > 1} client={client} entryId={e.id} animeId={e.animeId} trackedAnimeIds={trackedAnimeIds} title={e.title} updatedAt={e.updatedAt}
                       hasProgress={e.episodesWatched > 0 || e.exactProgress === true}
