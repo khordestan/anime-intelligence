@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ApiClient } from "../lib/api";
 
-export type FeedbackTarget = { id: string; title: string; releaseYear?: number; mediaType?: string };
+export type RecommendationTarget = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function FeedbackRelink({ client, source, title, direction, disabled, onSave, onError }: {
+export default function RecommendationTitleRelink({ client, source, title, direction, disabled, onSave, onError }: {
   client: ApiClient;
   source: string;
   title: string;
-  direction: number;
+  direction?: number;
   disabled: boolean;
-  onSave: (target: FeedbackTarget) => void;
+  onSave: (target: RecommendationTarget) => void;
   onError: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<FeedbackTarget[] | null>(null);
-  const [selected, setSelected] = useState<FeedbackTarget | null>(null);
+  const [results, setResults] = useState<RecommendationTarget[] | null>(null);
+  const [selected, setSelected] = useState<RecommendationTarget | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -32,7 +32,7 @@ export default function FeedbackRelink({ client, source, title, direction, disab
     setSelected(null);
     try {
       const params = new URLSearchParams({ q: query.trim(), limit: "8" });
-      const page = await client.request<{ items: FeedbackTarget[] }>("/anime?" + params, { signal: controller.signal });
+      const page = await client.request<{ items: RecommendationTarget[] }>("/anime?" + params, { signal: controller.signal });
       if (!controller.signal.aborted) setResults(page.items.filter(item => item.id !== source));
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -47,7 +47,7 @@ export default function FeedbackRelink({ client, source, title, direction, disab
     }
   }
 
-  const label = "Correct feedback title for " + title;
+  const label = direction === undefined ? "Correct hidden title for " + title : "Correct feedback title for " + title;
   if (!open) return <button type="button" disabled={disabled} aria-label={label}
     className="ml-2 text-xs underline" onClick={() => setOpen(true)}>Correct title</button>;
 
@@ -71,8 +71,10 @@ export default function FeedbackRelink({ client, source, title, direction, disab
       </li>)}
     </ul>}
     {selected && <div className="space-y-2">
-      <p>Move {direction > 0 ? "More like this" : "Less like this"} from <strong>{title}</strong> to <strong>{selected.title}</strong>.</p>
-      <button type="button" disabled={disabled} onClick={() => onSave(selected)} className="text-violet-200 underline">Move feedback</button>
+      {direction === undefined
+        ? <p>Restore <strong>{title}</strong> and hide <strong>{selected.title}</strong>.</p>
+        : <p>Move {direction > 0 ? "More like this" : "Less like this"} from <strong>{title}</strong> to <strong>{selected.title}</strong>.</p>}
+      <button type="button" disabled={disabled} onClick={() => onSave(selected)} className="text-violet-200 underline">{direction === undefined ? "Move hidden preference" : "Move feedback"}</button>
     </div>}
     <button type="button" disabled={disabled || searching} className="underline" onClick={() => {
       setOpen(false); setQuery(""); setSelected(null); setResults(null); setSearchError(false);

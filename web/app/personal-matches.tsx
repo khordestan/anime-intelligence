@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import FeedbackRelink, { type FeedbackTarget } from "./feedback-relink";
+import RecommendationTitleRelink, { type RecommendationTarget } from "./recommendation-title-relink";
 import { ApiClient, ApiError } from "../lib/api";
 
 type Preference = { key: string; name: string; category: string; weight: number | null };
@@ -125,6 +125,37 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       if (alive.current && current === revision.current) setBusy(false);
     }
   }
+  async function moveDismissal(match: HiddenMatch, target: RecommendationTarget) {
+    if (busy) return;
+    const current = ++revision.current;
+    setBusy(true);
+    setMessage("");
+    let moved = false;
+    try {
+      await client.request("/recommendations/dismissals/" + encodeURIComponent(match.animeId) + "/relink", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetAnimeId: target.id }),
+      });
+      if (!alive.current || current !== revision.current) return;
+      moved = true;
+      setLastDismissed(item => item?.animeId === match.animeId || item?.animeId === target.id ? null : item);
+      setHidden(page => page && { ...page, items: page.items.filter(item => item.animeId !== match.animeId) });
+      setMatches(items => items.filter(item => item.animeId !== target.id));
+      setDiscovery(page => page && { ...page, items: page.items.filter(item => item.animeId !== target.id) });
+      await read(current);
+      if (alive.current && current === revision.current) setMessage("Hidden preference moved.");
+    } catch (error) {
+      if (alive.current && current === revision.current) {
+        setMessage(moved ? "Hidden preference moved. Refresh Personal Match to see the change."
+          : error instanceof ApiError && error.status === 409 ? "The hidden title or destination changed. Refresh and review again."
+          : "Could not move the hidden preference. Try again.");
+        onError(error);
+      }
+    } finally {
+      if (alive.current && current === revision.current) setBusy(false);
+    }
+  }
   async function planTitle(title: HiddenMatch) {
     const current = ++revision.current;
     setBusy(true);
@@ -228,7 +259,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
     }
   }
 
-  async function moveTitleFeedback(item: SavedFeedback, target: FeedbackTarget) {
+  async function moveTitleFeedback(item: SavedFeedback, target: RecommendationTarget) {
     if (!item.updatedAt || busy) return;
     const current = ++revision.current;
     setBusy(true);
@@ -403,10 +434,12 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
           {hidden.items.length === 0 && <p className="text-sm text-slate-400">No hidden matches.</p>}
           <ul className="space-y-2">
             {hidden.items.map(match => (
-              <li key={match.animeId} className="flex items-center justify-between gap-3 text-sm">
+              <li key={match.animeId} className="flex flex-wrap items-center gap-3 text-sm">
                 <span>{match.title}</span>
                 <button type="button" disabled={busy} aria-label={"Restore match " + match.title}
                   onClick={() => void setDismissed(match, false)} className="text-xs underline disabled:opacity-50">Restore</button>
+                <RecommendationTitleRelink client={client} source={match.animeId} title={match.title}
+                  disabled={busy} onError={onError} onSave={target => void moveDismissal(match, target)} />
               </li>
             ))}
           </ul>
@@ -449,7 +482,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
                   </button>
                   <button type="button" disabled={busy} aria-label={"Clear feedback for " + item.title}
                     onClick={() => void setTitleFeedback(item, 0)} className="ml-2 text-xs underline">Clear</button>
-                  {item.updatedAt && <FeedbackRelink key={item.updatedAt} client={client} source={item.animeId} title={item.title}
+                  {item.updatedAt && <RecommendationTitleRelink key={item.updatedAt} client={client} source={item.animeId} title={item.title}
                     direction={item.direction} disabled={busy} onError={onError} onSave={target => void moveTitleFeedback(item, target)} />}
                 </li>;
               })}

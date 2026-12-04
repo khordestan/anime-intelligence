@@ -70,6 +70,26 @@ func registerRecommendationRoutes(mux *http.ServeMux,db *postgres.DB,protect fun
 	}
 	mux.HandleFunc("PUT /api/v1/recommendations/dismissals/{id}", setDismissed(true))
 	mux.HandleFunc("DELETE /api/v1/recommendations/dismissals/{id}", setDismissed(false))
+	mux.HandleFunc("POST /api/v1/recommendations/dismissals/{id}/relink", protect(func(w http.ResponseWriter, r *http.Request, token string, _ postgres.User) {
+		source := r.PathValue("id")
+		var body struct {
+			TargetAnimeID string `json:"targetAnimeId"`
+		}
+		if !validSessionID(source) || decodeAuth(w, r, &body) != nil || !validSessionID(body.TargetAnimeID) {
+			authError(w, http.StatusBadRequest, "invalid_dismissal_relink")
+			return
+		}
+		moved, err := db.Repository(token).RelinkPersonalMatchDismissal(r.Context(), source, body.TargetAnimeID)
+		if err != nil {
+			matchError(w, err)
+			return
+		}
+		if !moved {
+			authError(w, http.StatusConflict, "dismissal_relink_conflict")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	feedback := func(remove bool) http.HandlerFunc {
 		return protect(func(w http.ResponseWriter, r *http.Request, token string, _ postgres.User) {
 			id := r.PathValue("id")

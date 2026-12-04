@@ -67,6 +67,8 @@ Discovery’s **More like this** and **Less like this** save a private reaction 
 
 In **Manage title feedback**, choose **Correct title** to move a saved reaction after reviewing the intended catalog title. The move preserves the original reaction and timestamp. A changed reaction or a destination with your own saved reaction blocks the move.
 
+In **Manage hidden matches**, choose **Correct title** to review the intended destination. Confirming restores the previous title’s eligibility and hides the destination in Personal Match and Discovery. The correction applies only to your hidden titles.
+
 ### Evaluate Discovery reactions
 
 A v1 Personal Match evaluation case can include up to 100 earlier title reactions under `feedback`. Each reaction supplies a unique `animeId`, a `direction` of 1 for a positive reaction or -1 for a negative reaction, and its eligible `features`. Reaction titles must be outside the case's candidate set, keeping the held-out judgments separate from training.

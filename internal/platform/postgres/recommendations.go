@@ -344,6 +344,31 @@ func (r *Repository) SetPersonalMatchDismissed(ctx context.Context, animeID stri
 	return true, tx.Commit(ctx)
 }
 
+// RelinkPersonalMatchDismissal transfers an owner's hidden-title preference.
+func (r *Repository) RelinkPersonalMatchDismissal(ctx context.Context, source, target string) (bool, error) {
+	tx, owner, err := r.db.productTx(ctx, r.token)
+	if err != nil {
+		return false, err
+	}
+	defer rollback(tx)
+	var moved bool
+	err = tx.QueryRow(ctx, `WITH destination AS (
+		SELECT id FROM anime WHERE id=$3 AND $2::uuid<>$3::uuid
+	), removed AS (
+		DELETE FROM personal_match_dismissals d USING destination
+		WHERE d.user_id=$1 AND d.anime_id=$2 RETURNING d.user_id
+	), saved AS (
+		INSERT INTO personal_match_dismissals(user_id,anime_id)
+		SELECT r.user_id,d.id FROM removed r CROSS JOIN destination d
+		ON CONFLICT (user_id,anime_id) DO NOTHING
+	)
+	SELECT EXISTS (SELECT 1 FROM removed)`, owner.ID, source, target).Scan(&moved)
+	if err != nil || !moved {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
+}
+
 type DismissedMatch struct {
 	AnimeID string `json:"animeId"`
 	Title   string `json:"title"`
