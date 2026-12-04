@@ -111,6 +111,7 @@ func registerRecommendationRoutes(mux *http.ServeMux,db *postgres.DB,protect fun
 		}
 		writeJSON(w, 200, page)
 	}))
+	mux.HandleFunc("POST /api/v1/recommendations/discovery/feedback/{id}/relink", protect(relinkDiscoveryFeedback(db)))
 	mux.HandleFunc("PUT /api/v1/recommendations/discovery/feedback/{id}", feedback(false))
 	mux.HandleFunc("DELETE /api/v1/recommendations/discovery/feedback/{id}", feedback(true))
 	mux.HandleFunc("GET /api/v1/recommendations/discovery", protect(func(w http.ResponseWriter, r *http.Request, token string, _ postgres.User) {

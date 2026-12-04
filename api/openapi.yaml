@@ -1119,7 +1119,7 @@ paths:
           name: after
           schema: { type: string, format: uuid }
       responses:
-        "200": { description: Up to 50 reactions with animeId, title, direction and an optional nextCursor }
+        "200": { description: Up to 50 reactions with animeId, title, direction, updatedAt and an optional nextCursor }
         "400": { description: Invalid cursor }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }
@@ -1156,6 +1156,34 @@ paths:
         "400": { description: Invalid ID }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }
+  /api/v1/recommendations/discovery/feedback/{id}/relink:
+    post:
+      summary: Move the verified owner's reviewed reaction to another active title
+      description: Keeps the original reaction and timestamp. A destination with existing feedback from the same owner blocks correction.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetAnimeId, direction, expectedUpdatedAt]
+              properties:
+                targetAnimeId: { type: string, format: uuid }
+                direction: { type: integer, enum: [-1, 1] }
+                expectedUpdatedAt: { type: string, format: date-time }
+      responses:
+        "204": { description: Reaction moved }
+        "400": { description: Invalid title or review fields }
+        "401": { description: Missing or invalid session }
+        "403": { description: Verified email required }
+        "409": { description: Source reaction changed or destination is unavailable }
   /api/v1/recommendations/discovery:
     get:
       security: [{ bearerAuth: [] }]

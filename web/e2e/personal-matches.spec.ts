@@ -1,9 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 
+const feedbackReviewedAt = "2026-01-02T00:00:00Z";
+
 async function mockMatches(page: Page, hold = false) {
   let issued = 0;
   const planned = new Set<string>();
   const feedback = new Map<string, number>();
+  const correctedFeedback = new Set<string>();
   const dismissed = new Set<string>();
   const preferences = new Map<string, number | null>();
   const calls: { path: string; query: string; token: string; body: unknown }[] = [];
@@ -20,7 +23,9 @@ async function mockMatches(page: Page, hold = false) {
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     calls.push({ path, query: url.search, token, body: request.postData() ? request.postDataJSON() : undefined });
     if (path === "") return respond({ authenticationRequired: true });
-    if (path === "/anime" || path === "/tracker") return respond({ items: [] });
+    if (path === "/anime") return respond({ items: url.searchParams.get("q") === "Synthetic corrected"
+      ? [{ id: "synthetic-corrected", title: "Synthetic corrected title", mediaType: "TV" }] : [] });
+    if (path === "/tracker") return respond({ items: [] });
     if (path === "/auth/login") {
       const id = String(++issued), token = id.padStart(43, "a");
       preferences.set(token, hold && issued === 1 ? 1 : null);
@@ -44,7 +49,13 @@ async function mockMatches(page: Page, hold = false) {
       return respond({ added: 1, skipped: 0 });
     }
     if (path === "/recommendations/discovery/feedback") {
-      return respond({ items: feedback.has(token) ? [{ animeId: "synthetic-match", title: "Synthetic account match", direction: feedback.get(token) }] : [] });
+      const corrected = correctedFeedback.has(token);
+      return respond({ items: feedback.has(token) ? [{ animeId: corrected ? "synthetic-corrected" : "synthetic-match",
+        title: corrected ? "Synthetic corrected title" : "Synthetic account match", direction: feedback.get(token), updatedAt: feedbackReviewedAt }] : [] });
+    }
+    if (path === "/recommendations/discovery/feedback/synthetic-match/relink") {
+      correctedFeedback.add(token);
+      return route.fulfill({ status: 204, headers });
     }
     if (path === "/recommendations/discovery/feedback/synthetic-match") {
       if (request.method() === "DELETE") feedback.delete(token);
@@ -270,4 +281,30 @@ test("Discovery title reactions can be managed after a title leaves Discovery", 
   await saved.getByRole("button", { name: "Clear feedback for Synthetic account match" }).click();
   await expect(saved.getByText("No saved title feedback.")).toBeVisible();
   await expect(panel.getByText("Signals from Discovery feedback")).toHaveCount(0);
+});
+
+test("saved Discovery feedback moves only after the owner reviews a destination", async ({ page }) => {
+  const api = await mockMatches(page);
+  await page.goto("/");
+  await login(page, "correct-feedback@example.test");
+  const panel = page.getByRole("region", { name: "Personal Match", exact: true });
+  await panel.getByRole("button", { name: "Personal Match settings" }).click();
+  await panel.getByRole("button", { name: "Explore titles" }).click();
+  await panel.getByRole("button", { name: "More like this", exact: true }).click();
+  await expect(panel.getByText("Discovery feedback updated.")).toBeVisible();
+  await panel.getByRole("button", { name: "Manage title feedback" }).click();
+  const saved = panel.getByRole("region", { name: "Saved Discovery title feedback" });
+  await saved.getByRole("button", { name: "Correct feedback title for Synthetic account match" }).click();
+  const review = saved.getByRole("region", { name: "Correct feedback title for Synthetic account match" });
+  await review.getByRole("textbox", { name: "Find the intended title" }).fill("Synthetic corrected");
+  await review.getByRole("button", { name: "Search titles" }).click();
+  await review.getByRole("button", { name: "Synthetic corrected title · TV" }).click();
+  await expect(review.getByText("Move the reaction More like this from Synthetic account match to Synthetic corrected title.")).toBeVisible();
+  const moves = () => api.calls.filter(call => call.path.endsWith("/relink"));
+  expect(moves()).toHaveLength(0);
+  await review.getByRole("button", { name: "Move feedback", exact: true }).click();
+  await expect(panel.getByText("Discovery feedback moved.")).toBeVisible();
+  await expect(saved.getByRole("button", { name: "Clear feedback for Synthetic corrected title" })).toBeVisible();
+  await expect(saved.getByRole("button", { name: "Clear feedback for Synthetic account match" })).toHaveCount(0);
+  expect(moves().map(call => call.body)).toEqual([{ targetAnimeId: "synthetic-corrected", direction: 1, expectedUpdatedAt: feedbackReviewedAt }]);
 });
