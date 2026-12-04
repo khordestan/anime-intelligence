@@ -8,6 +8,7 @@ async function mockMatches(page: Page, hold = false) {
   const feedback = new Map<string, number>();
   const correctedFeedback = new Set<string>();
   const dismissed = new Set<string>();
+  const correctedDismissal = new Set<string>();
   const preferences = new Map<string, number | null>();
   const calls: { path: string; query: string; token: string; body: unknown }[] = [];
   let release = () => {};
@@ -38,7 +39,15 @@ async function mockMatches(page: Page, hold = false) {
       preferences.set(token, request.method() === "DELETE" ? null : request.postDataJSON().weight);
       return route.fulfill({ status: 204, headers });
     }
-    if (path === "/recommendations/dismissals") return respond({ items: dismissed.has(token) ? [{ animeId: "synthetic-match", title: "Synthetic account match" }] : [] });
+    if (path === "/recommendations/dismissals") return respond({ items: [
+      ...(dismissed.has(token) ? [{ animeId: "synthetic-match", title: "Synthetic account match" }] : []),
+      ...(correctedDismissal.has(token) ? [{ animeId: "synthetic-corrected", title: "Synthetic corrected title" }] : []),
+    ] });
+    if (path === "/recommendations/dismissals/synthetic-match/relink") {
+      if (!dismissed.delete(token)) return respond({ error: "dismissal_relink_conflict" }, 409);
+      correctedDismissal.add(token);
+      return route.fulfill({ status: 204, headers });
+    }
     if (path === "/recommendations/dismissals/synthetic-match") {
       if (request.method() === "DELETE") dismissed.delete(token);
       else dismissed.add(token);
@@ -307,4 +316,29 @@ test("saved Discovery feedback moves only after the owner reviews a destination"
   await expect(saved.getByRole("button", { name: "Clear feedback for Synthetic corrected title" })).toBeVisible();
   await expect(saved.getByRole("button", { name: "Clear feedback for Synthetic account match" })).toHaveCount(0);
   expect(moves().map(call => call.body)).toEqual([{ targetAnimeId: "synthetic-corrected", direction: 1, expectedUpdatedAt: feedbackReviewedAt }]);
+});
+
+test("owners can correct which title is hidden after reviewing the destination", async ({ page }) => {
+  const api = await mockMatches(page);
+  await page.goto("/");
+  await login(page, "correct-hidden@example.test");
+  const panel = page.getByRole("region", { name: "Personal Match", exact: true });
+  await panel.getByRole("button", { name: "Personal Match settings" }).click();
+  await panel.getByRole("button", { name: "Explore titles" }).click();
+  await panel.getByRole("button", { name: "Hide discovery title Synthetic account match" }).click();
+  await panel.getByRole("button", { name: "Manage hidden matches" }).click();
+  const hidden = panel.getByRole("region", { name: "Hidden Personal Matches" });
+  await hidden.getByRole("button", { name: "Correct hidden title for Synthetic account match" }).click();
+  const review = hidden.getByRole("region", { name: "Correct hidden title for Synthetic account match" });
+  await review.getByRole("textbox", { name: "Find the intended title" }).fill("Synthetic corrected");
+  await review.getByRole("button", { name: "Search titles" }).click();
+  await review.getByRole("button", { name: "Synthetic corrected title · TV" }).click();
+  await expect(review.getByText("Restore Synthetic account match and hide Synthetic corrected title.")).toBeVisible();
+  const moves = () => api.calls.filter(call => call.path === "/recommendations/dismissals/synthetic-match/relink");
+  expect(moves()).toHaveLength(0);
+  await review.getByRole("button", { name: "Move hidden preference" }).click();
+  await expect(panel.getByText("Hidden preference moved.")).toBeVisible();
+  await expect(hidden.getByRole("button", { name: "Restore match Synthetic corrected title" })).toBeVisible();
+  await expect(hidden.getByRole("button", { name: "Restore match Synthetic account match" })).toHaveCount(0);
+  expect(moves().map(call => call.body)).toEqual([{ targetAnimeId: "synthetic-corrected" }]);
 });

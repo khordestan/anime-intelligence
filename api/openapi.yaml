@@ -1110,6 +1110,32 @@ paths:
                               publisherId: { type: string }
                               sourceUrl: { type: string, format: uri }
         "404": { description: Global Essentials is unavailable in this runtime }
+  /api/v1/recommendations/dismissals/{id}/relink:
+    post:
+      summary: Move a verified owner's hidden-title preference to another active title
+      description: Restores the source title and hides the destination atomically. A destination already hidden by this owner stays hidden.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetAnimeId]
+              properties:
+                targetAnimeId: { type: string, format: uuid }
+      responses:
+        "204": { description: Hidden preference moved }
+        "400": { description: Invalid identifiers or review fields }
+        "401": { description: Missing or invalid session }
+        "403": { description: Verified email required }
+        "409": { description: Source preference or destination is unavailable }
   /api/v1/recommendations/discovery/feedback:
     get:
       summary: List the verified owner's saved Discovery reactions
