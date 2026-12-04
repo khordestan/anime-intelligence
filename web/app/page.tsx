@@ -78,7 +78,7 @@ export default function Home() {
     [filter, setFilter] = useState("ALL"),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true);
-  const trackedAnimeIds = new Set(library.map(entry => entry.animeId));
+  const trackedEntries = new Map(library.map(entry => [entry.animeId, entry]));
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryRating, setLibraryRating] = useState("ALL");
   const [librarySort, setLibrarySort] = useState("DEFAULT");
@@ -1026,7 +1026,7 @@ export default function Home() {
                 )}
                 {mode === "postgres" && session?.user.emailVerified && (e.watchStatus === "PLANNING" || e.watchStatus === "WATCHING" || e.watchStatus === "COMPLETED" || e.watchStatus === "ON_HOLD" || e.watchStatus === "DROPPED") &&
                   (e.watchStatus !== "PLANNING" || (e.watchCycle ?? 1) === 1) && e.updatedAt && (
-                    <ViewingRelink key={e.watchStatus + ":" + (e.watchCycle ?? 1)} status={e.watchStatus === "WATCHING" && (e.watchCycle ?? 1) > 1 ? "REWATCH" : e.watchStatus} hasArchive={(e.watchCycle ?? 1) > 1} client={client} entryId={e.id} animeId={e.animeId} trackedAnimeIds={trackedAnimeIds} title={e.title} updatedAt={e.updatedAt}
+                    <ViewingRelink key={e.watchStatus + ":" + (e.watchCycle ?? 1)} status={e.watchStatus === "WATCHING" && (e.watchCycle ?? 1) > 1 ? "REWATCH" : e.watchStatus} hasArchive={(e.watchCycle ?? 1) > 1} client={client} entryId={e.id} animeId={e.animeId} trackedEntries={trackedEntries} title={e.title} updatedAt={e.updatedAt}
                       hasProgress={e.episodesWatched > 0 || e.exactProgress === true}
                       storedEpisodeTotal={e.storedEpisodeTotal}
                       seriesRating={e.rating} seasonRating={e.seasonRating}
