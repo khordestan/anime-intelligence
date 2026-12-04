@@ -1185,7 +1185,7 @@ paths:
   /api/v1/recommendations/discovery/feedback/{id}/relink:
     post:
       summary: Move the verified owner's reviewed reaction to another active title
-      description: Moves the source with its timestamp to an empty destination. An explicitly reviewed matching destination reaction can be kept while removing the duplicate source.
+      description: Moves the source with its timestamp to an empty destination. An explicitly reviewed destination reaction can be kept while removing the source reaction.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -1207,9 +1207,13 @@ paths:
                 expectedMatchingTargetUpdatedAt:
                   type: string
                   format: date-time
-                  description: Timestamp of the reviewed matching destination reaction to keep. Omit to move to an empty destination.
+                  description: Timestamp of the reviewed matching destination reaction to keep. Supply only one destination timestamp.
+                expectedOpposingTargetUpdatedAt:
+                  type: string
+                  format: date-time
+                  description: Timestamp of the reviewed opposing destination reaction to keep. Supply only one destination timestamp.
       responses:
-        "204": { description: Reaction moved or matching duplicate removed }
+        "204": { description: Reaction moved or destination reaction kept }
         "400": { description: Invalid title or review fields }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }

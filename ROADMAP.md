@@ -94,7 +94,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Owner-scoped correction across library statuses, including eligible rewatches and reviewed replacement of empty Planning destinations, with exact title selection and explicit note, compatible episode progress, archived viewing passes, and preservation of series ratings and compatible season ratings
 - [x] Owner-scoped release follow correction in the dashboard and API with reviewed settings and preservation of a matching destination follow
 - [x] Owner-scoped Discovery feedback and hidden-title corrections with reviewed destinations and preserved reaction timestamps
-- [x] Owner-reviewed removal of a duplicate Discovery reaction while preserving the matching destination reaction and its timestamp
+- [x] Owner-reviewed correction of matching or opposing Discovery reactions while preserving the chosen destination reaction and its timestamp
 - [x] Reviewed canonical merge of identical public titles with one transferable primary observation and dependency validation during preview
 - [x] Canonical merge reviews flag conflicting release times, predictions and indirect continuity cycles
 - [x] Reviewed canonical merge preserving multiple approved side-story relationships, including matching provider metadata for outgoing or incoming side-story claims, or archiving a single equivalent duplicate

@@ -10,7 +10,7 @@ export default function RecommendationTitleRelink({ client, source, title, direc
   direction?: number;
   savedReactions?: { animeId: string; direction: number; updatedAt?: string }[];
   disabled: boolean;
-  onSave: (target: RecommendationTarget, expectedMatchingTargetUpdatedAt?: string) => void;
+  onSave: (target: RecommendationTarget, retainedReaction?: { updatedAt: string; direction: number }) => void;
   onError: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -49,7 +49,8 @@ export default function RecommendationTitleRelink({ client, source, title, direc
   }
 
   const existingReaction = savedReactions?.find(item => item.animeId === selected?.id);
-  const matchingTimestamp = existingReaction?.direction === direction ? existingReaction?.updatedAt : undefined;
+  const retainedReaction = existingReaction?.updatedAt
+    ? { updatedAt: existingReaction.updatedAt, direction: existingReaction.direction } : undefined;
   const label = direction === undefined ? "Correct hidden title for " + title : "Correct feedback title for " + title;
   if (!open) return <button type="button" disabled={disabled} aria-label={label}
     className="ml-2 text-xs underline" onClick={() => setOpen(true)}>Correct title</button>;
@@ -76,12 +77,14 @@ export default function RecommendationTitleRelink({ client, source, title, direc
     {selected && <div className="space-y-2">
       {direction === undefined
         ? <p>Restore <strong>{title}</strong> and hide <strong>{selected.title}</strong>.</p>
-        : matchingTimestamp
-          ? <p>Remove the duplicate reaction from <strong>{title}</strong> and keep the matching reaction on <strong>{selected.title}</strong>.</p>
+        : retainedReaction
+          ? retainedReaction.direction === direction
+            ? <p>Remove the duplicate reaction from <strong>{title}</strong> and keep the matching reaction on <strong>{selected.title}</strong>.</p>
+            : <p>Remove {direction > 0 ? "More like this" : "Less like this"} from <strong>{title}</strong> and keep {retainedReaction.direction > 0 ? "More like this" : "Less like this"} on <strong>{selected.title}</strong>.</p>
           : existingReaction
             ? <p>{selected.title} already has saved feedback. Review that reaction before correcting this title.</p>
             : <p>Move {direction > 0 ? "More like this" : "Less like this"} from <strong>{title}</strong> to <strong>{selected.title}</strong>.</p>}
-      <button type="button" disabled={disabled || (!!existingReaction && !matchingTimestamp)} onClick={() => onSave(selected, matchingTimestamp)} className="text-violet-200 underline">{direction === undefined ? "Move hidden preference" : matchingTimestamp ? "Keep destination feedback" : "Move feedback"}</button>
+      <button type="button" disabled={disabled || (!!existingReaction && !retainedReaction)} onClick={() => onSave(selected, retainedReaction)} className="text-violet-200 underline">{direction === undefined ? "Move hidden preference" : retainedReaction ? "Keep destination feedback" : "Move feedback"}</button>
     </div>}
     <button type="button" disabled={disabled || searching} className="underline" onClick={() => {
       setOpen(false); setQuery(""); setSelected(null); setResults(null); setSearchError(false);
