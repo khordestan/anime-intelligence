@@ -868,7 +868,7 @@ paths:
   /api/v1/follows/{id}/relink:
     post:
       summary: Correct the verified owner's release subscription to another title
-      description: Requires the reviewed source subscription timestamp and settings. The destination must be an active title without an existing follow by this owner. The new follow keeps the reviewed settings and begins notification eligibility at correction time. Existing notices remain available.
+      description: Requires the reviewed source subscription timestamp and settings. An unused active destination starts fresh notification eligibility. An existing destination follow can be kept when its creation time and settings match the review. Existing notices remain available.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -885,6 +885,7 @@ paths:
               required: [targetAnimeId, expectedCreatedAt, track, scope, scheduleNotices]
               properties:
                 targetAnimeId: { type: string, format: uuid }
+                keepDestinationCreatedAt: { type: string, format: date-time, description: Keep the reviewed destination follow when its settings match. }
                 expectedCreatedAt: { type: string, format: date-time }
                 track: { type: string, enum: [RAW, SUB, DUB, UNKNOWN, ALL] }
                 scope: { type: string, enum: [ANIME, FRANCHISE] }

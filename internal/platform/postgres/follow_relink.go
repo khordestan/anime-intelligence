@@ -2,16 +2,16 @@ package postgres
 
 import (
 	"context"
-	"strings"
-
 	"errors"
+	"strings"
+	"time"
 )
 
 var ErrFollowRelinkConflict = errors.New("follow or destination changed")
 
 // RelinkFollow replaces an explicitly reviewed follow and starts notification
-// eligibility at the time of the correction.
-func (r *Repository) RelinkFollow(ctx context.Context, source, target string, expected Follow) (bool, error) {
+// eligibility at correction time, or keeps a reviewed matching destination.
+func (r *Repository) RelinkFollow(ctx context.Context, source, target string, expected Follow, keepDestinationCreatedAt *time.Time) (bool, error) {
 	if strings.EqualFold(source, target) {
 		return false, ErrFollowRelinkConflict
 	}
@@ -41,18 +41,25 @@ func (r *Repository) RelinkFollow(ctx context.Context, source, target string, ex
 	}
 
 	// A single owner lock serializes follow creation, updates and removals.
-	// Keep every existing destination follow and require one source row.
+	// Require one source row and reject destination state outside the review.
 	tag, err := tx.Exec(ctx, `DELETE FROM user_follows f
 		WHERE f.user_id=$1 AND f.anime_id=$2 AND f.follow_scope=$3 AND f.release_track=$4
 		  AND f.created_at=$5 AND (f.schedule_notices_since IS NOT NULL)=$6
 		  AND (SELECT count(*) FROM user_follows WHERE user_id=$1 AND anime_id=$2)=1
-		  AND NOT EXISTS (SELECT 1 FROM user_follows WHERE user_id=$1 AND anime_id=$7)`,
-		owner.ID, source, expected.Scope, expected.Track, expected.CreatedAt, expected.ScheduleNotices, target)
+		  AND (SELECT CASE WHEN $8::timestamptz IS NULL THEN count(*)=0
+			ELSE count(*)=1 AND bool_and(d.created_at=$8 AND d.follow_scope=$3 AND d.release_track=$4
+				AND (d.schedule_notices_since IS NOT NULL)=$6)
+			END FROM user_follows d WHERE d.user_id=$1 AND d.anime_id=$7)`,
+		owner.ID, source, expected.Scope, expected.Track, expected.CreatedAt, expected.ScheduleNotices, target, keepDestinationCreatedAt)
 	if err != nil {
 		return false, err
 	}
 	if tag.RowsAffected() != 1 {
 		return false, ErrFollowRelinkConflict
+	}
+
+	if keepDestinationCreatedAt != nil {
+		return true, tx.Commit(ctx)
 	}
 
 	_, err = tx.Exec(ctx, `INSERT INTO user_follows (user_id,anime_id,follow_scope,release_track,created_at,schedule_notices_since)
