@@ -17,11 +17,12 @@ var (
 )
 
 type ViewingRelinkOptions struct {
-	KeepHistory      bool
-	KeepNote         bool
-	KeepProgress     bool
-	KeepSeriesRating bool
-	KeepSeasonRating bool
+	ReplacePlanningUpdatedAt *time.Time
+	KeepHistory              bool
+	KeepNote                 bool
+	KeepProgress             bool
+	KeepSeriesRating         bool
+	KeepSeasonRating         bool
 }
 
 // RelinkPlanning replaces a first-pass planning entry with explicitly reviewed episode progress. A new ID
@@ -68,6 +69,14 @@ func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, 
 		}
 	}
 
+	if options.ReplacePlanningUpdatedAt != nil {
+		// Lock both reviewed entries in a stable order before checking either.
+		if _, err := tx.Exec(ctx, `SELECT id FROM user_anime WHERE user_id=$1 AND (id=$2 OR anime_id=$3) ORDER BY id FOR UPDATE`,
+			owner.ID, entryID, targetAnimeID); err != nil {
+			return store.Entry{}, false, err
+		}
+	}
+
 	var source string
 	var updatedAt time.Time
 	var cycle int
@@ -88,6 +97,16 @@ func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, 
 	carryArchive := rewatch || (status != "PLANNING" && status != "WATCHING" && options.KeepHistory && cycle > 1)
 	if !eligible || (cycle > 1) != carryArchive || (!options.KeepNote && notes != nil && *notes != "") || !updatedAt.Equal(expected) || source == targetAnimeID {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
+	}
+
+	if options.ReplacePlanningUpdatedAt != nil {
+		ok, err := removeReviewedPlanningDestination(ctx, tx, owner.ID, targetAnimeID, *options.ReplacePlanningUpdatedAt)
+		if err != nil {
+			return store.Entry{}, true, err
+		}
+		if !ok {
+			return store.Entry{}, true, ErrPlanningRelinkConflict
+		}
 	}
 
 	var destination, canMove, hasSeasonRating bool
@@ -217,4 +236,22 @@ func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, 
 		return store.Entry{}, true, err
 	}
 	return entry, true, tx.Commit(ctx)
+}
+
+// The caller holds the destination entry lock. Later failures roll this removal
+// back with the rest of the title correction.
+func removeReviewedPlanningDestination(ctx context.Context, tx pgx.Tx, ownerID, animeID string, expected time.Time) (bool, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM user_anime ua
+		WHERE ua.user_id=$1 AND ua.anime_id=$2 AND ua.updated_at=$3
+		  AND ua.watch_status='PLANNING' AND ua.watch_cycle=1 AND COALESCE(ua.notes,'')=''
+		  AND ua.started_at IS NULL AND ua.completed_at IS NULL
+		  AND NOT EXISTS(SELECT 1 FROM watch_progress p WHERE p.user_id=$1 AND p.anime_id=$2
+			AND (p.episodes_watched<>0 OR p.total_episodes IS NOT NULL OR p.watched_episode_numbers IS NOT NULL))
+		  AND NOT EXISTS(SELECT 1 FROM user_ratings WHERE user_id=$1 AND anime_id=$2)
+		  AND NOT EXISTS(SELECT 1 FROM watch_cycles WHERE user_id=$1 AND anime_id=$2)`, ownerID, animeID, expected)
+	if err != nil || tag.RowsAffected() != 1 {
+		return false, err
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM watch_progress WHERE user_id=$1 AND anime_id=$2`, ownerID, animeID)
+	return err == nil, err
 }

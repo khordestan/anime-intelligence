@@ -3,15 +3,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClient, ApiError } from "../lib/api";
 
+type LibraryCandidate = { watchStatus: string; watchCycle?: number; episodesWatched: number; exactProgress?: boolean; storedEpisodeTotal?: number; rating?: number; seasonRating?: number; updatedAt?: string };
+
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function ViewingRelink({ status, hasArchive, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, seasonRating, disabled, onSaved, onError }: {
+export default function ViewingRelink({ status, hasArchive, client, entryId, animeId, trackedEntries, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, seasonRating, disabled, onSaved, onError }: {
   status: "PLANNING" | "WATCHING" | "REWATCH" | "COMPLETED" | "ON_HOLD" | "DROPPED";
   hasArchive: boolean;
   client: ApiClient;
   entryId: string;
   animeId: string;
-  trackedAnimeIds: ReadonlySet<string>;
+  trackedEntries: ReadonlyMap<string, LibraryCandidate>;
   title: string;
   updatedAt: string;
   hasProgress: boolean;
@@ -28,7 +30,8 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
-  const [review, setReview] = useState<{ title: Candidate; expectedUpdatedAt: string } | null>(null);
+  const [review, setReview] = useState<{ title: Candidate; expectedUpdatedAt: string; replacePlanningUpdatedAt?: string } | null>(null);
+  const [replacePlanning, setReplacePlanning] = useState(false);
   const [keepHistory, setKeepHistory] = useState(false);
   const [keepNote, setKeepNote] = useState(false);
   const [keepProgress, setKeepProgress] = useState(false);
@@ -61,7 +64,7 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
     }
   }
 
-  const needsApproval = (hasArchive && !keepHistory) || (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating) || (!!seasonRating && !keepSeasonRating);
+  const needsApproval = (!!review?.replacePlanningUpdatedAt && !replacePlanning) || (hasArchive && !keepHistory) || (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating) || (!!seasonRating && !keepSeasonRating);
 
   async function save() {
     if (!review || busy || disabled || needsApproval) return;
@@ -72,7 +75,7 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
       await client.request("/tracker/" + entryId + "/relink-" + mode, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(hasArchive && keepHistory ? { keepHistory: true } : {}), ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}), ...(seasonRating && keepSeasonRating ? { keepSeasonRating: true } : {}) }),
+        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(review.replacePlanningUpdatedAt ? { replacePlanningUpdatedAt: review.replacePlanningUpdatedAt } : {}), ...(hasArchive && keepHistory ? { keepHistory: true } : {}), ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}), ...(seasonRating && keepSeasonRating ? { keepSeasonRating: true } : {}) }),
       });
       if (current === revision.current) {
         await onSaved();
@@ -115,18 +118,28 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
           )}
           {!review && candidates && (candidates.length ? (
             <ul className="mt-2 space-y-1">
-              {candidates.map(candidate => (
-                <li key={candidate.id}>
-                  <button type="button" disabled={busy || disabled || trackedAnimeIds.has(candidate.id)} onClick={() => setReview({ title: candidate, expectedUpdatedAt: updatedAt })} className="underline">
-                    {candidate.title}{candidate.releaseYear ? " · " + candidate.releaseYear : ""}{candidate.mediaType ? " · " + candidate.mediaType : ""}{trackedAnimeIds.has(candidate.id) ? " · Already in library" : ""}
+              {candidates.map(candidate => {
+                const tracked = trackedEntries.get(candidate.id);
+                const planningVersion = tracked?.watchStatus === "PLANNING" && (tracked.watchCycle ?? 1) === 1 &&
+                  tracked.episodesWatched === 0 && !tracked.exactProgress && tracked.storedEpisodeTotal === undefined &&
+                  !tracked.rating && !tracked.seasonRating ? tracked.updatedAt : undefined;
+                return <li key={candidate.id}>
+                  <button type="button" disabled={busy || disabled || (!!tracked && !planningVersion)}
+                    onClick={() => setReview({ title: candidate, expectedUpdatedAt: updatedAt, replacePlanningUpdatedAt: planningVersion })} className="underline">
+                    {candidate.title}{candidate.releaseYear ? " · " + candidate.releaseYear : ""}{candidate.mediaType ? " · " + candidate.mediaType : ""}
+                    {planningVersion ? " · Planning entry" : tracked ? " · Already in library" : ""}
                   </button>
-                </li>
-              ))}
+                </li>;
+              })}
             </ul>
           ) : <p className="mt-2 text-slate-300">No other title matches.</p>)}
           {review && (
             <div className="mt-2 text-slate-300">
               <p>Replace the {entryLabel} entry for <strong>{title}</strong> with a new {entryLabel} entry for <strong>{review.title.title}</strong>?</p>
+              {review.replacePlanningUpdatedAt && <label className="mt-2 flex items-center gap-2">
+                <input type="checkbox" checked={replacePlanning} disabled={busy || disabled} onChange={event => setReplacePlanning(event.target.checked)} />
+                Replace my existing Planning entry if it has no saved activity
+              </label>}
               {hasArchive && <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={keepHistory} disabled={busy || disabled} onChange={event => setKeepHistory(event.target.checked)} />
                 Keep my archived viewing passes
@@ -150,13 +163,14 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
                 Keep my season rating of {seasonRating} out of 5.
               </label>}
               <button type="button" disabled={busy || disabled || needsApproval} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm {mode} title correction</button>
-              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setKeepHistory(false); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setKeepSeasonRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
+              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setReplacePlanning(false); setKeepHistory(false); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setKeepSeasonRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-rose-200">{error}</p>}
           <button type="button" disabled={busy} onClick={() => {
             setOpen(false);
             setQuery("");
+            setReplacePlanning(false);
             setKeepHistory(false);
             setKeepNote(false);
             setKeepProgress(false);

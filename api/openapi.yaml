@@ -451,6 +451,7 @@ paths:
               properties:
                 targetAnimeId: { type: string, format: uuid }
                 expectedUpdatedAt: { type: string, format: date-time }
+                replacePlanningUpdatedAt: { type: string, format: date-time, description: Explicitly replace the reviewed empty first-pass Planning destination at this version. }
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
@@ -483,6 +484,7 @@ paths:
               properties:
                 targetAnimeId: { type: string, format: uuid }
                 expectedUpdatedAt: { type: string, format: date-time }
+                replacePlanningUpdatedAt: { type: string, format: date-time, description: Explicitly replace the reviewed empty first-pass Planning destination at this version. }
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
@@ -516,6 +518,7 @@ paths:
                 targetAnimeId: { type: string, format: uuid }
                 expectedUpdatedAt: { type: string, format: date-time }
                 keepHistory: { type: boolean, enum: [true] }
+                replacePlanningUpdatedAt: { type: string, format: date-time, description: Explicitly replace the reviewed empty first-pass Planning destination at this version. }
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
@@ -549,6 +552,7 @@ paths:
                 targetAnimeId: { type: string, format: uuid }
                 expectedUpdatedAt: { type: string, format: date-time }
                 keepHistory: { type: boolean, default: false }
+                replacePlanningUpdatedAt: { type: string, format: date-time, description: Explicitly replace the reviewed empty first-pass Planning destination at this version. }
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
@@ -582,6 +586,7 @@ paths:
                 targetAnimeId: { type: string, format: uuid }
                 expectedUpdatedAt: { type: string, format: date-time }
                 keepHistory: { type: boolean, default: false }
+                replacePlanningUpdatedAt: { type: string, format: date-time, description: Explicitly replace the reviewed empty first-pass Planning destination at this version. }
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }
@@ -615,6 +620,7 @@ paths:
                 targetAnimeId: { type: string, format: uuid }
                 expectedUpdatedAt: { type: string, format: date-time }
                 keepHistory: { type: boolean, default: false }
+                replacePlanningUpdatedAt: { type: string, format: date-time, description: Explicitly replace the reviewed empty first-pass Planning destination at this version. }
                 keepNote: { type: boolean, default: false }
                 keepProgress: { type: boolean, default: false }
                 keepSeriesRating: { type: boolean, default: false }

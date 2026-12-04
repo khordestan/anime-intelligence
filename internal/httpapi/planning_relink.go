@@ -35,21 +35,23 @@ func relinkViewing(db *postgres.DB, mode string) func(http.ResponseWriter, *http
 			return
 		}
 		var body struct {
-			KeepHistory       bool      `json:"keepHistory"`
-			KeepProgress      bool      `json:"keepProgress"`
-			KeepSeasonRating  bool      `json:"keepSeasonRating"`
-			KeepSeriesRating  bool      `json:"keepSeriesRating"`
-			KeepNote          bool      `json:"keepNote"`
-			TargetAnimeID     string    `json:"targetAnimeId"`
-			ExpectedUpdatedAt time.Time `json:"expectedUpdatedAt"`
+			ReplacePlanningUpdatedAt *time.Time `json:"replacePlanningUpdatedAt"`
+			KeepHistory              bool       `json:"keepHistory"`
+			KeepProgress             bool       `json:"keepProgress"`
+			KeepSeasonRating         bool       `json:"keepSeasonRating"`
+			KeepSeriesRating         bool       `json:"keepSeriesRating"`
+			KeepNote                 bool       `json:"keepNote"`
+			TargetAnimeID            string     `json:"targetAnimeId"`
+			ExpectedUpdatedAt        time.Time  `json:"expectedUpdatedAt"`
 		}
 		entryID := r.PathValue("id")
-		if !validSessionID(entryID) || decodeAuth(w, r, &body) != nil || !validSessionID(body.TargetAnimeID) || body.ExpectedUpdatedAt.IsZero() || (mode == "rewatch" && !body.KeepHistory) {
+		if !validSessionID(entryID) || decodeAuth(w, r, &body) != nil || !validSessionID(body.TargetAnimeID) || body.ExpectedUpdatedAt.IsZero() ||
+			(body.ReplacePlanningUpdatedAt != nil && body.ReplacePlanningUpdatedAt.IsZero()) || (mode == "rewatch" && !body.KeepHistory) {
 			authError(w, http.StatusBadRequest, invalidCode)
 			return
 		}
 		entry, found, err := relink(db.Repository(token), r.Context(), entryID, strings.ToLower(body.TargetAnimeID), body.ExpectedUpdatedAt, postgres.ViewingRelinkOptions{
-			KeepHistory: body.KeepHistory, KeepNote: body.KeepNote, KeepProgress: body.KeepProgress,
+			ReplacePlanningUpdatedAt: body.ReplacePlanningUpdatedAt, KeepHistory: body.KeepHistory, KeepNote: body.KeepNote, KeepProgress: body.KeepProgress,
 			KeepSeriesRating: body.KeepSeriesRating, KeepSeasonRating: body.KeepSeasonRating,
 		})
 		switch {
