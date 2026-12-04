@@ -27,6 +27,11 @@ func TestCompletedRelinkPreservesReviewedFirstPass(t *testing.T) {
 	testFirstPassRelink(t, "COMPLETED", "relink-completed", "2026-01-02")
 }
 
+func TestInactiveRelinksPreserveReviewedFirstPass(t *testing.T) {
+	t.Run("on hold", func(t *testing.T) { testFirstPassRelink(t, "ON_HOLD", "relink-on-hold", "2026-01-02") })
+	t.Run("dropped", func(t *testing.T) { testFirstPassRelink(t, "DROPPED", "relink-dropped", "2026-01-02") })
+}
+
 func testFirstPassRelink(t *testing.T, status, endpoint, startedAt string) {
 	t.Helper()
 	db, admin, _, _ := testDB(t)

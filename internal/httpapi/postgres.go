@@ -143,6 +143,8 @@ func NewPostgresRouterWithPush(logger *slog.Logger, db *postgres.DB, delivery *i
 	mux.HandleFunc("POST /api/v1/tracker/{id}/relink-watching", protect(relinkViewing(db, "watching")))
 	mux.HandleFunc("POST /api/v1/tracker/{id}/relink-rewatch", protect(relinkViewing(db, "rewatch")))
 	mux.HandleFunc("POST /api/v1/tracker/{id}/relink-completed", protect(relinkViewing(db, "completed")))
+	mux.HandleFunc("POST /api/v1/tracker/{id}/relink-on-hold", protect(relinkViewing(db, "on-hold")))
+	mux.HandleFunc("POST /api/v1/tracker/{id}/relink-dropped", protect(relinkViewing(db, "dropped")))
 	registerNotesRoutes(mux, db, protect)
 	registerCalendarRoutes(mux, db, protect)
 	registerRecommendationRoutes(mux, db, protect)

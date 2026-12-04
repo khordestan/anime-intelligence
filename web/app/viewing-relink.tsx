@@ -6,7 +6,7 @@ import { ApiClient, ApiError } from "../lib/api";
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
 export default function ViewingRelink({ status, hasArchive, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, seasonRating, disabled, onSaved, onError }: {
-  status: "PLANNING" | "WATCHING" | "REWATCH" | "COMPLETED";
+  status: "PLANNING" | "WATCHING" | "REWATCH" | "COMPLETED" | "ON_HOLD" | "DROPPED";
   hasArchive: boolean;
   client: ApiClient;
   entryId: string;
@@ -22,8 +22,8 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
   onSaved: () => Promise<void>;
   onError: (error: unknown) => void;
 }) {
-  const mode = status.toLowerCase();
-  const entryLabel = { PLANNING: "Planning", WATCHING: "Watching", REWATCH: "rewatch", COMPLETED: "completed" }[status];
+  const mode = status.toLowerCase().replace("_", "-");
+  const entryLabel = { PLANNING: "Planning", WATCHING: "Watching", REWATCH: "rewatch", COMPLETED: "completed", ON_HOLD: "on-hold", DROPPED: "dropped" }[status];
   const needsProgressApproval = hasProgress || storedEpisodeTotal !== undefined;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -80,7 +80,7 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
       }
     } catch (failure) {
       if (current === revision.current) {
-        if (failure instanceof ApiError && failure.code === mode + "_destination_progress_incompatible") {
+        if (failure instanceof ApiError && failure.code === status.toLowerCase() + "_destination_progress_incompatible") {
           setError(storedEpisodeTotal === undefined
             ? "Choose a title with a known episode total that covers your saved progress."
             : `Choose a title with a known episode total of ${storedEpisodeTotal}.`);

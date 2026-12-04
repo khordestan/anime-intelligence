@@ -45,6 +45,14 @@ func (r *Repository) RelinkCompleted(ctx context.Context, entryID, targetAnimeID
 	return r.relinkViewing(ctx, entryID, targetAnimeID, "COMPLETED", false, expected, options)
 }
 
+func (r *Repository) RelinkOnHold(ctx context.Context, entryID, targetAnimeID string, expected time.Time, options ViewingRelinkOptions) (store.Entry, bool, error) {
+	return r.relinkViewing(ctx, entryID, targetAnimeID, "ON_HOLD", false, expected, options)
+}
+
+func (r *Repository) RelinkDropped(ctx context.Context, entryID, targetAnimeID string, expected time.Time, options ViewingRelinkOptions) (store.Entry, bool, error) {
+	return r.relinkViewing(ctx, entryID, targetAnimeID, "DROPPED", false, expected, options)
+}
+
 func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, status string, rewatch bool, expected time.Time, options ViewingRelinkOptions) (store.Entry, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -66,7 +74,9 @@ func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, 
 	var eligible bool
 	var notes *string
 	err = tx.QueryRow(ctx, `SELECT anime_id::text,updated_at,
-		watch_status=$3 AND ($3='COMPLETED' OR (completed_at IS NULL AND ($3='WATCHING' OR started_at IS NULL))),
+		watch_status=$3 AND ($3 IN ('COMPLETED','ON_HOLD','DROPPED')
+		  OR ($3='WATCHING' AND completed_at IS NULL)
+		  OR ($3='PLANNING' AND started_at IS NULL AND completed_at IS NULL)),
 		notes,watch_cycle
 		FROM user_anime WHERE id=$1 AND user_id=$2 FOR UPDATE`, entryID, owner.ID, status).Scan(&source, &updatedAt, &eligible, &notes, &cycle)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -75,7 +85,7 @@ func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, 
 	if err != nil {
 		return store.Entry{}, false, err
 	}
-	carryArchive := rewatch || (status == "COMPLETED" && options.KeepHistory && cycle > 1)
+	carryArchive := rewatch || (status != "PLANNING" && status != "WATCHING" && options.KeepHistory && cycle > 1)
 	if !eligible || (cycle > 1) != carryArchive || (!options.KeepNote && notes != nil && *notes != "") || !updatedAt.Equal(expected) || source == targetAnimeID {
 		return store.Entry{}, true, ErrPlanningRelinkConflict
 	}

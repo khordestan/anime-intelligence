@@ -19,6 +19,12 @@ func relinkViewing(db *postgres.DB, mode string) func(http.ResponseWriter, *http
 	case "completed":
 		relink = (*postgres.Repository).RelinkCompleted
 		invalidCode, progressCode, changedCode = "invalid_completed_relink", "completed_destination_progress_incompatible", "completed_entry_changed"
+	case "on-hold":
+		relink = (*postgres.Repository).RelinkOnHold
+		invalidCode, progressCode, changedCode = "invalid_on_hold_relink", "on_hold_destination_progress_incompatible", "on_hold_entry_changed"
+	case "dropped":
+		relink = (*postgres.Repository).RelinkDropped
+		invalidCode, progressCode, changedCode = "invalid_dropped_relink", "dropped_destination_progress_incompatible", "dropped_entry_changed"
 	case "rewatch":
 		relink = (*postgres.Repository).RelinkRewatch
 		invalidCode, progressCode, changedCode = "invalid_rewatch_relink", "rewatch_destination_progress_incompatible", "rewatch_entry_changed"
