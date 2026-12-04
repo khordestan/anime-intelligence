@@ -36,7 +36,7 @@ The verified checkpoint has **211 checked entries and 18 open entries**.
 | AI and discovery | 1 | Representative analyst cases and judgments, approved provider configuration, and target deployment budgets for quota tuning. |
 | Production readiness | 4 | An authorized target with ingress, monitoring, backup and key infrastructure, an independent security review, approved recovery objectives and reconciliation records, and representative traffic for load and deployment rehearsals. |
 
-Canonical merge apply rejects dependencies outside each reviewed mode. The read-only inventory reports release, relationship, and private tracker conflicts as counts. Remaining cases need explicit decisions for conflicting owner records, combined dependencies outside the existing modes, and generalized event retraction. The test and release workflows also verify migration rollback inventory, prior API startup on the upgraded schema, synthetic WAL replay and recovery timings, and session revocation and concurrent progress across a replacement replica.
+Canonical merge apply rejects dependencies outside each reviewed mode. The read-only inventory reports release, relationship, private tracker, and recommendation overlaps as counts. Owners can move saved Discovery reactions and hidden-title preferences through dashboard review. Remaining cases need explicit decisions for conflicting owner records, combined dependencies outside the existing modes, and generalized event retraction. The test and release workflows also verify migration rollback inventory, prior API startup on the upgraded schema, synthetic WAL replay and recovery timings, and session revocation and concurrent progress across a replacement replica.
 
 ## App development priorities
 

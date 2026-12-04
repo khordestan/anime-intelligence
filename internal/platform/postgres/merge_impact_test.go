@@ -34,6 +34,14 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 			t.Fatalf("follow: %t %v", ok, err)
 		}
 	}
+	matching, err := db.Register(ctx, "matching-merge-impact@example.test", "synthetic-matching-impact-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, `INSERT INTO discovery_title_feedback(user_id,anime_id,direction) VALUES
+		($1,$3,1),($1,$4,-1),($2,$3,1),($2,$4,1)`, session.User.ID, matching.User.ID, a, b)
+	queueExec(t, owner, `INSERT INTO personal_match_dismissals(user_id,anime_id) VALUES
+		($1,$3),($1,$4),($2,$3)`, session.User.ID, matching.User.ID, a, b)
 	queueExec(t, owner, `UPDATE user_anime SET notes=CASE WHEN anime_id=$2 THEN 'Synthetic source note' ELSE 'Synthetic target note' END
 		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, a, b)
 	queueExec(t, owner, `INSERT INTO user_ratings(user_id,anime_id,scope,season_key,score) VALUES
@@ -114,6 +122,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 		"public.anime_relations.source_anime_id": {4, 2}, "public.anime_relations.target_anime_id": {1, 3},
 		"public.domain_events.aggregate_id (ANIME)": {1, 0}, "public.notifications.event_id": {1, 0},
 		"public.catalog_base_metadata (provider relation claim)": {2, 1},
+		"public.discovery_title_feedback.anime_id":               {2, 2}, "public.personal_match_dismissals.anime_id": {2, 1},
 	} {
 		if got, ok := counts[dependency]; !ok || got != expected {
 			t.Errorf("%s: got %v, want %v", dependency, got, expected)
@@ -126,6 +135,15 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for _, kind := range []string{"owners_tracking_both", "overlapping_follow_scope", "links_becoming_self_references", "conflicting_schedule_predictions", "conflicting_confirmed_release_times", "conflicting_schedule_authorities", "continuity_paths_becoming_cycles", "owners_with_conflicting_tracker_notes", "owners_with_conflicting_ratings", "owners_with_conflicting_exact_progress", "owners_with_conflicting_watch_status", "owners_with_different_current_watch_cycles", "overlapping_archived_watch_cycles", "incoming_relation_collisions", "outgoing_relation_collisions", "equivalent_continuity_links", "equivalent_side_story_links", "continuity_links_matching_target_retractions"} {
 		if conflicts[kind] != 1 {
 			t.Errorf("%s: got %d conflicts, want 1", kind, conflicts[kind])
+		}
+	}
+	for _, kind := range []string{
+		"owners_with_opposing_discovery_reactions",
+		"owners_with_matching_discovery_reactions",
+		"owners_hiding_both_titles",
+	} {
+		if conflicts[kind] != 1 {
+			t.Errorf("%s: got %d overlaps, want 1", kind, conflicts[kind])
 		}
 	}
 	queueExec(t, owner, `UPDATE anime_relations SET source_id=(SELECT id FROM data_sources WHERE provider_key='synthetic-merge-provider')
@@ -178,7 +196,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{session.User.ID, session.User.Email, "Synthetic watch history", "Synthetic source note", "Synthetic target note"} {
+	for _, private := range []string{session.User.ID, session.User.Email, matching.User.ID, matching.User.Email, "Synthetic watch history", "Synthetic source note", "Synthetic target note"} {
 		if strings.Contains(string(serialized), private) {
 			t.Fatal("aggregate report exposed private data")
 		}

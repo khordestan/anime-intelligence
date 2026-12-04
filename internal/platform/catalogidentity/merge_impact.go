@@ -211,6 +211,15 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
 	{"overlapping_follow_scope", `SELECT count(*) FROM public.user_follows a JOIN public.user_follows b USING(user_id,follow_scope)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
+	{"owners_with_opposing_discovery_reactions", `SELECT count(*) FROM public.discovery_title_feedback a
+		JOIN public.discovery_title_feedback b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.direction<>b.direction`},
+	{"owners_with_matching_discovery_reactions", `SELECT count(*) FROM public.discovery_title_feedback a
+		JOIN public.discovery_title_feedback b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.direction=b.direction`},
+	{"owners_hiding_both_titles", `SELECT count(*) FROM public.personal_match_dismissals a
+		JOIN public.personal_match_dismissals b USING(user_id)
+		WHERE a.anime_id=$1 AND b.anime_id=$2`},
 	{"continuity_paths_becoming_cycles", `WITH RECURSIVE reachable(origin,node) AS (
 		VALUES ($1::uuid,$1::uuid),($2::uuid,$2::uuid)
 		UNION
