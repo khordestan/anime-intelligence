@@ -259,7 +259,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
     }
   }
 
-  async function moveTitleFeedback(item: SavedFeedback, target: RecommendationTarget, expectedMatchingTargetUpdatedAt?: string) {
+  async function moveTitleFeedback(item: SavedFeedback, target: RecommendationTarget, retainedReaction?: { updatedAt: string; direction: number }) {
     if (!item.updatedAt || busy) return;
     const current = ++revision.current;
     setBusy(true);
@@ -269,14 +269,16 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       await client.request("/recommendations/discovery/feedback/" + encodeURIComponent(item.animeId) + "/relink", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: target.id, direction: item.direction, expectedUpdatedAt: item.updatedAt, expectedMatchingTargetUpdatedAt }),
+        body: JSON.stringify({ targetAnimeId: target.id, direction: item.direction, expectedUpdatedAt: item.updatedAt,
+          expectedMatchingTargetUpdatedAt: retainedReaction?.direction === item.direction ? retainedReaction.updatedAt : undefined,
+          expectedOpposingTargetUpdatedAt: retainedReaction?.direction === -item.direction ? retainedReaction.updatedAt : undefined }),
       });
       if (!alive.current || current !== revision.current) return;
       saved = true;
       setSavedFeedback(page => page && { ...page, items: page.items.filter(entry => entry.animeId !== item.animeId) });
       setDiscovery(page => page && { ...page, items: page.items.map(entry => entry.animeId === item.animeId
         ? { ...entry, feedbackDirection: 0 } : entry.animeId === target.id
-          ? { ...entry, feedbackDirection: item.direction } : entry) });
+          ? { ...entry, feedbackDirection: retainedReaction?.direction ?? item.direction } : entry) });
       const [page, matches] = await Promise.all([
         client.request<SavedFeedbackPage>("/recommendations/discovery/feedback"),
         client.request<MatchResults>(matchResultsPath(matchLimit)),
@@ -285,7 +287,8 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
         setSavedFeedback(page);
         setMatches(matches.items);
         setProfile(matches.profile ?? []);
-        setMessage(expectedMatchingTargetUpdatedAt ? "Duplicate Discovery feedback removed." : "Discovery feedback moved.");
+        setMessage(retainedReaction?.direction === item.direction ? "Duplicate Discovery feedback removed."
+          : retainedReaction ? "Destination Discovery feedback kept." : "Discovery feedback moved.");
       }
     } catch (error) {
       if (alive.current && current === revision.current) {
@@ -484,7 +487,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
                     onClick={() => void setTitleFeedback(item, 0)} className="ml-2 text-xs underline">Clear</button>
                   {item.updatedAt && <RecommendationTitleRelink key={item.updatedAt} client={client} source={item.animeId} title={item.title}
                     direction={item.direction} savedReactions={savedFeedback.items} disabled={busy} onError={onError}
-                    onSave={(target, targetTimestamp) => void moveTitleFeedback(item, target, targetTimestamp)} />}
+                    onSave={(target, retainedReaction) => void moveTitleFeedback(item, target, retainedReaction)} />}
                 </li>;
               })}
             </ul>

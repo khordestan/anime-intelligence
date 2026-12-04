@@ -38,11 +38,13 @@ func TestReviewedDiscoveryFeedbackCorrectionPreservesOwnerAndTimestamp(t *testin
 		t.Fatalf("review metadata: %+v %v", page, err)
 	}
 	router := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
-	call := func(token string, stamp time.Time, expected int, targetStamp ...time.Time) {
+	call := func(token string, stamp time.Time, expected int, targetReview ...map[string]time.Time) {
 		t.Helper()
 		fields := map[string]any{"targetAnimeId": target, "direction": -1, "expectedUpdatedAt": stamp}
-		if len(targetStamp) > 0 {
-			fields["expectedMatchingTargetUpdatedAt"] = targetStamp[0]
+		for _, review := range targetReview {
+			for key, value := range review {
+				fields[key] = value
+			}
 		}
 		body, err := json.Marshal(fields)
 		if err != nil {
@@ -71,13 +73,22 @@ func TestReviewedDiscoveryFeedbackCorrectionPreservesOwnerAndTimestamp(t *testin
 	newer := original.Add(time.Hour)
 	queueExec(t, admin, "INSERT INTO discovery_title_feedback(user_id,anime_id,direction,updated_at) VALUES($1,$2,-1,$3)", owner.User.ID, source, newer)
 	call(owner.Token, newer, http.StatusConflict)
-	call(owner.Token, newer, http.StatusConflict, original.Add(time.Second))
-	call(other.Token, newer, http.StatusConflict, original)
-	call(owner.Token, newer, http.StatusNoContent, original)
-	call(owner.Token, newer, http.StatusConflict, original)
+	call(owner.Token, newer, http.StatusConflict, map[string]time.Time{"expectedMatchingTargetUpdatedAt": original.Add(time.Second)})
+	call(other.Token, newer, http.StatusConflict, map[string]time.Time{"expectedMatchingTargetUpdatedAt": original})
+	call(owner.Token, newer, http.StatusNoContent, map[string]time.Time{"expectedMatchingTargetUpdatedAt": original})
+	call(owner.Token, newer, http.StatusConflict, map[string]time.Time{"expectedMatchingTargetUpdatedAt": original})
 	page, err = repo.DiscoveryTitleFeedback(ctx, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].AnimeID != target || page.Items[0].Direction != -1 || !page.Items[0].UpdatedAt.Equal(original) {
 		t.Fatalf("deduplication changed the retained reaction: %+v %v", page, err)
+	}
+	queueExec(t, admin, "INSERT INTO discovery_title_feedback(user_id,anime_id,direction,updated_at) VALUES($1,$2,-1,$3)", owner.User.ID, source, newer)
+	queueExec(t, admin, "UPDATE discovery_title_feedback SET direction=1 WHERE user_id=$1 AND anime_id=$2", owner.User.ID, target)
+	call(owner.Token, newer, http.StatusConflict, map[string]time.Time{"expectedMatchingTargetUpdatedAt": original})
+	call(owner.Token, newer, http.StatusBadRequest, map[string]time.Time{"expectedMatchingTargetUpdatedAt": original, "expectedOpposingTargetUpdatedAt": original})
+	call(owner.Token, newer, http.StatusNoContent, map[string]time.Time{"expectedOpposingTargetUpdatedAt": original})
+	page, err = repo.DiscoveryTitleFeedback(ctx, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].AnimeID != target || page.Items[0].Direction != 1 || !page.Items[0].UpdatedAt.Equal(original) {
+		t.Fatalf("correction changed the retained opposing reaction: %+v %v", page, err)
 	}
 	others, err := db.Repository(other.Token).DiscoveryTitleFeedback(ctx, "")
 	if err != nil || len(others.Items) != 1 || others.Items[0].AnimeID != target || others.Items[0].Direction != 1 {

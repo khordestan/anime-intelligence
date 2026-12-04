@@ -84,3 +84,5 @@ In **Your feature preferences**, expand **Recent ratings behind** a feature to s
 In **Library summary**, open **Load monthly viewing history** to see completed viewing passes grouped by their UTC archive month. The view covers the current and previous eleven months. Each month shows how many archived passes included a series rating and their average. The dates describe archive actions when a rewatch started.
 
 When both saved Discovery reactions match, load both entries in **Manage title feedback**, select **Correct title** on the duplicate, and choose **Keep destination feedback**. This keeps the destination reaction and its original timestamp. If either reviewed reaction changes, reopen the list before confirming again.
+
+For opposing reactions, the confirmation shows which direction will be removed and which will be kept. Start the correction from the title whose reaction you want to remove.

@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 const matchingTargetReviewedAt = "2026-01-01T00:00:00Z";
 const feedbackReviewedAt = "2026-01-02T00:00:00Z";
 
-async function mockMatches(page: Page, hold = false, matchingReaction = false) {
+async function mockMatches(page: Page, hold = false, destinationReaction: "empty" | "matching" | "opposing" = "empty") {
   let issued = 0;
   const planned = new Set<string>();
   const feedback = new Map<string, number>();
@@ -63,8 +63,8 @@ async function mockMatches(page: Page, hold = false, matchingReaction = false) {
       const source = { animeId: "synthetic-match", title: "Synthetic account match",
         direction: feedback.get(token), updatedAt: feedbackReviewedAt };
       const target = { animeId: "synthetic-corrected", title: "Synthetic corrected title",
-        direction: feedback.get(token), updatedAt: matchingReaction ? matchingTargetReviewedAt : feedbackReviewedAt };
-      return respond({ items: !feedback.has(token) ? [] : corrected ? [target] : matchingReaction ? [source, target] : [source] });
+        direction: destinationReaction === "opposing" ? -1 : feedback.get(token), updatedAt: destinationReaction !== "empty" ? matchingTargetReviewedAt : feedbackReviewedAt };
+      return respond({ items: !feedback.has(token) ? [] : corrected ? [target] : destinationReaction !== "empty" ? [source, target] : [source] });
     }
     if (path === "/recommendations/discovery/feedback/synthetic-match/relink") {
       correctedFeedback.add(token);
@@ -296,9 +296,11 @@ test("Discovery title reactions can be managed after a title leaves Discovery", 
   await expect(panel.getByText("Signals from Discovery feedback")).toHaveCount(0);
 });
 
-for (const matchingReaction of [false, true]) {
-  test(matchingReaction ? "owners keep an explicitly reviewed matching destination reaction" : "saved Discovery feedback moves only after the owner reviews a destination", async ({ page }) => {
-    const api = await mockMatches(page, false, matchingReaction);
+for (const destination of ["empty", "matching", "opposing"] as const) {
+  const matchingReaction = destination === "matching";
+  const opposingReaction = destination === "opposing";
+  test(opposingReaction ? "owners explicitly keep an opposing destination reaction" : matchingReaction ? "owners keep an explicitly reviewed matching destination reaction" : "saved Discovery feedback moves only after the owner reviews a destination", async ({ page }) => {
+    const api = await mockMatches(page, false, destination);
     await page.goto("/");
     await login(page, "correct-feedback@example.test");
     const panel = page.getByRole("region", { name: "Personal Match", exact: true });
@@ -313,15 +315,16 @@ for (const matchingReaction of [false, true]) {
     await review.getByRole("textbox", { name: "Find the intended title" }).fill("Synthetic corrected");
     await review.getByRole("button", { name: "Search titles" }).click();
     await review.getByRole("button", { name: "Synthetic corrected title · TV" }).click();
-    await expect(review.getByText(matchingReaction ? "Remove the duplicate reaction from Synthetic account match and keep the matching reaction on Synthetic corrected title." : "Move More like this from Synthetic account match to Synthetic corrected title.")).toBeVisible();
+    await expect(review.getByText(opposingReaction ? "Remove More like this from Synthetic account match and keep Less like this on Synthetic corrected title." : matchingReaction ? "Remove the duplicate reaction from Synthetic account match and keep the matching reaction on Synthetic corrected title." : "Move More like this from Synthetic account match to Synthetic corrected title.")).toBeVisible();
     const moves = () => api.calls.filter(call => call.path.endsWith("/relink"));
     expect(moves()).toHaveLength(0);
-    await review.getByRole("button", { name: matchingReaction ? "Keep destination feedback" : "Move feedback", exact: true }).click();
-    await expect(panel.getByText(matchingReaction ? "Duplicate Discovery feedback removed." : "Discovery feedback moved.")).toBeVisible();
+    await review.getByRole("button", { name: destination !== "empty" ? "Keep destination feedback" : "Move feedback", exact: true }).click();
+    await expect(panel.getByText(opposingReaction ? "Destination Discovery feedback kept." : matchingReaction ? "Duplicate Discovery feedback removed." : "Discovery feedback moved.")).toBeVisible();
     await expect(saved.getByRole("button", { name: "Clear feedback for Synthetic corrected title" })).toBeVisible();
     await expect(saved.getByRole("button", { name: "Clear feedback for Synthetic account match" })).toHaveCount(0);
     expect(moves().map(call => call.body)).toEqual([{ targetAnimeId: "synthetic-corrected", direction: 1, expectedUpdatedAt: feedbackReviewedAt,
-      ...(matchingReaction && { expectedMatchingTargetUpdatedAt: matchingTargetReviewedAt }) }]);
+      ...(matchingReaction && { expectedMatchingTargetUpdatedAt: matchingTargetReviewedAt }),
+      ...(opposingReaction && { expectedOpposingTargetUpdatedAt: matchingTargetReviewedAt }) }]);
   });
 }
 
