@@ -3,8 +3,10 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/khordestan/anime-intelligence/internal/modules/intelligence"
 )
 
@@ -55,6 +57,29 @@ func (r *Repository) SetDiscoveryTitleFeedback(ctx context.Context, animeID stri
 	return true, tx.Commit(ctx)
 }
 
+// RelinkDiscoveryTitleFeedback moves an existing reviewed reaction without changing its recency.
+func (r *Repository) RelinkDiscoveryTitleFeedback(ctx context.Context, source, target string, direction int, expected time.Time) (bool, error) {
+	tx, owner, err := r.db.productTx(ctx, r.token)
+	if err != nil {
+		return false, err
+	}
+	defer rollback(tx)
+	tag, err := tx.Exec(ctx, `UPDATE discovery_title_feedback f SET anime_id=$3
+		WHERE f.user_id=$1 AND f.anime_id=$2 AND f.direction=$4 AND f.updated_at=$5
+		  AND $2<>$3 AND EXISTS (SELECT 1 FROM anime WHERE id=$3)
+		  AND NOT EXISTS (SELECT 1 FROM discovery_title_feedback WHERE user_id=$1 AND anime_id=$3)`,
+		owner.ID, source, target, direction, expected)
+	var constraint *pgconn.PgError
+	// The destination can acquire a reaction concurrently after the absence check.
+	if errors.As(err, &constraint) && constraint.Code == "23505" && constraint.ConstraintName == "discovery_title_feedback_pkey" {
+		return false, nil
+	}
+	if err != nil || tag.RowsAffected() != 1 {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
+}
+
 func loadDiscoveryTitleFeedback(ctx context.Context, tx pgx.Tx, ownerID string) ([]intelligence.TitleFeedback, error) {
 	rows, err := tx.Query(ctx, `SELECT anime_id::text,direction FROM discovery_title_feedback
 		WHERE user_id=$1 ORDER BY updated_at DESC,anime_id LIMIT 100`, ownerID)
@@ -88,9 +113,10 @@ func loadDiscoveryTitleFeedback(ctx context.Context, tx pgx.Tx, ownerID string) 
 }
 
 type SavedDiscoveryFeedback struct {
-	AnimeID   string `json:"animeId"`
-	Title     string `json:"title"`
-	Direction int    `json:"direction"`
+	AnimeID   string    `json:"animeId"`
+	Title     string    `json:"title"`
+	Direction int       `json:"direction"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 type DiscoveryFeedbackPage struct {
@@ -105,7 +131,7 @@ func (r *Repository) DiscoveryTitleFeedback(ctx context.Context, after string) (
 		return page, err
 	}
 	defer rollback(tx)
-	rows, err := tx.Query(ctx, `SELECT f.anime_id::text,a.canonical_title,f.direction
+	rows, err := tx.Query(ctx, `SELECT f.anime_id::text,a.canonical_title,f.direction,f.updated_at
 		FROM discovery_title_feedback f JOIN anime a ON a.id=f.anime_id
 		WHERE f.user_id=$1 AND (NULLIF($2,'') IS NULL OR f.anime_id>NULLIF($2,'')::uuid)
 		ORDER BY f.anime_id LIMIT 51`, owner.ID, after)
@@ -115,7 +141,7 @@ func (r *Repository) DiscoveryTitleFeedback(ctx context.Context, after string) (
 	defer rows.Close()
 	for rows.Next() {
 		var item SavedDiscoveryFeedback
-		if err := rows.Scan(&item.AnimeID, &item.Title, &item.Direction); err != nil {
+		if err := rows.Scan(&item.AnimeID, &item.Title, &item.Direction, &item.UpdatedAt); err != nil {
 			return page, err
 		}
 		page.Items = append(page.Items, item)

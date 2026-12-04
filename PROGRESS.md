@@ -25,7 +25,7 @@ Updated 2026-12-03 through [main at cb8e760](https://github.com/khordestan/anime
 
 ## Remaining roadmap work
 
-The verified checkpoint has **210 checked entries and 18 open entries**.
+The verified checkpoint has **211 checked entries and 18 open entries**.
 
 | Milestone | Open | What is needed to close it |
 | --- | ---: | --- |

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ApiClient } from "../lib/api";
+import FeedbackRelink, { type FeedbackTarget } from "./feedback-relink";
+import { ApiClient, ApiError } from "../lib/api";
 
 type Preference = { key: string; name: string; category: string; weight: number | null };
 type RatingExample = { animeId: string; title: string; score: number };
@@ -9,7 +10,8 @@ type Signal = { key: string; declared?: { weight: number; confidence: number }; 
 type HiddenMatch = { animeId: string; title: string };
 type DiscoveryTitle = HiddenMatch & { evidenceCount: number; supportedFeatures?: string[]; unfamiliarCount?: number; feedbackDirection?: number; featuredEvidence?: { key: string; name: string }[] };
 type DiscoveryCursor = Pick<DiscoveryTitle, "animeId" | "evidenceCount"> & { featureKey?: string; unfamiliar?: boolean };
-type SavedFeedbackPage = { items: (HiddenMatch & { direction: number })[]; nextCursor?: string };
+type SavedFeedback = HiddenMatch & { direction: number; updatedAt?: string };
+type SavedFeedbackPage = { items: SavedFeedback[]; nextCursor?: string };
 type DiscoveryPage = { items: DiscoveryTitle[]; nextCursor?: DiscoveryCursor };
 type HiddenMatches = { items: HiddenMatch[]; nextCursor?: string };
 type Match = { animeId: string; title: string; score: number; evidence: { featureKey: string; direction: string; strength: number; impact: number }[] };
@@ -226,6 +228,46 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
     }
   }
 
+  async function moveTitleFeedback(item: SavedFeedback, target: FeedbackTarget) {
+    if (!item.updatedAt || busy) return;
+    const current = ++revision.current;
+    setBusy(true);
+    setMessage("");
+    let saved = false;
+    try {
+      await client.request("/recommendations/discovery/feedback/" + encodeURIComponent(item.animeId) + "/relink", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetAnimeId: target.id, direction: item.direction, expectedUpdatedAt: item.updatedAt }),
+      });
+      if (!alive.current || current !== revision.current) return;
+      saved = true;
+      setSavedFeedback(page => page && { ...page, items: page.items.filter(entry => entry.animeId !== item.animeId) });
+      setDiscovery(page => page && { ...page, items: page.items.map(entry => entry.animeId === item.animeId
+        ? { ...entry, feedbackDirection: 0 } : entry.animeId === target.id
+          ? { ...entry, feedbackDirection: item.direction } : entry) });
+      const [page, matches] = await Promise.all([
+        client.request<SavedFeedbackPage>("/recommendations/discovery/feedback"),
+        client.request<MatchResults>(matchResultsPath(matchLimit)),
+      ]);
+      if (alive.current && current === revision.current) {
+        setSavedFeedback(page);
+        setMatches(matches.items);
+        setProfile(matches.profile ?? []);
+        setMessage("Discovery feedback moved.");
+      }
+    } catch (error) {
+      if (alive.current && current === revision.current) {
+        setMessage(saved ? "Discovery feedback moved. Reopen saved feedback to refresh the list."
+          : error instanceof ApiError && error.status === 409 ? "The feedback or destination changed. Review the current entries again."
+          : "Could not move Discovery feedback. Try again.");
+        onError(error);
+      }
+    } finally {
+      if (alive.current && current === revision.current) setBusy(false);
+    }
+  }
+
   async function loadSavedFeedback(after = "") {
     const current = ++revision.current;
     setBusy(true);
@@ -407,6 +449,8 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
                   </button>
                   <button type="button" disabled={busy} aria-label={"Clear feedback for " + item.title}
                     onClick={() => void setTitleFeedback(item, 0)} className="ml-2 text-xs underline">Clear</button>
+                  {item.updatedAt && <FeedbackRelink key={item.updatedAt} client={client} source={item.animeId} title={item.title}
+                    direction={item.direction} disabled={busy} onError={onError} onSave={target => void moveTitleFeedback(item, target)} />}
                 </li>;
               })}
             </ul>
