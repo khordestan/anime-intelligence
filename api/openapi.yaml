@@ -1185,7 +1185,7 @@ paths:
   /api/v1/recommendations/discovery/feedback/{id}/relink:
     post:
       summary: Move the verified owner's reviewed reaction to another active title
-      description: Keeps the original reaction and timestamp. A destination with existing feedback from the same owner blocks correction.
+      description: Moves the source with its timestamp to an empty destination. An explicitly reviewed matching destination reaction can be kept while removing the duplicate source.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -1204,8 +1204,12 @@ paths:
                 targetAnimeId: { type: string, format: uuid }
                 direction: { type: integer, enum: [-1, 1] }
                 expectedUpdatedAt: { type: string, format: date-time }
+                expectedMatchingTargetUpdatedAt:
+                  type: string
+                  format: date-time
+                  description: Timestamp of the reviewed matching destination reaction to keep. Omit to move to an empty destination.
       responses:
-        "204": { description: Reaction moved }
+        "204": { description: Reaction moved or matching duplicate removed }
         "400": { description: Invalid title or review fields }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }

@@ -38,9 +38,13 @@ func TestReviewedDiscoveryFeedbackCorrectionPreservesOwnerAndTimestamp(t *testin
 		t.Fatalf("review metadata: %+v %v", page, err)
 	}
 	router := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
-	call := func(token string, stamp time.Time, expected int) {
+	call := func(token string, stamp time.Time, expected int, targetStamp ...time.Time) {
 		t.Helper()
-		body, err := json.Marshal(map[string]any{"targetAnimeId": target, "direction": -1, "expectedUpdatedAt": stamp})
+		fields := map[string]any{"targetAnimeId": target, "direction": -1, "expectedUpdatedAt": stamp}
+		if len(targetStamp) > 0 {
+			fields["expectedMatchingTargetUpdatedAt"] = targetStamp[0]
+		}
+		body, err := json.Marshal(fields)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,6 +67,17 @@ func TestReviewedDiscoveryFeedbackCorrectionPreservesOwnerAndTimestamp(t *testin
 	page, err = repo.DiscoveryTitleFeedback(ctx, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].AnimeID != target || page.Items[0].Direction != -1 || !page.Items[0].UpdatedAt.Equal(original) {
 		t.Fatalf("correction changed reviewed reaction: %+v %v", page, err)
+	}
+	newer := original.Add(time.Hour)
+	queueExec(t, admin, "INSERT INTO discovery_title_feedback(user_id,anime_id,direction,updated_at) VALUES($1,$2,-1,$3)", owner.User.ID, source, newer)
+	call(owner.Token, newer, http.StatusConflict)
+	call(owner.Token, newer, http.StatusConflict, original.Add(time.Second))
+	call(other.Token, newer, http.StatusConflict, original)
+	call(owner.Token, newer, http.StatusNoContent, original)
+	call(owner.Token, newer, http.StatusConflict, original)
+	page, err = repo.DiscoveryTitleFeedback(ctx, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].AnimeID != target || page.Items[0].Direction != -1 || !page.Items[0].UpdatedAt.Equal(original) {
+		t.Fatalf("deduplication changed the retained reaction: %+v %v", page, err)
 	}
 	others, err := db.Repository(other.Token).DiscoveryTitleFeedback(ctx, "")
 	if err != nil || len(others.Items) != 1 || others.Items[0].AnimeID != target || others.Items[0].Direction != 1 {

@@ -259,7 +259,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
     }
   }
 
-  async function moveTitleFeedback(item: SavedFeedback, target: RecommendationTarget) {
+  async function moveTitleFeedback(item: SavedFeedback, target: RecommendationTarget, expectedMatchingTargetUpdatedAt?: string) {
     if (!item.updatedAt || busy) return;
     const current = ++revision.current;
     setBusy(true);
@@ -269,7 +269,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       await client.request("/recommendations/discovery/feedback/" + encodeURIComponent(item.animeId) + "/relink", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: target.id, direction: item.direction, expectedUpdatedAt: item.updatedAt }),
+        body: JSON.stringify({ targetAnimeId: target.id, direction: item.direction, expectedUpdatedAt: item.updatedAt, expectedMatchingTargetUpdatedAt }),
       });
       if (!alive.current || current !== revision.current) return;
       saved = true;
@@ -285,11 +285,11 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
         setSavedFeedback(page);
         setMatches(matches.items);
         setProfile(matches.profile ?? []);
-        setMessage("Discovery feedback moved.");
+        setMessage(expectedMatchingTargetUpdatedAt ? "Duplicate Discovery feedback removed." : "Discovery feedback moved.");
       }
     } catch (error) {
       if (alive.current && current === revision.current) {
-        setMessage(saved ? "Discovery feedback moved. Reopen saved feedback to refresh the list."
+        setMessage(saved ? "Discovery feedback updated. Reopen saved feedback to refresh the list."
           : error instanceof ApiError && error.status === 409 ? "The feedback or destination changed. Review the current entries again."
           : "Could not move Discovery feedback. Try again.");
         onError(error);
@@ -483,7 +483,8 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
                   <button type="button" disabled={busy} aria-label={"Clear feedback for " + item.title}
                     onClick={() => void setTitleFeedback(item, 0)} className="ml-2 text-xs underline">Clear</button>
                   {item.updatedAt && <RecommendationTitleRelink key={item.updatedAt} client={client} source={item.animeId} title={item.title}
-                    direction={item.direction} disabled={busy} onError={onError} onSave={target => void moveTitleFeedback(item, target)} />}
+                    direction={item.direction} savedReactions={savedFeedback.items} disabled={busy} onError={onError}
+                    onSave={(target, targetTimestamp) => void moveTitleFeedback(item, target, targetTimestamp)} />}
                 </li>;
               })}
             </ul>

@@ -58,12 +58,29 @@ func (r *Repository) SetDiscoveryTitleFeedback(ctx context.Context, animeID stri
 }
 
 // RelinkDiscoveryTitleFeedback moves an existing reviewed reaction without changing its recency.
-func (r *Repository) RelinkDiscoveryTitleFeedback(ctx context.Context, source, target string, direction int, expected time.Time) (bool, error) {
+func (r *Repository) RelinkDiscoveryTitleFeedback(ctx context.Context, source, target string, direction int, expected time.Time, expectedTarget *time.Time) (bool, error) {
 	tx, owner, err := r.db.productTx(ctx, r.token)
 	if err != nil {
 		return false, err
 	}
 	defer rollback(tx)
+	if expectedTarget != nil {
+		// Lock both reviewed rows by title ID so reciprocal corrections take
+		// locks in the same order. Keep the destination reaction as saved.
+		tag, err := tx.Exec(ctx, `WITH reviewed AS MATERIALIZED (
+			SELECT anime_id FROM discovery_title_feedback
+			WHERE user_id=$1 AND direction=$4 AND $2::uuid<>$3::uuid
+			  AND ((anime_id=$2 AND updated_at=$5) OR (anime_id=$3 AND updated_at=$6))
+			ORDER BY anime_id FOR UPDATE
+		)
+		DELETE FROM discovery_title_feedback
+		WHERE user_id=$1 AND anime_id=$2 AND (SELECT count(*) FROM reviewed)=2`,
+			owner.ID, source, target, direction, expected, *expectedTarget)
+		if err != nil || tag.RowsAffected() != 1 {
+			return false, err
+		}
+		return true, tx.Commit(ctx)
+	}
 	tag, err := tx.Exec(ctx, `UPDATE discovery_title_feedback f SET anime_id=$3
 		WHERE f.user_id=$1 AND f.anime_id=$2 AND f.direction=$4 AND f.updated_at=$5
 		  AND $2<>$3 AND EXISTS (SELECT 1 FROM anime WHERE id=$3)
