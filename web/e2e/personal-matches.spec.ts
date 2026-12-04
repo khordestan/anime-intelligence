@@ -299,7 +299,7 @@ test("saved Discovery feedback moves only after the owner reviews a destination"
   await review.getByRole("textbox", { name: "Find the intended title" }).fill("Synthetic corrected");
   await review.getByRole("button", { name: "Search titles" }).click();
   await review.getByRole("button", { name: "Synthetic corrected title · TV" }).click();
-  await expect(review.getByText("Move the reaction More like this from Synthetic account match to Synthetic corrected title.")).toBeVisible();
+  await expect(review.getByText("Move More like this from Synthetic account match to Synthetic corrected title.")).toBeVisible();
   const moves = () => api.calls.filter(call => call.path.endsWith("/relink"));
   expect(moves()).toHaveLength(0);
   await review.getByRole("button", { name: "Move feedback", exact: true }).click();
