@@ -11,16 +11,18 @@ func relinkDiscoveryFeedback(db *postgres.DB) func(http.ResponseWriter, *http.Re
 	return func(w http.ResponseWriter, r *http.Request, token string, _ postgres.User) {
 		source := r.PathValue("id")
 		var body struct {
-			TargetAnimeID     string    `json:"targetAnimeId"`
-			Direction         int       `json:"direction"`
-			ExpectedUpdatedAt time.Time `json:"expectedUpdatedAt"`
+			TargetAnimeID                   string     `json:"targetAnimeId"`
+			Direction                       int        `json:"direction"`
+			ExpectedUpdatedAt               time.Time  `json:"expectedUpdatedAt"`
+			ExpectedMatchingTargetUpdatedAt *time.Time `json:"expectedMatchingTargetUpdatedAt"`
 		}
 		if !validSessionID(source) || decodeAuth(w, r, &body) != nil || !validSessionID(body.TargetAnimeID) ||
-			(body.Direction != -1 && body.Direction != 1) || body.ExpectedUpdatedAt.IsZero() {
+			(body.Direction != -1 && body.Direction != 1) || body.ExpectedUpdatedAt.IsZero() ||
+			(body.ExpectedMatchingTargetUpdatedAt != nil && body.ExpectedMatchingTargetUpdatedAt.IsZero()) {
 			authError(w, http.StatusBadRequest, "invalid_feedback_relink")
 			return
 		}
-		moved, err := db.Repository(token).RelinkDiscoveryTitleFeedback(r.Context(), source, body.TargetAnimeID, body.Direction, body.ExpectedUpdatedAt)
+		moved, err := db.Repository(token).RelinkDiscoveryTitleFeedback(r.Context(), source, body.TargetAnimeID, body.Direction, body.ExpectedUpdatedAt, body.ExpectedMatchingTargetUpdatedAt)
 		if err != nil {
 			matchError(w, err)
 			return

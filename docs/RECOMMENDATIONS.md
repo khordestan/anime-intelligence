@@ -82,3 +82,5 @@ For each Personal Match case, add explicitly reviewed negative candidate IDs und
 In **Your feature preferences**, expand **Recent ratings behind** a feature to see up to three of your own series ratings behind its inferred signal. The sample is ordered by rating recency and drawn from the same eligible observations as the displayed supporting count. A neutral series rating does not contribute. The list represents examples from the inference, and a declared preference can take precedence for ranking.
 
 In **Library summary**, open **Load monthly viewing history** to see completed viewing passes grouped by their UTC archive month. The view covers the current and previous eleven months. Each month shows how many archived passes included a series rating and their average. The dates describe archive actions when a rewatch started.
+
+When both saved Discovery reactions match, load both entries in **Manage title feedback**, select **Correct title** on the duplicate, and choose **Keep destination feedback**. This keeps the destination reaction and its original timestamp. If either reviewed reaction changes, reopen the list before confirming again.
