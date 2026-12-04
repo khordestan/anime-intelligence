@@ -5,8 +5,9 @@ import { ApiClient, ApiError } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function ViewingRelink({ status, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, seasonRating, disabled, onSaved, onError }: {
-  status: "PLANNING" | "WATCHING" | "REWATCH";
+export default function ViewingRelink({ status, hasArchive, client, entryId, animeId, trackedAnimeIds, title, updatedAt, hasProgress, storedEpisodeTotal, seriesRating, seasonRating, disabled, onSaved, onError }: {
+  status: "PLANNING" | "WATCHING" | "REWATCH" | "COMPLETED";
+  hasArchive: boolean;
   client: ApiClient;
   entryId: string;
   animeId: string;
@@ -22,8 +23,7 @@ export default function ViewingRelink({ status, client, entryId, animeId, tracke
   onError: (error: unknown) => void;
 }) {
   const mode = status.toLowerCase();
-  const entryLabel = status === "REWATCH" ? "rewatch" : status === "WATCHING" ? "Watching" : "Planning";
-  const hasArchive = status === "REWATCH";
+  const entryLabel = { PLANNING: "Planning", WATCHING: "Watching", REWATCH: "rewatch", COMPLETED: "completed" }[status];
   const needsProgressApproval = hasProgress || storedEpisodeTotal !== undefined;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
