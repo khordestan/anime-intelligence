@@ -3,7 +3,7 @@ import type { ApiClient } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
-export default function FollowRelink({ client, animeId, title, track, scope, scheduleNotices, disabled, onSave, onError }: {
+export default function FollowRelink({ client, animeId, title, track, scope, scheduleNotices, disabled, lookupDestination, onSave, onError }: {
   client: ApiClient;
   animeId: string;
   title: string;
@@ -11,33 +11,37 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
   scope: "ANIME" | "FRANCHISE";
   scheduleNotices: boolean;
   disabled: boolean;
-  onSave: (targetAnimeId: string) => Promise<void>;
+  lookupDestination: (targetAnimeId: string, signal: AbortSignal) => Promise<{
+    track: string; scope?: "ANIME" | "FRANCHISE"; scheduleNotices?: boolean; createdAt: string;
+  } | null>;
+  onSave: (targetAnimeId: string, keepDestinationCreatedAt?: string) => Promise<void>;
   onError: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Candidate[] | null>(null);
-  const [selected, setSelected] = useState<Candidate | null>(null);
+  const [selected, setSelected] = useState<{ candidate: Candidate; keepDestinationCreatedAt?: string } | null>(null);
   const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState(false);
-  const searchRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => searchRequest.current?.abort(), []);
+  const [checking, setChecking] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const pendingRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => pendingRequest.current?.abort(), []);
 
   function close() {
     setOpen(false);
     setQuery("");
     setResults(null);
     setSelected(null);
-    setSearchError(false);
+    setErrorMessage("");
   }
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled || searchRequest.current || !query.trim()) return;
+    if (disabled || pendingRequest.current || !query.trim()) return;
     const request = new AbortController();
-    searchRequest.current = request;
+    pendingRequest.current = request;
     setSearching(true);
-    setSearchError(false);
+    setErrorMessage("");
     setResults(null);
     setSelected(null);
     try {
@@ -46,13 +50,42 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
       if (!request.signal.aborted) setResults(response.items.filter(item => item.id !== animeId));
     } catch (error) {
       if (!request.signal.aborted) {
-        setSearchError(true);
+        setErrorMessage("Could not search the catalog. Try again.");
         onError(error);
       }
     } finally {
       if (!request.signal.aborted) {
-        searchRequest.current = null;
+        pendingRequest.current = null;
         setSearching(false);
+      }
+    }
+  }
+
+  async function review(candidate: Candidate) {
+    if (disabled || pendingRequest.current) return;
+    const request = new AbortController();
+    pendingRequest.current = request;
+    setChecking(true);
+    setSelected(null);
+    setErrorMessage("");
+    try {
+      const destination = await lookupDestination(candidate.id, request.signal);
+      if (request.signal.aborted) return;
+      if (destination && (!destination.createdAt || destination.track !== track ||
+        (destination.scope ?? "ANIME") !== scope || (destination.scheduleNotices ?? false) !== scheduleNotices)) {
+        setErrorMessage("The destination already has a follow with different settings. Review its settings before moving this follow.");
+        return;
+      }
+      setSelected({ candidate, keepDestinationCreatedAt: destination?.createdAt });
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setErrorMessage("Could not check the destination follow. Try again.");
+        onError(error);
+      }
+    } finally {
+      if (!request.signal.aborted) {
+        pendingRequest.current = null;
+        setChecking(false);
       }
     }
   }
@@ -69,19 +102,20 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
             setQuery(event.target.value);
             setSelected(null);
             setResults(null);
-          }} disabled={disabled || searching} maxLength={120} className="rounded-lg border border-white/10 bg-slate-900 p-2" />
+          }} disabled={disabled || searching || checking} maxLength={120} className="rounded-lg border border-white/10 bg-slate-900 p-2" />
         </label>
-        <button type="submit" disabled={disabled || searching || !query.trim()} className="p-2 text-violet-200 underline disabled:opacity-50">
+        <button type="submit" disabled={disabled || searching || checking || !query.trim()} className="p-2 text-violet-200 underline disabled:opacity-50">
           {searching ? "Searching…" : "Search catalog"}
         </button>
       </form>
-      {searchError && <p role="alert">Could not search the catalog. Try again.</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {checking && <p role="status">Checking destination follow…</p>}
       {results?.length === 0 && <p role="status">No other matching titles.</p>}
       {results && results.length > 0 && (
         <ul aria-label="Matching titles" className="space-y-2">
           {results.map(item => (
             <li key={item.id}>
-              <button type="button" aria-pressed={selected?.id === item.id} disabled={disabled} onClick={() => setSelected(item)}
+              <button type="button" aria-pressed={selected?.candidate.id === item.id} disabled={disabled || searching || checking} onClick={() => void review(item)}
                 className="rounded-lg border border-white/10 p-2 text-left aria-pressed:border-violet-300 disabled:opacity-50">
                 {item.title}{item.releaseYear ? ` (${item.releaseYear})` : ""}{item.mediaType ? ` · ${item.mediaType}` : ""}
               </button>
@@ -91,13 +125,16 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
       )}
       {selected && (
         <div className="space-y-2">
-          <p>Move the follow from <strong>{title}</strong> to <strong>{selected.title}</strong>.</p>
-          <p>Keep {scope === "FRANCHISE" ? "all linked seasons" : "this season"}, {track === "ALL" ? "all tracks" : track}, and schedule notices {scheduleNotices ? "on" : "off"}. New alert eligibility starts when you move the follow.</p>
-          <button type="button" disabled={disabled} onClick={() => void onSave(selected.id)}
-            className="text-violet-200 underline disabled:opacity-50">Move follow</button>
+          {selected.keepDestinationCreatedAt
+            ? <p>Keep the existing follow for <strong>{selected.candidate.title}</strong> and remove the follow for <strong>{title}</strong>.</p>
+            : <p>Move the follow from <strong>{title}</strong> to <strong>{selected.candidate.title}</strong>.</p>}
+          <p>Keep {scope === "FRANCHISE" ? "all linked seasons" : "this season"}, {track === "ALL" ? "all tracks" : track}, and schedule notices {scheduleNotices ? "on" : "off"}.
+            {selected.keepDestinationCreatedAt ? " The destination keeps its current notification eligibility." : " New alert eligibility starts when you move the follow."}</p>
+          <button type="button" disabled={disabled} onClick={() => void onSave(selected.candidate.id, selected.keepDestinationCreatedAt)}
+            className="text-violet-200 underline disabled:opacity-50">{selected.keepDestinationCreatedAt ? "Keep destination follow" : "Move follow"}</button>
         </div>
       )}
-      <button type="button" disabled={disabled || searching} onClick={close} className="text-slate-300 underline disabled:opacity-50">Cancel correction</button>
+      <button type="button" disabled={disabled || searching || checking} onClick={close} className="text-slate-300 underline disabled:opacity-50">Cancel correction</button>
     </section>
   );
 }

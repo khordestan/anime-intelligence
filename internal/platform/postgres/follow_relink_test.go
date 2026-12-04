@@ -9,12 +9,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
 )
 
 func TestVerifiedOwnerCanCorrectReviewedReleaseFollow(t *testing.T) {
-	db, _, _, _ := testDB(t)
+	db, admin, _, _ := testDB(t)
 	ctx := context.Background()
 	const source = "10000000-0000-4000-8000-000000000001"
 	const target = "10000000-0000-4000-8000-000000000002"
@@ -38,12 +39,16 @@ func TestVerifiedOwnerCanCorrectReviewedReleaseFollow(t *testing.T) {
 		t.Fatalf("read source follow: %v %v", found, err)
 	}
 	router := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
-	call := func(token, track string, expected int) {
+	call := func(token, track string, expected int, destinationVersion ...time.Time) {
 		t.Helper()
-		body, err := json.Marshal(map[string]any{
+		payload := map[string]any{
 			"targetAnimeId": target, "expectedCreatedAt": follow.CreatedAt,
 			"track": track, "scope": follow.Scope, "scheduleNotices": follow.ScheduleNotices,
-		})
+		}
+		if len(destinationVersion) > 0 {
+			payload["keepDestinationCreatedAt"] = destinationVersion[0]
+		}
+		body, err := json.Marshal(payload)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,4 +80,39 @@ func TestVerifiedOwnerCanCorrectReviewedReleaseFollow(t *testing.T) {
 	if _, found, err := repo.FollowForTitle(ctx, source); err != nil || found {
 		t.Fatalf("source follow remains: %v %v", found, err)
 	}
+	if ok, err := repo.FollowWithSettings(ctx, source, "DUB", "FRANCHISE", &optIn); err != nil || !ok {
+		t.Fatalf("restore source follow: %t %v", ok, err)
+	}
+	follow, found, err = repo.FollowForTitle(ctx, source)
+	if err != nil || !found {
+		t.Fatalf("read restored source follow: %t %v", found, err)
+	}
+	call(owner.Token, follow.Track, http.StatusConflict)
+	call(owner.Token, follow.Track, http.StatusConflict, moved.CreatedAt.Add(-time.Second))
+	optOut := false
+	if ok, err := repo.FollowWithSettings(ctx, target, "DUB", "FRANCHISE", &optOut); err != nil || !ok {
+		t.Fatalf("change destination consent: %t %v", ok, err)
+	}
+	call(owner.Token, follow.Track, http.StatusConflict, moved.CreatedAt)
+	if ok, err := repo.FollowWithSettings(ctx, target, "DUB", "FRANCHISE", &optIn); err != nil || !ok {
+		t.Fatalf("restore destination consent: %t %v", ok, err)
+	}
+	destinationRow := func() string {
+		t.Helper()
+		var row string
+		err := admin.QueryRow(ctx, "SELECT to_jsonb(f)::text FROM user_follows f WHERE user_id=$1 AND anime_id=$2", owner.User.ID, target).Scan(&row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	original := destinationRow()
+	call(owner.Token, follow.Track, http.StatusNoContent, moved.CreatedAt)
+	if destinationRow() != original {
+		t.Fatal("reconciliation changed the destination follow")
+	}
+	if _, found, err := repo.FollowForTitle(ctx, source); err != nil || found {
+		t.Fatalf("reconciled source follow remains: %t %v", found, err)
+	}
+
 }

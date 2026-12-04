@@ -18,10 +18,10 @@ function followPath(cursor: string) {
   return "/follows?limit=50" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
 }
 
-async function followForTitle(client: ApiClient, id: string) {
+async function followForTitle(client: ApiClient, id: string, signal?: AbortSignal) {
   if (!id) return null;
   try {
-    return await client.request<Follow>("/follows/" + encodeURIComponent(id));
+    return await client.request<Follow>("/follows/" + encodeURIComponent(id), { signal });
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
@@ -272,8 +272,10 @@ export default function ReleaseAlerts({ client, library, onError }: {
                 key={JSON.stringify([follow.createdAt, follow.track, follow.scope, follow.scheduleNotices])}
                 client={client} animeId={id} title={title} track={follow.track} scope={follow.scope ?? "ANIME"}
                 scheduleNotices={follow.scheduleNotices ?? false} disabled={busy} onError={onError}
-                onSave={targetAnimeId => mutate("/follows/" + id + "/relink", "POST", {
+                lookupDestination={(targetAnimeId, signal) => followForTitle(client, targetAnimeId, signal)}
+                onSave={(targetAnimeId, keepDestinationCreatedAt) => mutate("/follows/" + id + "/relink", "POST", {
                   targetAnimeId, expectedCreatedAt: follow.createdAt, track: follow.track,
+                  ...(keepDestinationCreatedAt ? { keepDestinationCreatedAt } : {}),
                   scope: follow.scope ?? "ANIME", scheduleNotices: follow.scheduleNotices ?? false,
                 }, id, true)} />}
             </li>;
