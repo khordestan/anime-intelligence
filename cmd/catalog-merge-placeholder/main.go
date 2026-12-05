@@ -26,6 +26,8 @@ func run() error {
 	survivor := flag.String("survivor", "", "canonical survivor UUID")
 	reference := flag.String("reference", "", "public review reference")
 	apply := flag.Bool("apply", false, "apply the reviewed merge")
+	retainRedirects := flag.Bool("retain-redirects", false, "review an otherwise unused duplicate with prior placeholder redirects")
+	expectedRedirectDigest := flag.String("expected-redirect-digest", "", "redirect digest from preview")
 	metadata := flag.Bool("retain-metadata", false, "review transfer of one matching approved observation")
 	announcement := flag.Bool("retain-announcement", false, "review an announced metadata observation and its original season event")
 	cancellation := flag.Bool("retain-corrected-cancellation", false, "review metadata and the original cancellation and correction events")
@@ -70,7 +72,9 @@ func run() error {
 	metadataReview := metadataModes > 0
 	relationReview := *sideStory || *sideStories || *incomingSideStories
 	dsn := os.Getenv("CATALOG_PLACEHOLDER_MERGE_DATABASE_URL")
-	if flag.NArg() != 0 || dsn == "" || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
+	if flag.NArg() != 0 || dsn == "" ||
+		(*retainRedirects && (metadataReview || relationReview || schedule || *primaryMetadata)) ||
+		(!*retainRedirects && *expectedRedirectDigest != "") || (*retainRedirects && *apply && *expectedRedirectDigest == "") || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
 		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories) || *metadataPredictions)) ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!relationReview && *expectedRelationDigest != "") || (relationReview && *apply && *expectedRelationDigest == "") {
 		return errMergeInputs
@@ -91,13 +95,18 @@ func run() error {
 		ids = []pgtype.UUID{}
 	}
 	var found []pgtype.UUID
-	var observationDigest, relationDigest, scheduleDigest string
+	var observationDigest, relationDigest, scheduleDigest, redirectDigest string
 	var relationID, archivedRelationID, scheduleID *string
-	var relationIDs, scheduleIDs []pgtype.UUID
+	var relationIDs, scheduleIDs, redirectIDs []pgtype.UUID
 	var eventID, reviewedField *string
 	var reviewedFields []string
 	var eventIDs []pgtype.UUID
-	if *reviewedChoices {
+	if *retainRedirects {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,redirect_ids,redirect_digest FROM public.review_catalog_redirected_placeholder_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedRedirectDigest, *reference, *apply).Scan(&found, &redirectIDs, &redirectDigest); err != nil {
+			return err
+		}
+	} else if *reviewedChoices {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,observation_digest,reviewed_fields FROM public.review_catalog_field_choices_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest, &reviewedFields); err != nil {
 			return err
@@ -200,7 +209,9 @@ func run() error {
 		ReviewedField      *string       `json:"reviewedField,omitempty"`
 		ReviewedFields     []string      `json:"reviewedFields,omitempty"`
 		RelationIDs        []pgtype.UUID `json:"relationIds,omitempty"`
-	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs, reviewedField, reviewedFields, relationIDs})
+		RedirectIDs        []pgtype.UUID `json:"redirectIds,omitempty"`
+		RedirectDigest     string        `json:"redirectDigest,omitempty"`
+	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs, reviewedField, reviewedFields, relationIDs, redirectIDs, redirectDigest})
 }
 
 // reviewError returns fixed text. PostgreSQL errors can contain row contents,
@@ -231,7 +242,7 @@ func reviewError(err error) string {
 			case "provider identity slots overlap":
 				return "Both titles have a mapping for the same provider. Resolve the mapping conflict before merging."
 			case "metadata observation changed since review", "metadata or relation changed since review",
-				"prediction changed since review", "provider mappings changed since review", "relation changed since review":
+				"prediction changed since review", "provider mappings changed since review", "relation changed since review", "redirects changed since review":
 				return "The reviewed catalog data changed. Run a fresh preview before applying."
 			case "merge differs from recorded review", "merge differs from recorded metadata review",
 				"merge differs from recorded prediction review", "merge differs from recorded relation review":
@@ -239,7 +250,7 @@ func reviewError(err error) string {
 			case "merge requires two active canonical titles":
 				return "Select two active canonical titles."
 			case "metadata merge requires matching public title fields", "prediction merge requires matching public title fields",
-				"side story merge requires matching public title fields":
+				"side story merge requires matching public title fields", "redirected placeholder merge requires matching public title fields":
 				return "The public title fields differ. Review the titles before merging."
 			}
 		}

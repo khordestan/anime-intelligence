@@ -111,6 +111,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed canonical merge preserving primary metadata and provider-backed side-story claims in both directions in one transaction
 - [x] Preview dependency checks for claimed side-story merges, including private records and published events, with redacted operator diagnostics
 - [x] Read-only canonical merge inventory for current and previously retained release events by kind
+- [x] Reviewed retargeting of earlier unused placeholder redirects with preserved audit and direct public resolution
 - [ ] Canonical entity merges with dependent-data correction/retraction
 - [x] Reviewed offline observation ingestion with evidence/confidence and conservative non-spoiler series scope
 - [ ] Real evidence corpus and broader reviewed scope coverage
