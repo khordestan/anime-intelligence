@@ -51,3 +51,5 @@ GRANT EXECUTE ON FUNCTION review_catalog_bidirectional_side_stories_merge(uuid, 
   TO anime_catalog_merge_reviewer;
 GRANT EXECUTE ON FUNCTION review_catalog_claimed_side_story_merge(uuid, uuid, uuid[], text, text, boolean, text)
   TO anime_catalog_merge_reviewer;
+GRANT EXECUTE ON FUNCTION review_catalog_redirected_placeholder_merge(uuid, uuid, uuid[], text, text, boolean)
+  TO anime_catalog_merge_reviewer;
