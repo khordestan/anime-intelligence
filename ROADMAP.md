@@ -110,7 +110,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Aggregate canonical merge review for conflicting follow scopes, release tracks, and schedule-notice consent
 - [x] Reviewed canonical merge preserving primary metadata and provider-backed side-story claims in both directions in one transaction
 - [x] Preview dependency checks for claimed side-story merges, including private records and published events, with redacted operator diagnostics
-- [x] Read-only canonical merge inventory for current and previously retained release events by kind
+- [x] Read-only canonical merge inventory for current and previously retained release events, including conflicts between published releases and latest confirmations
 - [x] Reviewed retargeting of earlier unused placeholder redirects with preserved audit and direct public resolution
 - [x] Reviewed retargeting with a compatible primary metadata observation and earlier metadata-only redirects
 - [ ] Canonical entity merges with dependent-data correction/retraction

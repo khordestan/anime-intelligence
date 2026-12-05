@@ -124,12 +124,18 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 			CASE WHEN anime_id=$1 THEN 'synthetic-merge-provider' ELSE 'synthetic-other-provider' END
 		)`, a, b)
 
+	queueExec(t, owner, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at) VALUES
+		('synthetic-revised-confirmation','EPISODE_RELEASED','ANIME',$1,'{"number":1,"track":"SUB"}','2025-01-02'),
+		('synthetic-missing-confirmation','EPISODE_RELEASED','ANIME',$1,'{"number":3,"track":"SUB"}','2025-01-07'),
+		('synthetic-current-confirmation','EPISODE_RELEASED','ANIME',$2,'{"number":2,"track":"DUB"}','2025-01-06'),
+		('synthetic-legacy-confirmation','EPISODE_RELEASED','ANIME',$2,'{"number":"legacy","track":"DUB"}','2025-01-06')`, a, b)
+
 	report, err := catalogidentity.InspectMergeImpact(ctx, owner, from, to)
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectedEvents := []catalogidentity.MergeImpactReleaseEvent{
-		{Kind: "EPISODE_RELEASED", SourceDirect: 1},
+		{Kind: "EPISODE_RELEASED", SourceDirect: 3, TargetDirect: 2},
 		{Kind: "TITLE_CANCELLATION_CORRECTED", TargetDirect: 1},
 		{Kind: "TITLE_CANCELLED", TargetRetained: 1},
 	}
@@ -143,7 +149,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for dependency, expected := range map[string][2]int64{
 		"public.user_anime.anime_id": {1, 1}, "public.user_follows.anime_id": {2, 2},
 		"public.anime_relations.source_anime_id": {4, 2}, "public.anime_relations.target_anime_id": {1, 3},
-		"public.domain_events.aggregate_id (ANIME)": {1, 1}, "public.notifications.event_id": {1, 0},
+		"public.domain_events.aggregate_id (ANIME)": {3, 3}, "public.notifications.event_id": {1, 0},
 		"public.catalog_base_metadata (provider relation claim)": {2, 1},
 		"public.discovery_title_feedback.anime_id":               {2, 2}, "public.personal_match_dismissals.anime_id": {2, 1},
 	} {
@@ -161,6 +167,8 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 		}
 	}
 	for _, kind := range []string{
+		"published_releases_with_revised_confirmation",
+		"published_releases_without_latest_confirmation",
 		"owners_with_conflicting_follow_track",
 		"owners_with_conflicting_follow_schedule_consent",
 		"owners_with_different_follow_scopes",
