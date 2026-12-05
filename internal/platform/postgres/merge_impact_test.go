@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,6 +78,16 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	queueExec(t, owner, `INSERT INTO notifications(user_id,event_id,title,body)
 		VALUES($1,'30000000-0000-4000-8000-000000000010','Synthetic notice','Synthetic watch history')`, session.User.ID)
 
+	const previous = "30000000-0000-4000-8000-000000000011"
+	const originalCancellation = "30000000-0000-4000-8000-000000000012"
+	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload) VALUES
+		($1,'synthetic-original-cancellation','TITLE_CANCELLED','ANIME',$2,'{"reviewNote":"Synthetic release payload"}'),
+		(gen_random_uuid(),'synthetic-current-correction','TITLE_CANCELLATION_CORRECTED','ANIME',$3,'{}'),
+		(gen_random_uuid(),'synthetic-unreviewed-old-event','SEASON_ANNOUNCED','ANIME',$2,'{}')`, originalCancellation, previous, b)
+	queueExec(t, owner, `INSERT INTO anime_redirects(retired_id,anime_id,transferred_mapping_ids,review_reference,
+		metadata_digest,retained_cancellation_event_id)
+		VALUES($1,$2,ARRAY[]::uuid[],'Synthetic release review',repeat('a',64),$3)`, previous, b, originalCancellation)
+
 	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name)
 		VALUES ('synthetic-merge-provider','Synthetic merge provider'), ('synthetic-other-provider','Synthetic other provider')`)
 	queueExec(t, owner, `INSERT INTO anime_external_ids(anime_id,provider,external_id)
@@ -117,6 +128,14 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	expectedEvents := []catalogidentity.MergeImpactReleaseEvent{
+		{Kind: "EPISODE_RELEASED", SourceDirect: 1},
+		{Kind: "TITLE_CANCELLATION_CORRECTED", TargetDirect: 1},
+		{Kind: "TITLE_CANCELLED", TargetRetained: 1},
+	}
+	if !slices.Equal(report.ReleaseEvents, expectedEvents) {
+		t.Fatalf("release effects: got %+v, want %+v", report.ReleaseEvents, expectedEvents)
+	}
 	counts := map[string][2]int64{}
 	for _, item := range report.References {
 		counts[item.Dependency] = [2]int64{item.Source, item.Target}
@@ -124,7 +143,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	for dependency, expected := range map[string][2]int64{
 		"public.user_anime.anime_id": {1, 1}, "public.user_follows.anime_id": {2, 2},
 		"public.anime_relations.source_anime_id": {4, 2}, "public.anime_relations.target_anime_id": {1, 3},
-		"public.domain_events.aggregate_id (ANIME)": {1, 0}, "public.notifications.event_id": {1, 0},
+		"public.domain_events.aggregate_id (ANIME)": {1, 1}, "public.notifications.event_id": {1, 0},
 		"public.catalog_base_metadata (provider relation claim)": {2, 1},
 		"public.discovery_title_feedback.anime_id":               {2, 2}, "public.personal_match_dismissals.anime_id": {2, 1},
 	} {
@@ -203,7 +222,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{session.User.ID, session.User.Email, matching.User.ID, matching.User.Email, "Synthetic watch history", "Synthetic source note", "Synthetic target note"} {
+	for _, private := range []string{session.User.ID, session.User.Email, matching.User.ID, matching.User.Email, "Synthetic watch history", "Synthetic release payload", originalCancellation, previous, "Synthetic source note", "Synthetic target note"} {
 		if strings.Contains(string(serialized), private) {
 			t.Fatal("aggregate report exposed private data")
 		}
