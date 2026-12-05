@@ -84,6 +84,12 @@ func TestReviewedPlaceholderMergeRetargetsExistingRedirects(t *testing.T) {
 	if replayed, _, err := review(intermediate, replacement, digest, true); err != nil || replayed != digest {
 		t.Fatalf("prior retarget replay: %q %v", replayed, err)
 	}
+	var originalReplay []string
+	if err := reviewer.QueryRow(ctx, `SELECT ARRAY(SELECT unnest(public.review_catalog_placeholder_merge(
+		$1,$2,ARRAY[$3::text::uuid],'https://example.test/first-review',true))::text)`,
+		original, intermediate, mapping).Scan(&originalReplay); err != nil || !slices.Equal(originalReplay, []string{mapping}) {
+		t.Fatalf("original placeholder review replay: %v %v", originalReplay, err)
+	}
 	for _, old := range []string{original, intermediate, replacement} {
 		anime, found, err := db.Repository("").GetAnime(ctx, old)
 		if err != nil || !found || anime.ID != final {

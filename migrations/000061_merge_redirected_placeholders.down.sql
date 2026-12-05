@@ -8,6 +8,14 @@ BEGIN
 END
 $rollback$;
 
+CREATE OR REPLACE FUNCTION review_catalog_placeholder_merge(
+  retired uuid, survivor uuid, expected_mappings uuid[], reference text, apply boolean
+) RETURNS uuid[] LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $review$
+  SELECT review_catalog_retire_title(retired,survivor,expected_mappings,reference,apply,NULL)
+$review$;
+
 DROP FUNCTION review_catalog_redirected_placeholder_merge(uuid, uuid, uuid[], text, text, boolean);
 DROP FUNCTION assert_redirected_placeholder_dependencies(uuid);
 ALTER TABLE anime_redirects DROP COLUMN first_survivor_id,

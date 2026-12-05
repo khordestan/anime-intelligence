@@ -3,6 +3,31 @@ ALTER TABLE anime_redirects ADD COLUMN first_survivor_id uuid,
   ADD COLUMN redirect_digest text CHECK (redirect_digest ~ '^[0-9a-f]{64}$'),
   ADD CHECK ((retargeted_redirect_ids IS NULL) = (redirect_digest IS NULL));
 
+-- Replaying an original placeholder review still validates its original target
+-- and mapping list after the public redirect has been retargeted.
+CREATE OR REPLACE FUNCTION review_catalog_placeholder_merge(
+  retired uuid, survivor uuid, expected_mappings uuid[], reference text, apply boolean
+) RETURNS uuid[] LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $review$
+DECLARE
+  alias anime_redirects%ROWTYPE;
+BEGIN
+  IF NOT has_column_privilege(session_user, 'public.anime_redirects', 'review_reference', 'SELECT') THEN
+    RAISE EXCEPTION 'catalog merge reviewer required' USING ERRCODE='42501';
+  END IF;
+  PERFORM pg_advisory_xact_lock(742019684);
+  SELECT r.* INTO alias FROM anime_redirects r WHERE r.retired_id=retired;
+  IF alias.first_survivor_id IS NOT NULL THEN
+    IF survivor IS DISTINCT FROM alias.first_survivor_id OR alias.redirect_digest IS NOT NULL THEN
+      RAISE EXCEPTION 'merge differs from recorded review';
+    END IF;
+    RETURN review_catalog_retire_title(retired,alias.anime_id,expected_mappings,reference,apply,NULL);
+  END IF;
+  RETURN review_catalog_retire_title(retired,survivor,expected_mappings,reference,apply,NULL);
+END
+$review$;
+
 CREATE FUNCTION assert_redirected_placeholder_dependencies(retired uuid)
 RETURNS void LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
