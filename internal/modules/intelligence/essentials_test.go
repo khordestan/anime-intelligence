@@ -49,6 +49,44 @@ func TestGlobalEssentialsEvaluation(t *testing.T) {
 	}
 }
 
+func TestGlobalEssentialsReportsUnjudgedRanksAcrossBaselines(t *testing.T) {
+	award := EssentialsEvidence{Kind: JuriedAwardWin, PublisherID: "award", SourceURL: "https://award.example/results"}
+	fixture := EssentialsEvaluation{
+		Version: 1,
+		Candidates: []EssentialsCandidate{
+			{AnimeID: "title-only", Title: "A Title"},
+			{AnimeID: "known", Title: "B Title", Evidence: []EssentialsEvidence{award}},
+			{AnimeID: "ranker-only", Title: "Z Title", Evidence: []EssentialsEvidence{award}},
+			{AnimeID: "negative", Title: "C Title"},
+		},
+		Relevant: []string{"known"}, Irrelevant: []string{"negative"},
+	}
+	report, err := EvaluateGlobalEssentials(fixture, 2)
+	want := EssentialsJudgmentCoverage{
+		JudgedCandidates: 2, UnjudgedCandidates: 2, GlobalEssentialsUnjudged: 1, TitleBaselineUnjudged: 1,
+		ReviewCandidateIDs: []string{"ranker-only", "title-only"},
+	}
+	if err != nil || !reflect.DeepEqual(report.JudgmentCoverage, want) {
+		t.Fatalf("coverage: %+v, want %+v (%v)", report.JudgmentCoverage, want, err)
+	}
+
+	fixture.Irrelevant = []string{"negative", "ranker-only", "title-only"}
+	reviewed, err := EvaluateGlobalEssentials(fixture, 2)
+	if err != nil || reviewed.JudgmentCoverage.JudgedCandidates != 4 ||
+		reviewed.JudgmentCoverage.GlobalEssentialsUnjudged != 0 || reviewed.JudgmentCoverage.TitleBaselineUnjudged != 0 ||
+		len(reviewed.JudgmentCoverage.ReviewCandidateIDs) != 0 ||
+		reviewed.GlobalEssentials != report.GlobalEssentials || reviewed.TitleBaseline != report.TitleBaseline {
+		t.Fatalf("reviewed result: %+v (%v)", reviewed, err)
+	}
+
+	for _, invalid := range [][]string{{"known"}, {"unavailable"}, {"negative", "negative"}} {
+		fixture.Irrelevant = invalid
+		if _, err := EvaluateGlobalEssentials(fixture, 2); err == nil {
+			t.Errorf("accepted invalid judgments: %v", invalid)
+		}
+	}
+}
+
 func TestGlobalEssentialsRejectsInvalidEvidence(t *testing.T) {
 	for _, evidence := range []EssentialsEvidence{
 		{Kind: JuriedAwardWin, PublisherID: "org", SourceURL: "http://award.example/results"},
