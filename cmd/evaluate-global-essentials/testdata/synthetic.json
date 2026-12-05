@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "candidates": [
+    {
+      "animeId": "a",
+      "title": "A Title",
+      "evidence": []
+    },
+    {
+      "animeId": "b",
+      "title": "B Title",
+      "evidence": [
+        {
+          "kind": "JURIED_AWARD_WIN",
+          "publisherId": "synthetic-awards",
+          "sourceUrl": "https://awards.example/results"
+        }
+      ]
+    }
+  ],
+  "relevant": [
+    "b"
+  ],
+  "irrelevant": [
+    "a"
+  ],
+  "cohorts": {
+    "Series": [
+      "a"
+    ],
+    "Film": [
+      "b"
+    ]
+  }
+}

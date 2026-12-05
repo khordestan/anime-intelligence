@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "synthetic-discovery",
+      "knownFeatures": [
+        "action",
+        "adventure"
+      ],
+      "feature": "action",
+      "candidates": [
+        {
+          "id": "a",
+          "features": [
+            "action",
+            "adventure"
+          ]
+        },
+        {
+          "id": "b",
+          "features": [
+            "action",
+            "mystery"
+          ]
+        },
+        {
+          "id": "hidden",
+          "features": [
+            "action",
+            "adventure",
+            "mystery"
+          ],
+          "excluded": true
+        }
+      ],
+      "relevant": [
+        "b"
+      ]
+    }
+  ]
+}

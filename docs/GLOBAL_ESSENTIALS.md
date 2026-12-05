@@ -14,28 +14,7 @@ The first baseline favors titles represented in published award and preservation
 ## Reproduce a synthetic evaluation
 
 ```sh
-go run ./cmd/evaluate-global-essentials -k 1 <<'JSON'
-{
-  "version": 1,
-  "candidates": [
-    { "animeId": "a", "title": "A Title", "evidence": [] },
-    {
-      "animeId": "b",
-      "title": "B Title",
-      "evidence": [
-        {
-          "kind": "JURIED_AWARD_WIN",
-          "publisherId": "synthetic-awards",
-          "sourceUrl": "https://awards.example/results"
-        }
-      ]
-    }
-  ],
-  "relevant": ["b"],
-  "irrelevant": ["a"],
-  "cohorts": { "Series": ["a"], "Film": ["b"] }
-}
-JSON
+go run ./cmd/evaluate-global-essentials -k 1 < cmd/evaluate-global-essentials/testdata/synthetic.json
 ```
 
 The report includes the ranked results plus nDCG, fill rate, recall and reciprocal rank at k. The title-ordered baseline ranks the full candidate pool, including unsupported titles. This example gives Global Essentials recall of 1 and title-order recall of 0 at k=1. Bounds are 8 MiB per fixture, 2,000 candidates, 20 evidence records per title and k from 1 to 100.

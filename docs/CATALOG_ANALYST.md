@@ -12,6 +12,8 @@ The dashboard displays the release scope used for each answer. Changing the epis
 
 Run `go run ./cmd/evaluate-catalog-selector < suite.json` with a version 1 suite of cases. Each case supplies a synthetic or approved `id`, `question` and `expectedFields`. An empty expected list means abstain. Optional `modelFields` records a prior model selection for the same question. The report counts exact matches, abstentions and invalid model selections and calculates mean precision and recall. For cases with a model replay, `pairedOutcomes` counts exact matches by both selectors, either selector alone, and neither selector. Empty predictions match empty judgments. Unknown and duplicate model keys count as invalid and score zero. The command reports case IDs and scores without echoing questions or contacting a provider.
 
+Run the synthetic smoke fixture with `go run ./cmd/evaluate-catalog-selector < cmd/evaluate-catalog-selector/testdata/synthetic.json`.
+
 ## Model-assisted field selection
 
 A PostgreSQL operator can set `ANALYST_OPENAI_MODEL` and `ANALYST_OPENAI_API_KEY` together to enable model-assisted topic selection with a model that supports Structured Outputs in the Responses API. Both values are unset by default. The model receives the submitted question, instructions and the allowed field names. The application sends no title IDs, catalog records, account identifiers or library data. The request uses `store: false`. The checkbox in catalog details is off by default and names the destination before submission. [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)

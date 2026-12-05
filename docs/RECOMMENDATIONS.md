@@ -20,6 +20,8 @@ Consistent preference/ranking reads retry at most three times for PostgreSQL ser
 
 Run `go run ./cmd/evaluate-personal-match -k 10 < fixture.json` to compare Personal Match against ascending title order with canonical ID as the tie-breaker. Each case supplies its training ratings, preferences, candidates, optional exclusions, and held-out relevant candidate IDs. Already-rated and explicitly excluded titles cannot appear in either ranking or in the relevance labels. The evaluator uses the same ranking engine and accepts a preselected candidate set, so it measures ranking within that set. Catalog retrieval quality requires a separate evaluation.
 
+Run the synthetic smoke fixture with `go run ./cmd/evaluate-personal-match -k 1 < cmd/evaluate-personal-match/testdata/synthetic.json`.
+
 The output gives recall@k and reciprocal rank@k per case and the mean across cases. Recall divides relevant hits by the number of relevant candidates. Reciprocal rank is the inverse of the first relevant result position within k, or zero if no relevant result appears. Use reviewed or synthetic fixtures without account identifiers or real watch histories.
 
 ```json
@@ -41,6 +43,8 @@ GET /api/v1/recommendations/dismissals lists the verified caller's hidden titles
 ## Evaluate Discovery ranking offline
 
 Run `go run ./cmd/evaluate-discovery -k=10 < suite.json` with a version 1 suite. A case has an `id`, `knownFeatures` from its fixture library, candidate IDs and current eligible positive `features`, and independently judged `relevant` candidate IDs. Set `excluded` on tracked or hidden candidates and supply an optional `feature` to match a Discovery filter. List reviewed negative judgments in optional `irrelevant`. The report counts unjudged returned titles for each ranking at the requested cutoff. Each case lists the unique `reviewCandidateIds` in candidate ID order so reviewers can find them without using their rank positions. Ranking metrics continue to give credit only for confirmed relevant titles.
+
+Run the synthetic smoke fixture with `go run ./cmd/evaluate-discovery -k 1 < cmd/evaluate-discovery/testdata/synthetic.json`.
 
 Coverage ranks all eligible titles by positive feature count. Unfamiliar mode ranks titles by the number of features absent from the fixture library and omits titles with zero unfamiliar features. Both break ties by candidate ID and use the same judged relevant set to compute recall, rank and fill metrics. The report also gives means and case counts for fixtures with and without known library features. A library may contain titles without eligible evidence, so a case without known features can represent an empty library or a populated library without reviewed features. Use synthetic or approved fixtures. Representative evaluation still needs independent held-out judgments and a catalog with enough reviewed coverage.
 
