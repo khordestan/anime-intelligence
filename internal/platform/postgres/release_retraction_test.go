@@ -143,7 +143,9 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 
 	after, err := history.FilterNotificationHistoryByKind(ctx, "", false, "release")
 	if err != nil || len(after.Items) != 1 || after.Items[0].ID != notice.ID || !after.Items[0].Retracted ||
-		after.Items[0].Body != notice.Body || after.Items[0].ReadAt == nil {
+		after.Items[0].Body != notice.Body || after.Items[0].ReadAt == nil ||
+		after.Items[0].Provider != "synthetic-release-retraction" || after.Items[0].RevisedReleaseAt == nil ||
+		!after.Items[0].RevisedReleaseAt.Equal(revised) {
 		t.Fatalf("history changed: %+v %v", after, err)
 	}
 	if page, err := future.NotificationHistory(ctx, ""); err != nil || len(page.Items) != 0 {
@@ -207,7 +209,8 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 	}
 	after, err = history.NotificationHistory(ctx, "")
 	if err != nil || len(after.Items) != 1 || after.Items[0].ID != notice.ID ||
-		!after.Items[0].Retracted || after.Items[0].AnimeID != survivor {
+		!after.Items[0].Retracted || after.Items[0].AnimeID != survivor ||
+		after.Items[0].RevisedReleaseAt == nil || !after.Items[0].RevisedReleaseAt.Equal(revised) {
 		t.Fatalf("notice lost history or redirect: %+v %v", after, err)
 	}
 	schedules, err := db.Repository("").CatalogScheduleHistory(ctx, anime, 101, "SUB", 0)
