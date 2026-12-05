@@ -111,6 +111,8 @@ Reapply the dedicated reviewer grants. Preview with `catalog-merge-placeholder -
 
 Completed email and browser push delivery records remain tied to their original events. Pending delivery blocks the merge. The offline PostgreSQL regression verifies that neither worker claims a preserved event after the merge and that both can still claim a new release on the surviving title.
 
+Migration 000064 adds `-retain-retracted-release` for one episode and track with a reviewed retraction and a revised confirmation from the original approved provider. Review the schedule and event IDs, mapping IDs and schedule digest. Apply with the same mode, `-expected-schedule-digest` and the mapping IDs from preview. Both events keep their original IDs. The schedule moves to the survivor, and old notices stay marked as retracted and resolve through the redirect. Unrelated dependencies, additional published events, and pending deliveries block the merge.
+
 ### Preserve an announced season and its original event
 
 Migration 000048 adds `-retain-announcement` for two identical titles when the retired title has one matching announced metadata observation and its original season event. Both copies of the provider observation and the provider mapping move. The event stays tied to its original title and existing notices continue to resolve through the redirect. The destination must have no metadata authority, schedule, or published events. Any queued delivery for the original event blocks apply.

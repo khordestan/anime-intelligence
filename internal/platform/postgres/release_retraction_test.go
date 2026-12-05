@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 )
 
 func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T) {
@@ -22,7 +25,10 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	const anime = "10000000-0000-4000-8000-000000000001"
+	const anime = "30000000-0000-4000-8000-000000000330"
+	const survivor = "30000000-0000-4000-8000-000000000333"
+	const mapping = "30000000-0000-4000-8000-000000000334"
+	queueExec(t, owner, "INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic duplicate'),($2,'Synthetic duplicate')", anime, survivor)
 	const event = "30000000-0000-4000-8000-000000000331"
 	const revision = "30000000-0000-4000-8000-000000000332"
 	const reference = "https://example.test/review/release-retraction"
@@ -38,8 +44,8 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 	queueExec(t, owner, "UPDATE user_follows SET created_at=$1 WHERE anime_id=$2", released.Add(-time.Hour), anime)
 	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
 		VALUES('synthetic-release-retraction','Synthetic source',true,'https://example.test/policy')`)
-	queueExec(t, owner, `INSERT INTO anime_external_ids(anime_id,provider,external_id)
-		VALUES($1,'synthetic-release-retraction','synthetic-original')`, anime)
+	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($2,$1,'synthetic-release-retraction','synthetic-original')`, anime, mapping)
 	queueExec(t, owner, `INSERT INTO airing_schedule(id,anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id,revision)
 		SELECT rows.id,$1,101,'SUB',rows.released,'RELEASED',d.id,rows.revision
 		FROM data_sources d CROSS JOIN (VALUES
@@ -130,6 +136,55 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 		}
 	}
 
+	merge := func(expected string, apply bool) (string, error) {
+		t.Helper()
+		var digest string
+		var events, schedules []string
+		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,ARRAY(SELECT unnest(event_ids)::text),
+			ARRAY(SELECT unnest(schedule_ids)::text) FROM public.review_catalog_retracted_release_merge(
+				$1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/retracted-release-merge',$5)`,
+			anime, survivor, mapping, expected, apply).Scan(&digest, &events, &schedules)
+		if err == nil && (!slices.Equal(events, []string{event, *applied}) || len(schedules) != 2 || schedules[1] != revision) {
+			t.Fatalf("merge review changed the retained records: %v %v", events, schedules)
+		}
+		return digest, err
+	}
+	if _, err := merge("", false); err == nil || !strings.Contains(err.Error(), "dependent records") {
+		t.Fatalf("private follows did not block merge preview: %v", err)
+	}
+	for _, repo := range []*postgres.Repository{history, future} {
+		if removed, err := repo.Unfollow(ctx, anime); err != nil || !removed {
+			t.Fatalf("reconcile fixture follow: %t %v", removed, err)
+		}
+	}
+	mergeDigest, err := merge("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, `UPDATE airing_schedule SET last_verified_at=$2 WHERE id=$1`, revision, now.Add(time.Second))
+	if _, err := merge(mergeDigest, true); err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("stale merge accepted: %v", err)
+	}
+	mergeDigest, err = merge("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := merge(mergeDigest, true); err != nil || got != mergeDigest {
+			t.Fatalf("merge or replay: %q %v", got, err)
+		}
+	}
+	after, err = history.NotificationHistory(ctx, "")
+	if err != nil || len(after.Items) != 1 || after.Items[0].ID != notice.ID ||
+		!after.Items[0].Retracted || after.Items[0].AnimeID != survivor {
+		t.Fatalf("notice lost history or redirect: %+v %v", after, err)
+	}
+	schedules, err := db.Repository("").CatalogScheduleHistory(ctx, anime, 101, "SUB", 0)
+	if err != nil || len(schedules.Items) != 2 || schedules.Items[0].ReleasedAt == nil ||
+		!schedules.Items[0].ReleasedAt.Equal(revised) {
+		t.Fatalf("schedule history lost the revised confirmation: %+v %v", schedules, err)
+	}
+
 	rollback, err := os.ReadFile("../../../migrations/000063_review_episode_release_retraction.down.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -157,4 +212,8 @@ func TestReleaseRetractionMigrationRollbackAndReapply(t *testing.T) {
 		Scan(&triggers); err != nil || triggers != 3 {
 		t.Fatalf("delivery guards after reapply: %d %v", triggers, err)
 	}
+}
+
+func TestRetractedReleaseMergeMigrationRollbackAndReapply(t *testing.T) {
+	testSideStoryMigrationRollbackAndReapply(t, "000064_retain_retracted_release", "includes_release_retraction")
 }
