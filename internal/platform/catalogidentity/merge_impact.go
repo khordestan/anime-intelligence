@@ -22,12 +22,21 @@ type MergeImpactConflict struct {
 	Count int64  `json:"count"`
 }
 
+type MergeImpactReleaseEvent struct {
+	Kind           string `json:"kind"`
+	SourceDirect   int64  `json:"sourceDirect"`
+	TargetDirect   int64  `json:"targetDirect"`
+	SourceRetained int64  `json:"sourceRetained"`
+	TargetRetained int64  `json:"targetRetained"`
+}
+
 type MergeImpact struct {
-	PublicFacts []MergePublicFact     `json:"publicFacts"`
-	SourceID    pgtype.UUID           `json:"sourceId"`
-	TargetID    pgtype.UUID           `json:"targetId"`
-	References  []MergeImpactCount    `json:"references"`
-	Conflicts   []MergeImpactConflict `json:"conflicts"`
+	ReleaseEvents []MergeImpactReleaseEvent `json:"releaseEvents"`
+	PublicFacts   []MergePublicFact         `json:"publicFacts"`
+	SourceID      pgtype.UUID               `json:"sourceId"`
+	TargetID      pgtype.UUID               `json:"targetId"`
+	References    []MergeImpactCount        `json:"references"`
+	Conflicts     []MergeImpactConflict     `json:"conflicts"`
 }
 
 // InspectMergeImpact runs against an isolated review database using an operator
@@ -121,6 +130,10 @@ func InspectMergeImpact(ctx context.Context, conn *pgx.Conn, source, target pgty
 		}
 		result.Conflicts = append(result.Conflicts, count)
 	}
+	result.ReleaseEvents, err = inspectMergeReleaseEvents(ctx, tx, source, target)
+	if err != nil {
+		return MergeImpact{}, err
+	}
 	result.PublicFacts, err = inspectMergePublicFacts(ctx, tx, source, target)
 	if err != nil {
 		return MergeImpact{}, err
@@ -130,6 +143,48 @@ func InspectMergeImpact(ctx context.Context, conn *pgx.Conn, source, target pgty
 		return MergeImpact{}, err
 	}
 	return result, nil
+}
+
+func inspectMergeReleaseEvents(ctx context.Context, tx pgx.Tx, source, target pgtype.UUID) ([]MergeImpactReleaseEvent, error) {
+	rows, err := tx.Query(ctx, `WITH events AS (
+		SELECT aggregate_id AS title_id, id, event_type, false AS retained
+		FROM public.domain_events
+		WHERE aggregate_type='ANIME' AND aggregate_id IN ($1,$2)
+		UNION
+		SELECT r.anime_id, e.id, e.event_type, true
+		FROM public.anime_redirects r
+		CROSS JOIN LATERAL unnest(
+			COALESCE(r.retained_release_event_ids, ARRAY[r.retained_release_event_id]) ||
+			ARRAY[r.retained_announcement_event_id,r.retained_cancellation_event_id,r.retained_cancellation_correction_id]
+		) event_ids(id)
+		JOIN public.domain_events e ON e.id=event_ids.id AND e.aggregate_type='ANIME' AND e.aggregate_id=r.retired_id
+		WHERE r.anime_id IN ($1,$2)
+	), classified AS (
+		SELECT title_id, retained, CASE WHEN event_type IN (
+			'EPISODE_RELEASED','SEASON_ANNOUNCED','SCHEDULE_CHANGED','EPISODE_DELAY_REPORTED',
+			'TITLE_CANCELLED','TITLE_CANCELLATION_CORRECTED'
+		) THEN event_type ELSE 'OTHER' END AS kind
+		FROM events
+	)
+	SELECT kind,
+		count(*) FILTER (WHERE title_id=$1 AND NOT retained),
+		count(*) FILTER (WHERE title_id=$2 AND NOT retained),
+		count(*) FILTER (WHERE title_id=$1 AND retained),
+		count(*) FILTER (WHERE title_id=$2 AND retained)
+	FROM classified GROUP BY kind ORDER BY kind`, source, target)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []MergeImpactReleaseEvent{}
+	for rows.Next() {
+		var item MergeImpactReleaseEvent
+		if err := rows.Scan(&item.Kind, &item.SourceDirect, &item.TargetDirect, &item.SourceRetained, &item.TargetRetained); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
 }
 
 var mergeIndirectQueries = []struct{ dependency, query string }{
