@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "synthetic-personal-match",
+      "rated": [
+        {
+          "animeId": "training",
+          "score": 5,
+          "features": [
+            {
+              "key": "synthetic.feature",
+              "value": 1,
+              "confidence": 1
+            }
+          ]
+        }
+      ],
+      "candidates": [
+        {
+          "animeId": "other",
+          "title": "A Synthetic Title",
+          "features": [
+            {
+              "key": "synthetic.feature",
+              "value": 0.1,
+              "confidence": 1
+            }
+          ]
+        },
+        {
+          "animeId": "relevant",
+          "title": "B Synthetic Title",
+          "features": [
+            {
+              "key": "synthetic.feature",
+              "value": 1,
+              "confidence": 1
+            }
+          ]
+        }
+      ],
+      "relevant": [
+        "relevant"
+      ],
+      "irrelevant": [
+        "other"
+      ]
+    }
+  ]
+}

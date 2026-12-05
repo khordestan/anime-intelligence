@@ -208,6 +208,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Discovery ranking and result labels for curated features missing from the caller’s library
 - [x] Offline Discovery evaluation of coverage and unfamiliar-feature rankings against held-out judgments, reported by library evidence and with unjudged-result counts
 - [x] Offline Global Essentials evidence and judgment coverage, including cohort diagnostics and a review list across both rankings
+- [x] Reproducible synthetic fixtures checked through the four offline evaluation commands
 - [ ] Reviewed Global Essentials corpus and representative Discovery ranking evaluation
 - [x] Confirmed in-app movie release notices for eligible follows
 - [x] Opt-in in-app notices for reviewed earlier and later schedule moves
