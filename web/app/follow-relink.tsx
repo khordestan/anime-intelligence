@@ -3,6 +3,8 @@ import type { ApiClient } from "../lib/api";
 
 type Candidate = { id: string; title: string; releaseYear?: number; mediaType?: string };
 
+export type ReviewedFollow = { track: string; scope: "ANIME" | "FRANCHISE"; scheduleNotices: boolean; createdAt: string };
+
 export default function FollowRelink({ client, animeId, title, track, scope, scheduleNotices, disabled, lookupDestination, onSave, onError }: {
   client: ApiClient;
   animeId: string;
@@ -14,13 +16,13 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
   lookupDestination: (targetAnimeId: string, signal: AbortSignal) => Promise<{
     track: string; scope?: "ANIME" | "FRANCHISE"; scheduleNotices?: boolean; createdAt: string;
   } | null>;
-  onSave: (targetAnimeId: string, keepDestinationCreatedAt?: string) => Promise<void>;
+  onSave: (targetAnimeId: string, destination?: ReviewedFollow) => Promise<void>;
   onError: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Candidate[] | null>(null);
-  const [selected, setSelected] = useState<{ candidate: Candidate; keepDestinationCreatedAt?: string } | null>(null);
+  const [selected, setSelected] = useState<{ candidate: Candidate; destination?: ReviewedFollow } | null>(null);
   const [searching, setSearching] = useState(false);
   const [checking, setChecking] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -71,12 +73,13 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
     try {
       const destination = await lookupDestination(candidate.id, request.signal);
       if (request.signal.aborted) return;
-      if (destination && (!destination.createdAt || destination.track !== track ||
-        (destination.scope ?? "ANIME") !== scope || (destination.scheduleNotices ?? false) !== scheduleNotices)) {
-        setErrorMessage("The destination already has a follow with different settings. Review its settings before moving this follow.");
+      if (destination && !destination.createdAt) {
+        setErrorMessage("Could not verify when the destination follow was created.");
         return;
       }
-      setSelected({ candidate, keepDestinationCreatedAt: destination?.createdAt });
+      setSelected({ candidate, destination: destination ? {
+        ...destination, scope: destination.scope ?? "ANIME", scheduleNotices: destination.scheduleNotices ?? false,
+      } : undefined });
     } catch (error) {
       if (!request.signal.aborted) {
         setErrorMessage("Could not check the destination follow. Try again.");
@@ -89,6 +92,8 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
       }
     }
   }
+
+  const retained = selected?.destination ?? { scope, track, scheduleNotices };
 
   if (!open) return <button type="button" disabled={disabled} onClick={() => setOpen(true)}
     aria-label={"Correct release follow for " + title} className="text-xs text-violet-200 underline disabled:opacity-50">Correct follow</button>;
@@ -125,13 +130,13 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
       )}
       {selected && (
         <div className="space-y-2">
-          {selected.keepDestinationCreatedAt
+          {selected.destination
             ? <p>Keep the existing follow for <strong>{selected.candidate.title}</strong> and remove the follow for <strong>{title}</strong>.</p>
             : <p>Move the follow from <strong>{title}</strong> to <strong>{selected.candidate.title}</strong>.</p>}
-          <p>Keep {scope === "FRANCHISE" ? "all linked seasons" : "this season"}, {track === "ALL" ? "all tracks" : track}, and schedule notices {scheduleNotices ? "on" : "off"}.
-            {selected.keepDestinationCreatedAt ? " The destination keeps its current notification eligibility." : " New alert eligibility starts when you move the follow."}</p>
-          <button type="button" disabled={disabled} onClick={() => void onSave(selected.candidate.id, selected.keepDestinationCreatedAt)}
-            className="text-violet-200 underline disabled:opacity-50">{selected.keepDestinationCreatedAt ? "Keep destination follow" : "Move follow"}</button>
+          <p>Keep {retained.scope === "FRANCHISE" ? "all linked seasons" : "this season"}, {retained.track === "ALL" ? "all tracks" : retained.track}, and schedule notices {retained.scheduleNotices ? "on" : "off"}.
+            {selected.destination ? " The destination keeps its current notification eligibility." : " New alert eligibility starts when you move the follow."}</p>
+          <button type="button" disabled={disabled} onClick={() => void onSave(selected.candidate.id, selected.destination)}
+            className="text-violet-200 underline disabled:opacity-50">{selected.destination ? "Keep destination follow" : "Move follow"}</button>
         </div>
       )}
       <button type="button" disabled={disabled || searching || checking} onClick={close} className="text-slate-300 underline disabled:opacity-50">Cancel correction</button>

@@ -39,14 +39,19 @@ func TestVerifiedOwnerCanCorrectReviewedReleaseFollow(t *testing.T) {
 		t.Fatalf("read source follow: %v %v", found, err)
 	}
 	router := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
-	call := func(token, track string, expected int, destinationVersion ...time.Time) {
+	call := func(token, track string, expected int, destinationReview ...any) {
 		t.Helper()
 		payload := map[string]any{
 			"targetAnimeId": target, "expectedCreatedAt": follow.CreatedAt,
 			"track": track, "scope": follow.Scope, "scheduleNotices": follow.ScheduleNotices,
 		}
-		if len(destinationVersion) > 0 {
-			payload["keepDestinationCreatedAt"] = destinationVersion[0]
+		if len(destinationReview) > 0 {
+			switch value := destinationReview[0].(type) {
+			case time.Time:
+				payload["keepDestinationCreatedAt"] = value
+			case map[string]any:
+				payload["keepDestination"] = value
+			}
 		}
 		body, err := json.Marshal(payload)
 		if err != nil {
@@ -113,6 +118,23 @@ func TestVerifiedOwnerCanCorrectReviewedReleaseFollow(t *testing.T) {
 	}
 	if _, found, err := repo.FollowForTitle(ctx, source); err != nil || found {
 		t.Fatalf("reconciled source follow remains: %t %v", found, err)
+	}
+	if ok, err := repo.FollowWithSettings(ctx, source, "SUB", "ANIME", &optOut); err != nil || !ok {
+		t.Fatalf("restore differing source follow: %t %v", ok, err)
+	}
+	follow, found, err = repo.FollowForTitle(ctx, source)
+	if err != nil || !found {
+		t.Fatalf("read differing source: %t %v", found, err)
+	}
+	review := map[string]any{"createdAt": moved.CreatedAt, "scope": "FRANCHISE", "track": "DUB", "scheduleNotices": false}
+	call(owner.Token, follow.Track, http.StatusConflict, review)
+	review["scheduleNotices"] = true
+	call(owner.Token, follow.Track, http.StatusNoContent, review)
+	if destinationRow() != original {
+		t.Fatal("reviewed reconciliation changed the differing destination follow")
+	}
+	if _, found, err := repo.FollowForTitle(ctx, source); err != nil || found {
+		t.Fatalf("differing source follow remains: %t %v", found, err)
 	}
 
 }
