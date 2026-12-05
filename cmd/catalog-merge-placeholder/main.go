@@ -11,7 +11,14 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+)
+
+var (
+	errMappingIDs    = errors.New("use up to 100 valid mapping UUIDs")
+	errMergeInputs   = errors.New("missing command inputs")
+	errCanonicalUUID = errors.New("invalid canonical UUID")
 )
 
 func run() error {
@@ -41,7 +48,7 @@ func run() error {
 	flag.Func("expected-mapping-id", "mapping UUID from preview, repeat for each ID", func(value string) error {
 		var id pgtype.UUID
 		if err := id.Scan(value); err != nil || len(ids) >= 100 {
-			return errors.New("use up to 100 valid mapping UUIDs")
+			return errMappingIDs
 		}
 		ids = append(ids, id)
 		return nil
@@ -66,11 +73,11 @@ func run() error {
 	if flag.NArg() != 0 || dsn == "" || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
 		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories) || *metadataPredictions)) ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!relationReview && *expectedRelationDigest != "") || (relationReview && *apply && *expectedRelationDigest == "") {
-		return errors.New("missing command inputs")
+		return errMergeInputs
 	}
 	var first, second pgtype.UUID
 	if first.Scan(*retired) != nil || second.Scan(*survivor) != nil {
-		return errors.New("invalid canonical UUID")
+		return errCanonicalUUID
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -196,9 +203,53 @@ func run() error {
 	}{*retired, *survivor, found, *apply, observationDigest, relationID, relationDigest, archivedRelationID, scheduleID, scheduleDigest, scheduleIDs, eventID, eventIDs, reviewedField, reviewedFields, relationIDs})
 }
 
+// reviewError returns fixed text. PostgreSQL errors can contain row contents,
+// object names or connection details even when the operation was read-only.
+func reviewError(err error) string {
+	switch {
+	case errors.Is(err, errMappingIDs):
+		return "Supply up to 100 valid mapping UUIDs."
+	case errors.Is(err, errCanonicalUUID):
+		return "Supply valid UUIDs for the retired and surviving titles."
+	case errors.Is(err, errMergeInputs):
+		return "Check the database configuration and required flags for the selected review mode."
+	case errors.Is(err, context.DeadlineExceeded):
+		return "The review timed out. Check the review database and retry."
+	}
+
+	var databaseError *pgconn.PgError
+	if errors.As(err, &databaseError) {
+		switch databaseError.Code {
+		case "42501":
+			return "The database credential lacks the required merge reviewer access."
+		case "55P03":
+			return "The review could not acquire a database lock. Retry after concurrent work finishes."
+		case "P0001":
+			switch databaseError.Message {
+			case "retired title has dependent records", "retired title has indirect catalog dependencies", "unsupported canonical dependency":
+				return "The retired title has dependencies outside this review mode. Check the catalog merge impact report."
+			case "provider identity slots overlap":
+				return "Both titles have a mapping for the same provider. Resolve the mapping conflict before merging."
+			case "metadata observation changed since review", "metadata or relation changed since review",
+				"prediction changed since review", "provider mappings changed since review", "relation changed since review":
+				return "The reviewed catalog data changed. Run a fresh preview before applying."
+			case "merge differs from recorded review", "merge differs from recorded metadata review",
+				"merge differs from recorded prediction review", "merge differs from recorded relation review":
+				return "The request does not match the recorded merge review."
+			case "merge requires two active canonical titles":
+				return "Select two active canonical titles."
+			case "metadata merge requires matching public title fields", "prediction merge requires matching public title fields",
+				"side story merge requires matching public title fields":
+				return "The public title fields differ. Review the titles before merging."
+			}
+		}
+	}
+	return "The catalog merge review failed."
+}
+
 func main() {
-	if run() != nil {
-		fmt.Fprintln(os.Stderr, "catalog placeholder merge review failed")
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, reviewError(err))
 		os.Exit(1)
 	}
 }

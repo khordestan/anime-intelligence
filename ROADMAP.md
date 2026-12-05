@@ -108,7 +108,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Aggregate canonical merge review for opposing or matching Discovery reactions and overlapping hidden-title preferences
 - [x] Aggregate canonical merge review for conflicting follow scopes, release tracks, and schedule-notice consent
 - [x] Reviewed canonical merge preserving primary metadata and provider-backed side-story claims in both directions in one transaction
-- [x] Preview dependency checks for claimed side-story merges, including private records and published events
+- [x] Preview dependency checks for claimed side-story merges, including private records and published events, with redacted operator diagnostics
 - [ ] Canonical entity merges with dependent-data correction/retraction
 - [x] Reviewed offline observation ingestion with evidence/confidence and conservative non-spoiler series scope
 - [ ] Real evidence corpus and broader reviewed scope coverage

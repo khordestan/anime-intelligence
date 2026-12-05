@@ -93,6 +93,8 @@ Migration 000059 combines `-retain-side-stories -retain-incoming-side-stories -i
 
 Migration 000060 checks for other dependent records and published events during preview in the three modes that preserve incoming claims. Private blockers produce an aggregate error. Apply repeats the dependency checks before retirement.
 
+The merge command reports known blockers on standard error, including dependencies outside the selected review mode, changed review data, overlapping provider mappings, and unavailable reviewer access. For dependency failures, use `catalog-merge-impact` to see aggregate counts.
+
 ### Preserve an unpublished schedule prediction
 
 Migration 000038 adds a review mode for identical public titles when the retired title has exactly one first-revision prediction from an enabled provider with a reviewed policy and an exact mapping. Both titles must have no published events. The destination must have no schedule rows, and the prediction must have no confirmation. The existing dependency guard also checks for other references to the retired title.
