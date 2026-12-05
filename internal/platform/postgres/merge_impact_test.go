@@ -42,6 +42,10 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 		($1,$3,1),($1,$4,-1),($2,$3,1),($2,$4,1)`, session.User.ID, matching.User.ID, a, b)
 	queueExec(t, owner, `INSERT INTO personal_match_dismissals(user_id,anime_id) VALUES
 		($1,$3),($1,$4),($2,$3)`, session.User.ID, matching.User.ID, a, b)
+	queueExec(t, owner, `UPDATE user_follows SET release_track='DUB',schedule_notices_since=created_at
+		WHERE user_id=$1 AND anime_id=$2`, session.User.ID, b)
+	queueExec(t, owner, `INSERT INTO user_follows(user_id,anime_id,follow_scope) VALUES
+		($1,$2,'ANIME'),($1,$3,'FRANCHISE')`, matching.User.ID, a, b)
 	queueExec(t, owner, `UPDATE user_anime SET notes=CASE WHEN anime_id=$2 THEN 'Synthetic source note' ELSE 'Synthetic target note' END
 		WHERE user_id=$1 AND anime_id IN ($2,$3)`, session.User.ID, a, b)
 	queueExec(t, owner, `INSERT INTO user_ratings(user_id,anime_id,scope,season_key,score) VALUES
@@ -118,7 +122,7 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 		counts[item.Dependency] = [2]int64{item.Source, item.Target}
 	}
 	for dependency, expected := range map[string][2]int64{
-		"public.user_anime.anime_id": {1, 1}, "public.user_follows.anime_id": {1, 1},
+		"public.user_anime.anime_id": {1, 1}, "public.user_follows.anime_id": {2, 2},
 		"public.anime_relations.source_anime_id": {4, 2}, "public.anime_relations.target_anime_id": {1, 3},
 		"public.domain_events.aggregate_id (ANIME)": {1, 0}, "public.notifications.event_id": {1, 0},
 		"public.catalog_base_metadata (provider relation claim)": {2, 1},
@@ -138,6 +142,9 @@ func TestCanonicalMergeImpactCountsRLSReferencesWithoutDisclosingOwners(t *testi
 		}
 	}
 	for _, kind := range []string{
+		"owners_with_conflicting_follow_track",
+		"owners_with_conflicting_follow_schedule_consent",
+		"owners_with_different_follow_scopes",
 		"owners_with_opposing_discovery_reactions",
 		"owners_with_matching_discovery_reactions",
 		"owners_hiding_both_titles",

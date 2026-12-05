@@ -211,6 +211,19 @@ var mergeConflictQueries = []struct{ kind, query string }{
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
 	{"overlapping_follow_scope", `SELECT count(*) FROM public.user_follows a JOIN public.user_follows b USING(user_id,follow_scope)
 		WHERE a.anime_id=$1 AND b.anime_id=$2`},
+	{"owners_with_conflicting_follow_track", `SELECT count(DISTINCT a.user_id)
+		FROM public.user_follows a JOIN public.user_follows b USING(user_id,follow_scope)
+		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.release_track<>b.release_track`},
+	{"owners_with_conflicting_follow_schedule_consent", `SELECT count(DISTINCT a.user_id)
+		FROM public.user_follows a JOIN public.user_follows b USING(user_id,follow_scope)
+		WHERE a.anime_id=$1 AND b.anime_id=$2
+		  AND (a.schedule_notices_since IS NULL)<>(b.schedule_notices_since IS NULL)`},
+	{"owners_with_different_follow_scopes", `SELECT count(*) FROM (
+		SELECT user_id FROM public.user_follows WHERE anime_id IN ($1,$2)
+		GROUP BY user_id HAVING count(DISTINCT anime_id)=2
+		  AND array_agg(follow_scope ORDER BY follow_scope) FILTER (WHERE anime_id=$1)
+		    <>array_agg(follow_scope ORDER BY follow_scope) FILTER (WHERE anime_id=$2)
+	) scope_conflicts`},
 	{"owners_with_opposing_discovery_reactions", `SELECT count(*) FROM public.discovery_title_feedback a
 		JOIN public.discovery_title_feedback b USING(user_id)
 		WHERE a.anime_id=$1 AND b.anime_id=$2 AND a.direction<>b.direction`},

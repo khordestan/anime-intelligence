@@ -105,6 +105,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed merge preserving matching primary metadata, schedules, and eligible published events from a full provider import
 - [x] Reviewed metadata merge preserving selected and restored catalog fields, including scalar choices, and their original audit payloads
 - [x] Aggregate canonical merge review for opposing or matching Discovery reactions and overlapping hidden-title preferences
+- [x] Aggregate canonical merge review for conflicting follow scopes, release tracks, and schedule-notice consent
 - [ ] Canonical entity merges with dependent-data correction/retraction
 - [x] Reviewed offline observation ingestion with evidence/confidence and conservative non-spoiler series scope
 - [ ] Real evidence corpus and broader reviewed scope coverage
