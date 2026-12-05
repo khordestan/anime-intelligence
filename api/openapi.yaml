@@ -976,7 +976,7 @@ paths:
           schema: { type: string, enum: [release, announcement, schedule] }
           description: Filter returned notices by event kind before pagination. Omit for all kinds. The unread total remains account-wide.
       responses:
-        "200": { description: Owned items with id/title/body/createdAt, optional readAt and canonical animeId/animeTitle, count, account-wide unreadCount, limit=100 and nextCursor (empty at end) }
+        "200": { description: Owned items with id/title/body/createdAt, optional readAt, retracted flag and canonical animeId/animeTitle, count, account-wide unreadCount, limit=100 and nextCursor (empty at end) }
         "400": { description: Invalid notification cursor or filter }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }

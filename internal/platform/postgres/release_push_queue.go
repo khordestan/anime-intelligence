@@ -87,6 +87,7 @@ func (d *DB) ClaimPush(ctx context.Context, sender *releasepush.Sender) (*PushCl
 				  AND e.occurred_at>=now()-interval '24 hours' AND e.occurred_at<=now()
 				  AND ((e.event_type='EPISODE_RELEASED' AND (f.release_track='ALL' OR f.release_track=e.payload->>'track'))
 				    OR (e.event_type='SEASON_ANNOUNCED' AND f.scope='FRANCHISE'))
+				  AND NOT `+retractedEpisodeSQL+`
 				  AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=$1 AND n.event_id=e.id AND n.channel='PUSH')
 			) candidate ORDER BY (candidate.id=$3::uuid) DESC NULLS LAST,candidate.occurred_at,candidate.id LIMIT 1`,
 			claim.owner, consentAt, pending).Scan(&claim.event)

@@ -162,7 +162,7 @@ func inspectMergeReleaseEvents(ctx context.Context, tx pgx.Tx, source, target pg
 	), classified AS (
 		SELECT title_id, retained, CASE WHEN event_type IN (
 			'EPISODE_RELEASED','SEASON_ANNOUNCED','SCHEDULE_CHANGED','EPISODE_DELAY_REPORTED',
-			'TITLE_CANCELLED','TITLE_CANCELLATION_CORRECTED'
+			'TITLE_CANCELLED','TITLE_CANCELLATION_CORRECTED','EPISODE_RELEASE_RETRACTED'
 		) THEN event_type ELSE 'OTHER' END AS kind
 		FROM events
 	)

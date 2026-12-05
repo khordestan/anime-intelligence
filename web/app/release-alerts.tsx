@@ -10,7 +10,7 @@ import ReleasePushSettings from "./release-push-settings";
 
 type Follow = { animeId: string; title: string; track: string; scope?: "ANIME" | "FRANCHISE"; scheduleNotices?: boolean; createdAt: string };
 type FollowPage = { items: Follow[]; nextCursor?: string };
-type Notice = { id: string; title: string; body: string; createdAt: string; readAt?: string; provider?: string; animeId?: string; animeTitle?: string };
+type Notice = { id: string; title: string; body: string; createdAt: string; readAt?: string; retracted?: boolean; provider?: string; animeId?: string; animeTitle?: string };
 type NoticeKind = "" | "release" | "announcement" | "schedule";
 const tracks = ["SUB", "DUB", "RAW", "UNKNOWN", "ALL"];
 
@@ -316,8 +316,9 @@ export default function ReleaseAlerts({ client, library, onError }: {
         )}
         <ul className="mt-3 space-y-3" aria-label="Release notifications">
           {notices.map(notice => <li key={notice.id} className="rounded-xl bg-white/5 p-3">
-            <p className="text-sm font-medium">{notice.title} {!notice.readAt && <span className="ml-2 text-xs text-violet-200">Unread</span>}</p>
+            <p className="text-sm font-medium">{notice.title} {notice.retracted && <span className="ml-2 text-xs text-amber-200">Retracted</span>} {!notice.readAt && <span className="ml-2 text-xs text-violet-200">Unread</span>}</p>
             <p className="mt-1 text-sm text-slate-300">{notice.body}</p>
+            {notice.retracted && <p className="mt-1 text-xs text-amber-200">This release notice was withdrawn after a catalog review.</p>}
             {notice.provider && <p className="mt-1 text-xs text-slate-400">
               {notice.provider === "tvmaze" ? <ProviderCredit provider="tvmaze" /> : "Source: " + notice.provider}
             </p>}
