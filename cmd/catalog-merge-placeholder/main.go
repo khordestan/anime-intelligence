@@ -73,9 +73,9 @@ func run() error {
 	relationReview := *sideStory || *sideStories || *incomingSideStories
 	dsn := os.Getenv("CATALOG_PLACEHOLDER_MERGE_DATABASE_URL")
 	if flag.NArg() != 0 || dsn == "" ||
-		(*retainRedirects && (metadataReview || relationReview || schedule || *primaryMetadata)) ||
+		(*retainRedirects && (metadataReview || relationReview || schedule)) ||
 		(!*retainRedirects && *expectedRedirectDigest != "") || (*retainRedirects && *apply && *expectedRedirectDigest == "") || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
-		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories) || *metadataPredictions)) ||
+		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories && !*retainRedirects) || *metadataPredictions)) ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!relationReview && *expectedRelationDigest != "") || (relationReview && *apply && *expectedRelationDigest == "") {
 		return errMergeInputs
 	}
@@ -101,7 +101,12 @@ func run() error {
 	var eventID, reviewedField *string
 	var reviewedFields []string
 	var eventIDs []pgtype.UUID
-	if *retainRedirects {
+	if *retainRedirects && *primaryMetadata {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,redirect_ids,redirect_digest FROM public.review_catalog_redirected_metadata_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedRedirectDigest, *reference, *apply).Scan(&found, &redirectIDs, &redirectDigest); err != nil {
+			return err
+		}
+	} else if *retainRedirects {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,redirect_ids,redirect_digest FROM public.review_catalog_redirected_placeholder_merge($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedRedirectDigest, *reference, *apply).Scan(&found, &redirectIDs, &redirectDigest); err != nil {
 			return err
