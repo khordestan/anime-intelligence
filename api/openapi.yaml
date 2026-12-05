@@ -886,6 +886,10 @@ paths:
               properties:
                 targetAnimeId: { type: string, format: uuid }
                 keepDestinationCreatedAt: { type: string, format: date-time, description: Keep the reviewed destination follow when its settings match. }
+                reviewSelectedScopes:
+                  type: boolean
+                  default: false
+                  description: Limit review to the selected source scope and the reviewed retained destination scope. A move without a retained follow still requires an unused destination.
                 keepDestination:
                   type: object
                   description: Keep the destination follow using its own reviewed settings. Supply either this object or keepDestinationCreatedAt.

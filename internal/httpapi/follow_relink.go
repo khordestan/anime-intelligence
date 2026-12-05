@@ -19,6 +19,7 @@ func registerFollowRelinkRoute(mux *http.ServeMux, db *postgres.DB, protect func
 	mux.HandleFunc("POST /api/v1/follows/{id}/relink", protect(func(w http.ResponseWriter, r *http.Request, token string, _ postgres.User) {
 		source := r.PathValue("id")
 		var body struct {
+			ReviewSelectedScopes     bool                    `json:"reviewSelectedScopes"`
 			KeepDestination          *reviewedFollowSettings `json:"keepDestination"`
 			KeepDestinationCreatedAt *time.Time              `json:"keepDestinationCreatedAt"`
 			TargetAnimeID            string                  `json:"targetAnimeId"`
@@ -51,7 +52,7 @@ func registerFollowRelinkRoute(mux *http.ServeMux, db *postgres.DB, protect func
 			matching.CreatedAt = *body.KeepDestinationCreatedAt
 			destination = &matching
 		}
-		found, err := db.Repository(token).RelinkFollow(r.Context(), source, body.TargetAnimeID, expected, destination)
+		found, err := db.Repository(token).RelinkFollow(r.Context(), source, body.TargetAnimeID, expected, destination, body.ReviewSelectedScopes)
 		switch {
 		case errors.Is(err, postgres.ErrFollowRelinkConflict):
 			authError(w, http.StatusConflict, "follow_relink_conflict")

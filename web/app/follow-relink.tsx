@@ -134,6 +134,7 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
           {selected.destination
             ? <p>Keep the existing follow for <strong>{selected.candidate.title}</strong> and remove the follow for <strong>{title}</strong>.</p>
             : <p>Move the follow from <strong>{title}</strong> to <strong>{selected.candidate.title}</strong>.</p>}
+          <p>Source follow covers {scope === "FRANCHISE" ? "all linked seasons" : "this season"}.</p>
           <p>Keep {retained.scope === "FRANCHISE" ? "all linked seasons" : "this season"}, {retained.track === "ALL" ? "all tracks" : retained.track}, and schedule notices {retained.scheduleNotices ? "on" : "off"}.
             {selected.destination ? " The destination keeps its current notification eligibility." : " New alert eligibility starts when you move the follow."}</p>
           <button type="button" disabled={disabled} onClick={() => void onSave(selected.candidate.id, selected.destination)}

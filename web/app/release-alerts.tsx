@@ -152,7 +152,7 @@ export default function ReleaseAlerts({ client, library, onError }: {
       }
     }
   }
-  async function mutate(path: string, method: string, body?: object, followDraftID?: string, correctedFollow = false) {
+  async function mutate(path: string, method: string, body?: object, followDraftID?: string, correctedFollow?: "ANIME" | "FRANCHISE") {
     if (inFlight.current) return;
     inFlight.current = true;
     const current = ++revision.current;
@@ -170,7 +170,7 @@ export default function ReleaseAlerts({ client, library, onError }: {
       if (correctedFollow) {
         followPageCursor.current = "";
         setFollowCursor("");
-        setFollows(items => items.filter(item => item.animeId !== followDraftID));
+        setFollows(items => items.filter(item => item.animeId !== followDraftID || (item.scope ?? "ANIME") !== correctedFollow));
         if (selectedTitleID.current === followDraftID) {
           selectedTitleID.current = "";
           setSelectedID("");
@@ -274,10 +274,10 @@ export default function ReleaseAlerts({ client, library, onError }: {
                 scheduleNotices={follow.scheduleNotices ?? false} disabled={busy} onError={onError}
                 lookupDestination={(targetAnimeId, signal) => followForTitle(client, targetAnimeId, signal)}
                 onSave={(targetAnimeId, keepDestination) => mutate("/follows/" + id + "/relink", "POST", {
-                  targetAnimeId, expectedCreatedAt: follow.createdAt, track: follow.track,
+                  targetAnimeId, expectedCreatedAt: follow.createdAt, track: follow.track, reviewSelectedScopes: true,
                   ...(keepDestination ? { keepDestination } : {}),
                   scope: follow.scope ?? "ANIME", scheduleNotices: follow.scheduleNotices ?? false,
-                }, id, true)} />}
+                }, id, follow.scope ?? "ANIME")} />}
             </li>;
           })}
         </ul>

@@ -382,7 +382,7 @@ for (const destination of ["unused", "matching", "differing"] as const) test(`ow
   await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
   expect(relinks()).toHaveLength(2);
   expect(relinks()[1].body).toEqual({
-    targetAnimeId: correctedAnime, expectedCreatedAt: followCreatedAt, track: "DUB", scope: "FRANCHISE", scheduleNotices: true,
+    targetAnimeId: correctedAnime, expectedCreatedAt: followCreatedAt, track: "DUB", scope: "FRANCHISE", scheduleNotices: true, reviewSelectedScopes: true,
     ...(destination !== "unused" ? { keepDestination: {
       createdAt: "2025-12-01T00:00:00Z", track: destination === "differing" ? "SUB" : "DUB",
       scope: destination === "differing" ? "ANIME" : "FRANCHISE", scheduleNotices: destination !== "differing",
