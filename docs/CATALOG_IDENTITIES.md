@@ -69,6 +69,10 @@ The operation transfers only exact provider identity rows that fit unoccupied pr
 
 Use a maintenance window for apply because the operation briefly takes an exclusive catalog-title lock to fence new dependencies. Run the impact inventory separately for a placeholder that fails these checks. The merge reviewer only receives mapping IDs on success and a generic dependency refusal on failure.
 
+### Merge a placeholder with earlier redirects
+
+Migration 000061 adds `-retain-redirects` for otherwise unused titles with matching public fields. It redirects up to 100 earlier placeholder IDs directly to the new survivor, preserving the original review record and recording the ordered affected IDs with a new digest. Preview with the same retired, survivor and reference flags. Apply with `-expected-redirect-digest` and the mapping IDs from preview. Earlier redirects that retain catalog facts or release events block this mode. Refresh the dedicated reviewer grants after migrating.
+
 ### Transfer a reviewed primary metadata observation
 
 Migration 000033 adds an operator mode for two active titles with identical public display fields and an otherwise unused destination authority. The retired title must have one approved primary observation that matches its retained base, with an exact provider identity and no schedule, relation or reviewed field claims.
