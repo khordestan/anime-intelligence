@@ -1618,6 +1618,23 @@ func TestReviewedIncomingSideStoriesKeepOriginalClaims(t *testing.T) {
 }
 
 func TestReviewedMetadataIncomingSideStoriesPreserveBothDependencies(t *testing.T) {
+	testReviewedMetadataSideStoryClaims(t, false)
+}
+
+func TestReviewedBidirectionalSideStoriesPreserveClaims(t *testing.T) {
+	testReviewedMetadataSideStoryClaims(t, true)
+}
+
+func testReviewedMetadataSideStoryClaims(t *testing.T, bidirectional bool) {
+	t.Helper()
+	function := "review_catalog_metadata_incoming_side_stories_merge"
+	migration := "000058_retain_metadata_incoming_side_stories"
+	expectedRelations := 2
+	if bidirectional {
+		function = "review_catalog_bidirectional_side_stories_merge"
+		migration = "000059_retain_bidirectional_side_stories"
+		expectedRelations++
+	}
 	owner, writer, _, runtimeDSN := queuedDB(t)
 	ctx := context.Background()
 	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
@@ -1650,16 +1667,26 @@ func TestReviewedMetadataIncomingSideStoriesPreserveBothDependencies(t *testing.
 	queueExec(t, owner, `INSERT INTO catalog_metadata(anime_id,source_id,observed_at,payload)
 		SELECT anime_id,source_id,observed_at,payload FROM catalog_base_metadata WHERE anime_id=$1`, retired)
 
+	if bidirectional {
+		queueExec(t, owner, `UPDATE catalog_base_metadata SET payload=payload ||
+			'{"relations":[{"externalId":"synthetic-one","type":"SIDE_STORY"}]}' WHERE anime_id=$1`, retired)
+		queueExec(t, owner, `UPDATE catalog_metadata m SET payload=b.payload
+			FROM catalog_base_metadata b WHERE m.anime_id=$1 AND b.anime_id=m.anime_id`, retired)
+		queueExec(t, owner, `INSERT INTO anime_relations(source_anime_id,target_anime_id,source_id,relation_type)
+			SELECT $1,anime_id,$2,'SIDE_STORY' FROM anime_external_ids WHERE provider=$3 AND external_id='synthetic-one'`,
+			retired, sourceID, provider)
+	}
+
 	review := func(expected string, apply bool) (string, []string, error) {
 		t.Helper()
 		var digest string
 		var relations, mappings []string
 		err := reviewer.QueryRow(ctx, `SELECT relation_digest,
 			ARRAY(SELECT unnest(relation_ids)::text), ARRAY(SELECT unnest(mapping_ids)::text)
-			FROM public.review_catalog_metadata_incoming_side_stories_merge(
+			FROM public.`+pgx.Identifier{function}.Sanitize()+`(
 				$1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/combined-incoming-side-stories',$5)`,
 			retired, survivor, mapping, expected, apply).Scan(&digest, &relations, &mappings)
-		if err == nil && (!slices.Equal(mappings, []string{mapping}) || len(relations) != 2) {
+		if err == nil && (!slices.Equal(mappings, []string{mapping}) || len(relations) != expectedRelations) {
 			t.Fatalf("unexpected reviewed dependencies: mappings=%v relations=%v", mappings, relations)
 		}
 		return digest, relations, err
@@ -1668,6 +1695,13 @@ func TestReviewedMetadataIncomingSideStoriesPreserveBothDependencies(t *testing.
 	digest, relationIDs, err := review("", false)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if bidirectional {
+		queueExec(t, owner, `UPDATE anime_relations SET source_id=NULL WHERE source_anime_id=$1`, retired)
+		if _, _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "provenance") {
+			t.Fatalf("changed outgoing provenance accepted: %v", err)
+		}
+		queueExec(t, owner, `UPDATE anime_relations SET source_id=$2 WHERE source_anime_id=$1`, retired, sourceID)
 	}
 	queueExec(t, owner, `UPDATE catalog_metadata SET observed_at=$2,payload=payload || '{"genres":["Changed"]}'
 		WHERE anime_id=$1`, retired, now.Add(time.Hour))
@@ -1693,17 +1727,20 @@ func TestReviewedMetadataIncomingSideStoriesPreserveBothDependencies(t *testing.
 		survivor).Scan(&retained); err != nil || !retained {
 		t.Fatalf("primary metadata was not preserved: retained=%t err=%v", retained, err)
 	}
-	var mappingCount, relationCount int
+	var mappingCount, incomingCount, outgoingCount int
 	if err := owner.QueryRow(ctx, "SELECT count(*) FROM anime_external_ids WHERE anime_id=$1 AND id=$2", survivor, mapping).Scan(&mappingCount); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.QueryRow(ctx, "SELECT count(*) FROM anime_relations WHERE target_anime_id=$1", survivor).Scan(&relationCount); err != nil {
+	if err := owner.QueryRow(ctx, `SELECT count(*) FILTER (WHERE target_anime_id=$1),
+		count(*) FILTER (WHERE source_anime_id=$1)
+		FROM anime_relations WHERE id::text=ANY($2) AND source_id=$3`, survivor, relationIDs, sourceID).
+		Scan(&incomingCount, &outgoingCount); err != nil {
 		t.Fatal(err)
 	}
-	if mappingCount != 1 || relationCount != len(relationIDs) {
-		t.Fatalf("combined dependencies were not preserved: mappings=%d relations=%d", mappingCount, relationCount)
+	if mappingCount != 1 || incomingCount != 2 || outgoingCount != expectedRelations-2 {
+		t.Fatalf("combined dependencies were not preserved: mappings=%d incoming=%d outgoing=%d", mappingCount, incomingCount, outgoingCount)
 	}
-	rollbackSQL, err := os.ReadFile("../../../migrations/000058_retain_metadata_incoming_side_stories.down.sql")
+	rollbackSQL, err := os.ReadFile("../../../migrations/" + migration + ".down.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1713,16 +1750,25 @@ func TestReviewedMetadataIncomingSideStoriesPreserveBothDependencies(t *testing.
 }
 
 func TestIncomingMetadataMergeMigrationRollbackAndReapply(t *testing.T) {
+	testSideStoryMigrationRollbackAndReapply(t, "000058_retain_metadata_incoming_side_stories", "includes_incoming_side_story_metadata")
+}
+
+func TestBidirectionalSideStoryMigrationRollbackAndReapply(t *testing.T) {
+	testSideStoryMigrationRollbackAndReapply(t, "000059_retain_bidirectional_side_stories", "includes_bidirectional_side_story_claims")
+}
+
+func testSideStoryMigrationRollbackAndReapply(t *testing.T, migration, auditColumn string) {
+	t.Helper()
 	_, owner, _, _ := testDB(t)
 	ctx := context.Background()
-	rollbackSQL, err := os.ReadFile("../../../migrations/000058_retain_metadata_incoming_side_stories.down.sql")
+	rollbackSQL, err := os.ReadFile("../../../migrations/" + migration + ".down.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := owner.Exec(ctx, string(rollbackSQL)); err != nil {
 		t.Fatalf("rollback migration: %v", err)
 	}
-	upSQL, err := os.ReadFile("../../../migrations/000058_retain_metadata_incoming_side_stories.up.sql")
+	upSQL, err := os.ReadFile("../../../migrations/" + migration + ".up.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1732,8 +1778,8 @@ func TestIncomingMetadataMergeMigrationRollbackAndReapply(t *testing.T) {
 	var present bool
 	if err := owner.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM pg_attribute WHERE attrelid='public.anime_redirects'::regclass
-		AND attname='includes_incoming_side_story_metadata' AND NOT attisdropped
-	)`).Scan(&present); err != nil || !present {
+		AND attname=$1 AND NOT attisdropped
+	)`, auditColumn).Scan(&present); err != nil || !present {
 		t.Fatalf("migration was not reapplied: present=%t err=%v", present, err)
 	}
 }
