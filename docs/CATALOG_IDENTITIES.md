@@ -89,6 +89,8 @@ Migration 000057 adds `-retain-incoming-side-stories` for otherwise unused dupli
 
 Migration 000058 adds `-include-primary-metadata` to `-retain-incoming-side-stories`. It transfers one matching approved primary observation with the links and mappings, but only when the observation has no episode or relation claims, the destination has no metadata authority, and neither title has schedule or reviewed field decisions. Preview with both flags, then apply with the reviewed mapping IDs and `-expected-relation-digest`. The combined digest binds the incoming claims and metadata. Reapply the merge-reviewer grants before using the combined mode.
 
+Migration 000059 combines `-retain-side-stories -retain-incoming-side-stories -include-primary-metadata` when the retired title has provider-backed links in both directions. Review the relation IDs, mapping IDs and digest before applying. The digest covers the primary observation, both sets of claims and the exact mappings. Refresh the dedicated merge reviewer grants before using the combined mode.
+
 ### Preserve an unpublished schedule prediction
 
 Migration 000038 adds a review mode for identical public titles when the retired title has exactly one first-revision prediction from an enabled provider with a reviewed policy and an exact mapping. Both titles must have no published events. The destination must have no schedule rows, and the prediction must have no confirmation. The existing dependency guard also checks for other references to the retired title.
