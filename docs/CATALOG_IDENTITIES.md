@@ -113,6 +113,8 @@ Completed email and browser push delivery records remain tied to their original 
 
 Migration 000064 adds `-retain-retracted-release` for one episode and track with a reviewed retraction and a revised confirmation from the original approved provider. Review the schedule and event IDs, mapping IDs and schedule digest. Apply with the same mode, `-expected-schedule-digest` and the mapping IDs from preview. Both events keep their original IDs. The schedule moves to the survivor, and old notices stay marked as retracted and resolve through the redirect. Unrelated dependencies, additional published events, and pending deliveries block the merge.
 
+Migration 000066 extends the same mode to multiple episode and track histories from one approved provider. Each revised confirmation requires its own recorded retraction. The review binds up to 100 schedule revisions and 100 release and retraction events. Unchanged episode releases and unpublished predictions from that provider can be included in the same transfer.
+
 ### Preserve an announced season and its original event
 
 Migration 000048 adds `-retain-announcement` for two identical titles when the retired title has one matching announced metadata observation and its original season event. Both copies of the provider observation and the provider mapping move. The event stays tied to its original title and existing notices continue to resolve through the redirect. The destination must have no metadata authority, schedule, or published events. Any queued delivery for the original event blocks apply.
