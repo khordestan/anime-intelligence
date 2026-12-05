@@ -101,6 +101,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed canonical merge preserving multiple approved side-story relationships, including matching provider metadata for outgoing or incoming side-story claims, or archiving a single equivalent duplicate
 - [x] Reviewed canonical merge preserving prediction and confirmed schedule histories without published events, with their provider mapping
 - [x] Reviewed schedule merge retaining matching published episode, schedule-change, and reviewed delay events, including schedule changes before confirmation and the provider's observation timestamp without replaying delivery
+- [x] PostgreSQL verification that published release merges preserve completed email and push records, block pending delivery, and allow later releases
 - [x] Reviewed metadata merge preserving an original season announcement without replaying delivery
 - [x] Reviewed metadata merge preserving original cancellation and correction events, including corrections published after the merge
 - [x] Reviewed merge preserving matching primary metadata, schedules, and eligible published events from a full provider import

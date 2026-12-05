@@ -1,8 +1,12 @@
 package postgres_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/ecdh"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/url"
@@ -16,6 +20,7 @@ import (
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
+	"github.com/khordestan/anime-intelligence/internal/platform/releasepush"
 )
 
 func connectMergeReviewer(t *testing.T, owner *pgx.Conn, runtimeDSN string) *pgx.Conn {
@@ -600,6 +605,7 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 	const event = "30000000-0000-4000-8000-000000000134"
 	const secondEvent = "30000000-0000-4000-8000-000000000136"
 	const changeEvent = "30000000-0000-4000-8000-000000000137"
+	recentRelease := time.Now().UTC().Truncate(time.Second).Add(-time.Minute)
 	const notice = "30000000-0000-4000-8000-000000000135"
 	eventKey := func(episode int) string {
 		identity := fmt.Sprintf(`["EPISODE_RELEASED","%s",%d,"SUB"]`, retired, episode)
@@ -611,8 +617,8 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 	queueExec(t, owner, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
 		VALUES($1,$2,'synthetic-published-merge','synthetic-id')`, mapping, retired)
 	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id)
-		SELECT $1,2,'SUB','2026-01-03T00:00:00Z','RELEASED',id
-		FROM data_sources WHERE provider_key='synthetic-published-merge'`, retired)
+		SELECT $1,2,'SUB',$2,'RELEASED',id
+		FROM data_sources WHERE provider_key='synthetic-published-merge'`, retired, recentRelease)
 	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
 		SELECT $1,1,'SUB','2026-01-02T00:00:00Z'::timestamptz+revision*interval '1 hour','SCHEDULED',id,revision
 		FROM data_sources CROSS JOIN generate_series(1,2) revision WHERE provider_key='synthetic-published-merge'`, retired)
@@ -630,7 +636,8 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
-		VALUES($1,$2,'EPISODE_RELEASED','ANIME',$3,'{"number":2,"track":"SUB","releasedAt":"2026-01-03T00:00:00Z"}','2026-01-03T00:00:00Z')`, secondEvent, eventKey(2), retired)
+		VALUES($1,$2,'EPISODE_RELEASED','ANIME',$3,jsonb_build_object('number',2,'track','SUB','releasedAt',$4::timestamptz),$4)`,
+		secondEvent, eventKey(2), retired, recentRelease)
 	changeKey := "schedule:" + retired + ":1:SUB:2"
 	queueExec(t, owner, `INSERT INTO domain_events(id,event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
 		VALUES($1,$2,'SCHEDULE_CHANGED','ANIME',$3,
@@ -639,6 +646,9 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		  '2026-01-01T04:00:00Z')`, changeEvent, changeKey, retired)
 	queueExec(t, owner, `INSERT INTO notifications(id,user_id,event_id,title,body,read_at)
 		VALUES($1,$2,$3,'Synthetic published notice','Original notice body',now())`, notice, account.User.ID, secondEvent)
+	queueExec(t, owner, `INSERT INTO notifications(user_id,event_id,channel,title,body) VALUES
+		($1,$2,'EMAIL','Release email sent',''),($1,$2,'PUSH','Browser push accepted','')`, account.User.ID, secondEvent)
+
 	repo := db.Repository(account.Token)
 	if ok, err := repo.Follow(ctx, survivor, "SUB"); err != nil || !ok {
 		t.Fatalf("follow survivor: %t %v", ok, err)
@@ -653,6 +663,16 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		t.Fatalf("follow survivor: %t %v", ok, err)
 	}
 	queueExec(t, owner, "UPDATE user_follows SET created_at='2026-01-01',schedule_notices_since='2026-01-01' WHERE user_id=$1", follower.User.ID)
+	if _, err := followerRepo.SetReleaseEmailConsent(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	sender, subscription := syntheticMergePush(t)
+	if _, err := followerRepo.RegisterPush(ctx, sender, subscription); err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "UPDATE users SET release_email_since=$2 WHERE id=$1", follower.User.ID, recentRelease.Add(-time.Hour))
+	queueExec(t, owner, "UPDATE release_push_subscriptions SET created_at=$2 WHERE user_id=$1", follower.User.ID, recentRelease.Add(-time.Hour))
+
 	review := func(expected string, apply bool) (string, error) {
 		t.Helper()
 		var digest, id string
@@ -687,6 +707,12 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		t.Fatal("event with pending email delivery accepted")
 	}
 	queueExec(t, owner, "DELETE FROM release_email_jobs WHERE user_id=$1", account.User.ID)
+	queueExec(t, owner, "UPDATE release_push_subscriptions SET event_id=$2 WHERE user_id=$1", follower.User.ID, secondEvent)
+	if _, err := review(digest, true); err == nil {
+		t.Fatal("event with pending browser push accepted")
+	}
+	queueExec(t, owner, "UPDATE release_push_subscriptions SET event_id=NULL WHERE user_id=$1", follower.User.ID)
+
 	for range 2 {
 		if got, err := review(digest, true); err != nil || got != digest {
 			t.Fatalf("apply or exact replay: %q %v", got, err)
@@ -720,12 +746,57 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("historical release delivered to a survivor follower: %+v %v", page, err)
 	}
+	var completed int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM notifications
+		WHERE user_id=$1 AND event_id=$2 AND (channel,title) IN (('EMAIL','Release email sent'),('PUSH','Browser push accepted'))`,
+		account.User.ID, secondEvent).Scan(&completed); err != nil || completed != 2 {
+		t.Fatalf("completed delivery history changed: count=%d err=%v", completed, err)
+	}
+	if claim, err := db.ClaimReleaseEmail(ctx); err != nil || claim != nil {
+		t.Fatalf("retained episode was eligible for email replay: %v, %v", claim, err)
+	}
+	if claim, err := db.ClaimPush(ctx, sender); err != nil || claim != nil {
+		t.Fatalf("retained episode was eligible for push replay: %v, %v", claim, err)
+	}
+
+	// Positive control: both workers can claim a new survivor event.
+	queueExec(t, owner, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload)
+		VALUES('synthetic-new-survivor-release','EPISODE_RELEASED','ANIME',$1,'{"number":3,"track":"SUB"}')`, survivor)
+	queueExec(t, owner, "UPDATE release_email_jobs SET available_at=now() WHERE user_id=$1", follower.User.ID)
+	queueExec(t, owner, "UPDATE release_push_subscriptions SET available_at=now() WHERE user_id=$1", follower.User.ID)
+	if claim, err := db.ClaimReleaseEmail(ctx); err != nil || claim == nil {
+		t.Fatalf("new survivor episode could not be claimed for email: %v", err)
+	}
+	if claim, err := db.ClaimPush(ctx, sender); err != nil || claim == nil {
+		t.Fatalf("new survivor episode could not be claimed for push: %v", err)
+	}
+
 	down, err := os.ReadFile("../../../migrations/000043_retain_published_release_events.down.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := owner.Exec(ctx, string(down)); err == nil || !strings.Contains(err.Error(), "refusing to drop") {
 		t.Fatalf("retained event audit may be removed by downgrade: %v", err)
+	}
+}
+
+func syntheticMergePush(t *testing.T) (*releasepush.Sender, releasepush.Subscription) {
+	t.Helper()
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encode := base64.RawURLEncoding.EncodeToString
+	sender, err := releasepush.New(releasepush.Config{
+		PublicKey: encode(key.PublicKey().Bytes()), PrivateKey: encode(key.Bytes()),
+		Contact: "https://example.test/contact", StorageKey: base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{22}, 32)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sender, releasepush.Subscription{
+		Endpoint: "https://fcm.googleapis.com/fcm/send/synthetic-merge",
+		Keys:     releasepush.Keys{Auth: encode(bytes.Repeat([]byte{9}, 16)), P256DH: encode(key.PublicKey().Bytes())},
 	}
 }
 
