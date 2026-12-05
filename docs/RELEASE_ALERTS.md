@@ -99,7 +99,9 @@ The correction reaches opted-in in-app followers within the existing follow and 
 
 ### Retract a published episode notice
 
-After applying migration 000063 and refreshing the catalog merge reviewer grants, run `catalog-release-retract -event=<published-event-id> -revision=<latest-revision-id> -reference=<public-https-review>` with the reviewed catalog connection. The latest revision must contradict the original confirmation and come from the same approved provider. Review the returned digest and pass it with `-expected-digest` and `-apply`. A changed revision or pending delivery requires another review.
+Refresh the catalog merge reviewer grants after applying migrations 000063 and 000065. Run `catalog-release-retract -list-title=<active-title-id>` to find candidate event and revision IDs. The listing shows public schedule facts and a pending-delivery flag. Pass `nextCursor` as `-after-event` to continue a listing.
+
+To preview a retraction, run `catalog-release-retract -event=<published-event-id> -revision=<latest-revision-id> -reference=<public-https-review>` with `CATALOG_PLACEHOLDER_MERGE_DATABASE_URL` set to the restricted reviewer connection. The latest revision must contradict the original confirmation and come from the same approved provider. Review the returned digest and pass it with `-expected-digest` and `-apply`. A changed revision or pending delivery requires another review.
 
 The retraction preserves the original event, notice text, read status and completed delivery history. Existing notices show a retraction label. Pending delivery blocks the operation, and later in-app, email and browser push delivery of the original event is suppressed. Catalog schedule revisions remain unchanged. The command records the correction without publishing a replacement alert.
 
