@@ -78,7 +78,8 @@ export default function FollowRelink({ client, animeId, title, track, scope, sch
         return;
       }
       setSelected({ candidate, destination: destination ? {
-        ...destination, scope: destination.scope ?? "ANIME", scheduleNotices: destination.scheduleNotices ?? false,
+        createdAt: destination.createdAt, track: destination.track,
+        scope: destination.scope ?? "ANIME", scheduleNotices: destination.scheduleNotices ?? false,
       } : undefined });
     } catch (error) {
       if (!request.signal.aborted) {
