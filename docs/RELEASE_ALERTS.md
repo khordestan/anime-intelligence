@@ -97,6 +97,12 @@ Use `catalog-import -cancellation-correction-events` for a primary-source observ
 
 The correction reaches opted-in in-app followers within the existing follow and consent window. It includes the source and revised status, and the earlier notice stays visible in history. Corrections are in-app only.
 
+### Retract a published episode notice
+
+After applying migration 000063 and refreshing the catalog merge reviewer grants, run `catalog-release-retract -event=<published-event-id> -revision=<latest-revision-id> -reference=<public-https-review>` with the reviewed catalog connection. The latest revision must contradict the original confirmation and come from the same approved provider. Review the returned digest and pass it with `-expected-digest` and `-apply`. A changed revision or pending delivery requires another review.
+
+The retraction preserves the original event, notice text, read status and completed delivery history. Existing notices show a retraction label. Pending delivery blocks the operation, and later in-app, email and browser push delivery of the original event is suppressed. Catalog schedule revisions remain unchanged. The command records the correction without publishing a replacement alert.
+
 ## Publish an explicit episode delay
 
 Use `catalog-delay` for a public delay statement from the source responsible for an episode and track. Provide the approved provider key, exact provider title ID, expected canonical title UUID, episode, track, current schedule revision, source observation time and public HTTPS reference.
