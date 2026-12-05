@@ -87,6 +87,40 @@ func TestGlobalEssentialsReportsUnjudgedRanksAcrossBaselines(t *testing.T) {
 	}
 }
 
+func TestGlobalEssentialsReportsCohortsAtGlobalCutoff(t *testing.T) {
+	award := EssentialsEvidence{Kind: JuriedAwardWin, PublisherID: "award", SourceURL: "https://award.example/results"}
+	fixture := EssentialsEvaluation{
+		Version: 1,
+		Candidates: []EssentialsCandidate{
+			{AnimeID: "series", Title: "A Series"},
+			{AnimeID: "film", Title: "B Film", Evidence: []EssentialsEvidence{award}},
+			{AnimeID: "short", Title: "Z Short", Evidence: []EssentialsEvidence{award}},
+		},
+		Relevant: []string{"series", "film"},
+		Cohorts: map[string][]string{
+			"TV": {"series"}, "Film": {"film", "short"}, "Recent": {"series", "short"},
+		},
+	}
+	report, err := EvaluateGlobalEssentials(fixture, 1)
+	want := map[string]EssentialsCohortCoverage{
+		"TV": {Candidates: 1, JudgedCandidates: 1, Relevant: 1, TitleRelevantAtK: 1},
+		"Film": {Candidates: 2, EligibleCandidates: 2, JudgedCandidates: 1, Relevant: 1,
+			EligibleRelevant: 1, EssentialsRelevantAtK: 1},
+		"Recent": {Candidates: 2, EligibleCandidates: 1, JudgedCandidates: 1, Relevant: 1, TitleRelevantAtK: 1},
+	}
+	if err != nil || !reflect.DeepEqual(report.CohortCoverage, want) ||
+		report.GlobalEssentials.Recall != 0.5 || report.TitleBaseline.Recall != 0.5 {
+		t.Fatalf("cohort coverage: %+v, want %+v (%v)", report, want, err)
+	}
+
+	for _, invalid := range []map[string][]string{{" TV": {"series"}}, {"TV": {}}, {"TV": {"unknown"}}, {"TV": {"series", "series"}}} {
+		fixture.Cohorts = invalid
+		if _, err := EvaluateGlobalEssentials(fixture, 1); err == nil {
+			t.Errorf("accepted invalid cohort: %v", invalid)
+		}
+	}
+}
+
 func TestGlobalEssentialsRejectsInvalidEvidence(t *testing.T) {
 	for _, evidence := range []EssentialsEvidence{
 		{Kind: JuriedAwardWin, PublisherID: "org", SourceURL: "http://award.example/results"},

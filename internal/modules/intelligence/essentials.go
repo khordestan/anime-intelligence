@@ -105,6 +105,7 @@ type EssentialsEvaluation struct {
 	Candidates []EssentialsCandidate `json:"candidates"`
 	Relevant   []string              `json:"relevant"`
 	Irrelevant []string              `json:"irrelevant,omitempty"`
+	Cohorts    map[string][]string   `json:"cohorts,omitempty"`
 }
 
 type EssentialsCoverage struct {
@@ -123,14 +124,25 @@ type EssentialsJudgmentCoverage struct {
 	ReviewCandidateIDs       []string `json:"reviewCandidateIds"`
 }
 
+type EssentialsCohortCoverage struct {
+	Candidates            int `json:"candidates"`
+	EligibleCandidates    int `json:"eligibleCandidates"`
+	JudgedCandidates      int `json:"judgedCandidates"`
+	Relevant              int `json:"relevant"`
+	EligibleRelevant      int `json:"eligibleRelevant"`
+	EssentialsRelevantAtK int `json:"essentialsRelevantAtK"`
+	TitleRelevantAtK      int `json:"titleRelevantAtK"`
+}
+
 type EssentialsReport struct {
-	AlgorithmVersion string                     `json:"algorithmVersion"`
-	K                int                        `json:"k"`
-	Coverage         EssentialsCoverage         `json:"coverage"`
-	JudgmentCoverage EssentialsJudgmentCoverage `json:"judgmentCoverage"`
-	Ranking          []EssentialsMatch          `json:"ranking"`
-	GlobalEssentials RankingMetrics             `json:"globalEssentials"`
-	TitleBaseline    RankingMetrics             `json:"titleBaseline"`
+	AlgorithmVersion string                              `json:"algorithmVersion"`
+	K                int                                 `json:"k"`
+	Coverage         EssentialsCoverage                  `json:"coverage"`
+	JudgmentCoverage EssentialsJudgmentCoverage          `json:"judgmentCoverage"`
+	Ranking          []EssentialsMatch                   `json:"ranking"`
+	GlobalEssentials RankingMetrics                      `json:"globalEssentials"`
+	TitleBaseline    RankingMetrics                      `json:"titleBaseline"`
+	CohortCoverage   map[string]EssentialsCohortCoverage `json:"cohortCoverage,omitempty"`
 }
 
 func EvaluateGlobalEssentials(fixture EssentialsEvaluation, k int) (EssentialsReport, error) {
@@ -210,8 +222,57 @@ func EvaluateGlobalEssentials(fixture EssentialsEvaluation, k int) (EssentialsRe
 		judgments.ReviewCandidateIDs = append(judgments.ReviewCandidateIDs, id)
 	}
 	slices.Sort(judgments.ReviewCandidateIDs)
+	cohorts, err := essentialsCohortCoverage(fixture.Cohorts, eligible, judged, relevant, ids, baselineIDs)
+	if err != nil {
+		return EssentialsReport{}, err
+	}
 	return EssentialsReport{
 		AlgorithmVersion: GlobalEssentialsAlgorithmVersion, K: k, Ranking: ranking, Coverage: coverage, JudgmentCoverage: judgments,
 		GlobalEssentials: rankingMetrics(ids, relevant, k), TitleBaseline: rankingMetrics(baselineIDs, relevant, k),
+		CohortCoverage: cohorts,
 	}, nil
+}
+
+func essentialsCohortCoverage(cohorts map[string][]string, eligible, judged map[string]bool,
+	relevant map[string]struct{}, rankedIDs, baselineIDs []string,
+) (map[string]EssentialsCohortCoverage, error) {
+	if len(cohorts) > 32 {
+		return nil, errors.New("expected at most 32 evaluation cohorts")
+	}
+	results := make(map[string]EssentialsCohortCoverage, len(cohorts))
+	for name, ids := range cohorts {
+		if name == "" || strings.TrimSpace(name) != name || len(name) > 80 || len(ids) == 0 || len(ids) > len(eligible) {
+			return nil, errors.New("each cohort requires a name of at most 80 bytes and at least one candidate")
+		}
+		summary := EssentialsCohortCoverage{Candidates: len(ids)}
+		seen := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			supported, known := eligible[id]
+			if !known || seen[id] {
+				return nil, errors.New("cohort members must be unique candidate IDs within each cohort")
+			}
+			seen[id] = true
+			if supported {
+				summary.EligibleCandidates++
+			}
+			if judged[id] {
+				summary.JudgedCandidates++
+			}
+			if _, positive := relevant[id]; !positive {
+				continue
+			}
+			summary.Relevant++
+			if supported {
+				summary.EligibleRelevant++
+			}
+			if slices.Contains(rankedIDs, id) {
+				summary.EssentialsRelevantAtK++
+			}
+			if slices.Contains(baselineIDs, id) {
+				summary.TitleRelevantAtK++
+			}
+		}
+		results[name] = summary
+	}
+	return results, nil
 }
