@@ -45,12 +45,14 @@ func TestVerifiedOwnerCanCorrectReviewedReleaseFollow(t *testing.T) {
 			"targetAnimeId": target, "expectedCreatedAt": follow.CreatedAt,
 			"track": track, "scope": follow.Scope, "scheduleNotices": follow.ScheduleNotices,
 		}
-		if len(destinationReview) > 0 {
-			switch value := destinationReview[0].(type) {
+		for _, field := range destinationReview {
+			switch value := field.(type) {
 			case time.Time:
 				payload["keepDestinationCreatedAt"] = value
 			case map[string]any:
 				payload["keepDestination"] = value
+			case bool:
+				payload["reviewSelectedScopes"] = value
 			}
 		}
 		body, err := json.Marshal(payload)
@@ -135,6 +137,27 @@ func TestVerifiedOwnerCanCorrectReviewedReleaseFollow(t *testing.T) {
 	}
 	if _, found, err := repo.FollowForTitle(ctx, source); err != nil || found {
 		t.Fatalf("differing source follow remains: %t %v", found, err)
+	}
+	if ok, err := repo.FollowWithSettings(ctx, source, "SUB", "ANIME", &optOut); err != nil || !ok {
+		t.Fatalf("restore source for scoped correction: %t %v", ok, err)
+	}
+	follow, found, err = repo.FollowForTitle(ctx, source)
+	if err != nil || !found {
+		t.Fatalf("read scoped source: %t %v", found, err)
+	}
+	queueExec(t, admin, `INSERT INTO user_follows(user_id,anime_id,follow_scope,release_track)
+		VALUES($1,$2,'FRANCHISE','RAW'),($1,$3,'ANIME','SUB')`, owner.User.ID, source, target)
+	call(owner.Token, follow.Track, http.StatusConflict, review)
+	call(owner.Token, follow.Track, http.StatusConflict, true)
+	call(owner.Token, follow.Track, http.StatusNoContent, review, true)
+	remaining, err := repo.FollowPage(ctx, "", 10)
+	if err != nil || len(remaining.Items) != 3 {
+		t.Fatalf("scoped correction removed unrelated follows: %+v %v", remaining, err)
+	}
+	for _, item := range remaining.Items {
+		if item.AnimeID == source && (item.Scope != "FRANCHISE" || item.Track != "RAW") {
+			t.Fatalf("scoped correction left the wrong source follow: %+v", item)
+		}
 	}
 
 }
