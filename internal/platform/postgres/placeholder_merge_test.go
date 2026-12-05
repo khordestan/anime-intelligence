@@ -1565,7 +1565,7 @@ func TestReviewedIncomingSideStoriesKeepOriginalClaims(t *testing.T) {
 		var digest string
 		var ids, maps []string
 		err := reviewer.QueryRow(ctx, `SELECT relation_digest, ARRAY(SELECT unnest(relation_ids)::text), ARRAY(SELECT unnest(mapping_ids)::text)
-			FROM public.review_catalog_incoming_side_stories_merge($1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/incoming-side-stories',$5)`,
+			FROM public.review_catalog_claimed_side_story_merge($1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/incoming-side-stories',$5,'incoming')`,
 			retired, survivor, mapping, expected, apply).Scan(&digest, &ids, &maps)
 		if err == nil && (!slices.Equal(ids, originalIDs) || !slices.Equal(maps, []string{mapping})) {
 			t.Fatalf("review IDs changed: %v %v", ids, maps)
@@ -1627,11 +1627,11 @@ func TestReviewedBidirectionalSideStoriesPreserveClaims(t *testing.T) {
 
 func testReviewedMetadataSideStoryClaims(t *testing.T, bidirectional bool) {
 	t.Helper()
-	function := "review_catalog_metadata_incoming_side_stories_merge"
+	mode := "metadata-incoming"
 	migration := "000058_retain_metadata_incoming_side_stories"
 	expectedRelations := 2
 	if bidirectional {
-		function = "review_catalog_bidirectional_side_stories_merge"
+		mode = "bidirectional"
 		migration = "000059_retain_bidirectional_side_stories"
 		expectedRelations++
 	}
@@ -1683,15 +1683,29 @@ func testReviewedMetadataSideStoryClaims(t *testing.T, bidirectional bool) {
 		var relations, mappings []string
 		err := reviewer.QueryRow(ctx, `SELECT relation_digest,
 			ARRAY(SELECT unnest(relation_ids)::text), ARRAY(SELECT unnest(mapping_ids)::text)
-			FROM public.`+pgx.Identifier{function}.Sanitize()+`(
-				$1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/combined-incoming-side-stories',$5)`,
-			retired, survivor, mapping, expected, apply).Scan(&digest, &relations, &mappings)
+			FROM public.review_catalog_claimed_side_story_merge(
+				$1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/combined-incoming-side-stories',$5,$6)`,
+			retired, survivor, mapping, expected, apply, mode).Scan(&digest, &relations, &mappings)
 		if err == nil && (!slices.Equal(mappings, []string{mapping}) || len(relations) != expectedRelations) {
 			t.Fatalf("unexpected reviewed dependencies: mappings=%v relations=%v", mappings, relations)
 		}
 		return digest, relations, err
 	}
 
+	queueExec(t, owner, "INSERT INTO users(email) VALUES('private-side-story-review@example.test')")
+	queueExec(t, owner, `INSERT INTO personal_match_dismissals(user_id,anime_id)
+		SELECT id,$1 FROM users WHERE email='private-side-story-review@example.test'`, retired)
+	if _, _, err := review("", false); err == nil || !strings.Contains(err.Error(), "retired title has dependent records") ||
+		strings.Contains(err.Error(), "personal_match_dismissals") {
+		t.Fatalf("private dependency was missed or exposed: %v", err)
+	}
+	queueExec(t, owner, "DELETE FROM personal_match_dismissals WHERE anime_id=$1", retired)
+	queueExec(t, owner, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload)
+		VALUES('synthetic-side-story-preview','EPISODE_RELEASED','ANIME',$1,'{}')`, retired)
+	if _, _, err := review("", false); err == nil || !strings.Contains(err.Error(), "retired title has indirect catalog dependencies") {
+		t.Fatalf("published event did not block preview: %v", err)
+	}
+	queueExec(t, owner, "DELETE FROM domain_events WHERE event_key='synthetic-side-story-preview'")
 	digest, relationIDs, err := review("", false)
 	if err != nil {
 		t.Fatal(err)
@@ -1781,5 +1795,25 @@ func testSideStoryMigrationRollbackAndReapply(t *testing.T, migration, auditColu
 		AND attname=$1 AND NOT attisdropped
 	)`, auditColumn).Scan(&present); err != nil || !present {
 		t.Fatalf("migration was not reapplied: present=%t err=%v", present, err)
+	}
+}
+
+func TestClaimedSideStoryPreviewMigrationRollbackAndReapply(t *testing.T) {
+	_, owner, _, _ := testDB(t)
+	ctx := context.Background()
+	for _, direction := range []string{"down", "up"} {
+		migration, err := os.ReadFile("../../../migrations/000060_claimed_side_story_preview_dependencies." + direction + ".sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.Exec(ctx, string(migration)); err != nil {
+			t.Fatalf("migration %s: %v", direction, err)
+		}
+	}
+	var present bool
+	if err := owner.QueryRow(ctx, `SELECT to_regprocedure(
+		'public.review_catalog_claimed_side_story_merge(uuid,uuid,uuid[],text,text,boolean,text)'
+	) IS NOT NULL`).Scan(&present); err != nil || !present {
+		t.Fatalf("preview wrapper was not restored: present=%t err=%v", present, err)
 	}
 }

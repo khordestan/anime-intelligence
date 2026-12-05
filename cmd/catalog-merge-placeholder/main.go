@@ -120,19 +120,15 @@ func run() error {
 			first, second, ids, *expectedDigest, *reference, *apply).Scan(&found, &observationDigest); err != nil {
 			return err
 		}
-	} else if *incomingSideStories && *sideStories && *primaryMetadata {
-		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_ids,relation_digest FROM public.review_catalog_bidirectional_side_stories_merge($1,$2,$3,$4,$5,$6)`,
-			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationIDs, &relationDigest); err != nil {
-			return err
-		}
-	} else if *incomingSideStories && *primaryMetadata {
-		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_ids,relation_digest FROM public.review_catalog_metadata_incoming_side_stories_merge($1,$2,$3,$4,$5,$6)`,
-			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationIDs, &relationDigest); err != nil {
-			return err
-		}
 	} else if *incomingSideStories {
-		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_ids,relation_digest FROM public.review_catalog_incoming_side_stories_merge($1,$2,$3,$4,$5,$6)`,
-			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationIDs, &relationDigest); err != nil {
+		mode := "incoming"
+		if *sideStories {
+			mode = "bidirectional"
+		} else if *primaryMetadata {
+			mode = "metadata-incoming"
+		}
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_ids,relation_digest FROM public.review_catalog_claimed_side_story_merge($1,$2,$3,$4,$5,$6,$7)`,
+			first, second, ids, *expectedRelationDigest, *reference, *apply, mode).Scan(&found, &relationIDs, &relationDigest); err != nil {
 			return err
 		}
 	} else if *sideStories && *primaryMetadata {
