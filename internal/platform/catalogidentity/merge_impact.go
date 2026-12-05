@@ -222,14 +222,23 @@ var mergeIndirectQueries = []struct{ dependency, query string }{
 }
 
 // Compare the newest revisions. Unknown timestamps cannot establish a conflict.
-const latestScheduleOverlap = `WITH latest AS (
+const latestMergeSchedules = `WITH latest AS (
 	SELECT DISTINCT ON (anime_id,episode_number,release_track)
 		anime_id,episode_number,release_track,scheduled_at,actual_released_at,source_id
 	FROM public.airing_schedule WHERE anime_id IN ($1,$2)
 	ORDER BY anime_id,episode_number,release_track,revision DESC
-)
+)`
+
+const latestScheduleOverlap = latestMergeSchedules + `
 SELECT count(*) FROM latest a JOIN latest b USING(episode_number,release_track)
 WHERE a.anime_id=$1 AND b.anime_id=$2 AND `
+
+// Compare published timestamps directly. Older payload shapes may lack a typed
+// episode key and must not be cast to an integer.
+const publishedReleaseSchedule = latestMergeSchedules + `
+SELECT count(*) FROM latest s JOIN public.domain_events e ON e.aggregate_id=s.anime_id
+  AND e.payload->'number'=to_jsonb(s.episode_number) AND e.payload->>'track'=s.release_track
+WHERE e.aggregate_type='ANIME' AND e.event_type='EPISODE_RELEASED' AND `
 
 var mergeConflictQueries = []struct{ kind, query string }{
 	{"shared_provider_mapping", `SELECT count(*) FROM public.anime_external_ids a JOIN public.anime_external_ids b USING(provider)
@@ -240,6 +249,8 @@ var mergeConflictQueries = []struct{ kind, query string }{
 	) overlap`},
 	{"conflicting_schedule_predictions", latestScheduleOverlap + `a.scheduled_at<>b.scheduled_at`},
 	{"conflicting_confirmed_release_times", latestScheduleOverlap + `a.actual_released_at<>b.actual_released_at`},
+	{"published_releases_with_revised_confirmation", publishedReleaseSchedule + `s.actual_released_at<>e.occurred_at`},
+	{"published_releases_without_latest_confirmation", publishedReleaseSchedule + `s.actual_released_at IS NULL`},
 	{"conflicting_schedule_authorities", latestScheduleOverlap + `a.source_id<>b.source_id`},
 	{"overlapping_schedule_tracks_with_unknown_authority", latestScheduleOverlap + `(a.source_id IS NULL OR b.source_id IS NULL)`},
 	{"owners_tracking_both", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)
