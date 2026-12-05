@@ -39,6 +39,7 @@ func run() error {
 	sideStory := flag.Bool("retain-side-story", false, "review transfer of one approved side story link")
 	prediction := flag.Bool("retain-prediction", false, "review transfer of an unpublished prediction history")
 	confirmedSchedule := flag.Bool("retain-confirmed-schedule", false, "review an event-free schedule history that includes a confirmed release")
+	retractedRelease := flag.Bool("retain-retracted-release", false, "review an episode release, its retraction and revised confirmation")
 	publishedRelease := flag.Bool("retain-published-release", false, "review confirmed schedule history and preserve matching published schedule and episode-release events")
 	publishedPredictions := flag.Bool("retain-published-predictions", false, "review an unconfirmed prediction history with published schedule changes")
 	metadataPredictions := flag.Bool("retain-metadata-predictions", false, "review matching primary metadata with unpublished schedule predictions")
@@ -57,7 +58,7 @@ func run() error {
 	})
 	flag.Parse()
 	scheduleModes := 0
-	for _, enabled := range []bool{*prediction, *confirmedSchedule, *publishedRelease, *publishedPredictions, *metadataPredictions} {
+	for _, enabled := range []bool{*prediction, *confirmedSchedule, *publishedRelease, *publishedPredictions, *metadataPredictions, *retractedRelease} {
 		if enabled {
 			scheduleModes++
 		}
@@ -75,7 +76,7 @@ func run() error {
 	if flag.NArg() != 0 || dsn == "" ||
 		(*retainRedirects && (metadataReview || relationReview || schedule)) ||
 		(!*retainRedirects && *expectedRedirectDigest != "") || (*retainRedirects && *apply && *expectedRedirectDigest == "") || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
-		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories && !*retainRedirects) || *metadataPredictions)) ||
+		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories && !*retainRedirects) || *metadataPredictions || *retractedRelease)) ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!relationReview && *expectedRelationDigest != "") || (relationReview && *apply && *expectedRelationDigest == "") {
 		return errMergeInputs
 	}
@@ -165,6 +166,12 @@ func run() error {
 	} else if *sideStory {
 		if err := conn.QueryRow(ctx, `SELECT mapping_ids,relation_id::text,relation_digest,archived_relation_id::text FROM public.review_catalog_side_story_merge_plan($1,$2,$3,$4,$5,$6)`,
 			first, second, ids, *expectedRelationDigest, *reference, *apply).Scan(&found, &relationID, &relationDigest, &archivedRelationID); err != nil {
+			return err
+		}
+	} else if *retractedRelease {
+		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_ids,event_ids,schedule_digest
+			FROM public.review_catalog_retracted_release_merge($1,$2,$3,$4,$5,$6)`,
+			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleIDs, &eventIDs, &scheduleDigest); err != nil {
 			return err
 		}
 	} else if *primaryMetadata {

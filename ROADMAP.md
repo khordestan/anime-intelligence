@@ -114,6 +114,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Reviewed retargeting of earlier unused placeholder redirects with preserved audit and direct public resolution
 - [x] Reviewed retargeting with a compatible primary metadata observation and earlier metadata-only redirects
 - [x] Reviewed retraction of a published episode notice contradicted by a newer revision, with preserved history and replay prevention
+- [x] Reviewed merge preserving an episode retraction, original public notice and revised provider confirmation
 - [ ] Canonical entity merges with dependent-data correction/retraction
 - [x] Reviewed offline observation ingestion with evidence/confidence and conservative non-spoiler series scope
 - [ ] Real evidence corpus and broader reviewed scope coverage
