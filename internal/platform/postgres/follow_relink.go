@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 )
 
 var ErrFollowRelinkConflict = errors.New("follow or destination changed")
 
 // RelinkFollow replaces an explicitly reviewed follow and starts notification
-// eligibility at correction time, or keeps a reviewed matching destination.
-func (r *Repository) RelinkFollow(ctx context.Context, source, target string, expected Follow, keepDestinationCreatedAt *time.Time) (bool, error) {
+// eligibility at correction time, or keeps a reviewed destination.
+func (r *Repository) RelinkFollow(ctx context.Context, source, target string, expected Follow, destination *Follow) (bool, error) {
 	if strings.EqualFold(source, target) {
 		return false, ErrFollowRelinkConflict
 	}
@@ -22,6 +21,11 @@ func (r *Repository) RelinkFollow(ctx context.Context, source, target string, ex
 	case "RAW", "SUB", "DUB", "UNKNOWN", "ALL":
 	default:
 		return false, ErrReleaseTrack
+	}
+	// Default values are unused when the destination must be empty.
+	var retained Follow
+	if destination != nil {
+		retained = *destination
 	}
 	tx, owner, err := r.db.productTx(ctx, r.token)
 	if err != nil {
@@ -46,11 +50,11 @@ func (r *Repository) RelinkFollow(ctx context.Context, source, target string, ex
 		WHERE f.user_id=$1 AND f.anime_id=$2 AND f.follow_scope=$3 AND f.release_track=$4
 		  AND f.created_at=$5 AND (f.schedule_notices_since IS NOT NULL)=$6
 		  AND (SELECT count(*) FROM user_follows WHERE user_id=$1 AND anime_id=$2)=1
-		  AND (SELECT CASE WHEN $8::timestamptz IS NULL THEN count(*)=0
-			ELSE count(*)=1 AND bool_and(d.created_at=$8 AND d.follow_scope=$3 AND d.release_track=$4
-				AND (d.schedule_notices_since IS NOT NULL)=$6)
+		  AND (SELECT CASE WHEN NOT $8::boolean THEN count(*)=0
+			ELSE count(*)=1 AND bool_and(d.created_at=$9 AND d.follow_scope=$10 AND d.release_track=$11
+				AND (d.schedule_notices_since IS NOT NULL)=$12)
 			END FROM user_follows d WHERE d.user_id=$1 AND d.anime_id=$7)`,
-		owner.ID, source, expected.Scope, expected.Track, expected.CreatedAt, expected.ScheduleNotices, target, keepDestinationCreatedAt)
+		owner.ID, source, expected.Scope, expected.Track, expected.CreatedAt, expected.ScheduleNotices, target, destination != nil, retained.CreatedAt, retained.Scope, retained.Track, retained.ScheduleNotices)
 	if err != nil {
 		return false, err
 	}
@@ -58,7 +62,7 @@ func (r *Repository) RelinkFollow(ctx context.Context, source, target string, ex
 		return false, ErrFollowRelinkConflict
 	}
 
-	if keepDestinationCreatedAt != nil {
+	if destination != nil {
 		return true, tx.Commit(ctx)
 	}
 

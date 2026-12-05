@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 const anime = "10000000-0000-4000-8000-000000000001";
 const correctedAnime = "10000000-0000-4000-8000-000000000002";
 const followCreatedAt = "2026-01-02T00:00:00Z";
-async function mockReleases(page: Page, holdFirst = false, history = false, backlog = false, pagedFollows = false, typedNotices = false, matchingDestination = false) {
+async function mockReleases(page: Page, holdFirst = false, history = false, backlog = false, pagedFollows = false, typedNotices = false, destination: "unused" | "matching" | "differing" = "unused") {
   let issued = 0;
   let release = () => {};
   let blocked = false;
@@ -36,9 +36,9 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
       const id = String(++issued);
       const token = id.padStart(43, "a");
       follows.set(token, pagedFollows && issued === 1 ? [{ animeId: anime, title: "Synthetic Release Sky", track: "DUB", scope: "FRANCHISE" }] : []);
-      if (matchingDestination && issued === 1) follows.get(token)?.push({
-        animeId: correctedAnime, title: "Synthetic Corrected", track: "DUB", scope: "FRANCHISE",
-        scheduleNotices: true, createdAt: "2025-12-01T00:00:00Z",
+      if (destination !== "unused" && issued === 1) follows.get(token)?.push({
+        animeId: correctedAnime, title: "Synthetic Corrected", track: destination === "differing" ? "SUB" : "DUB", scope: destination === "differing" ? "ANIME" : "FRANCHISE",
+        scheduleNotices: destination !== "differing", createdAt: "2025-12-01T00:00:00Z",
       });
       notices.set(token, issued === 1 ? [{ id: "notice-one", animeId: anime, animeTitle: "Synthetic Release Sky", title: "New episode released", body: "Private synthetic release for account one", createdAt: new Date().toISOString() }] : []);
       if (typedNotices && issued === 1) notices.get(token)?.push({
@@ -84,7 +84,7 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
       const current = follows.get(token)?.find(item => item.animeId === anime);
       if (!current) return respond({ error: "follow_relink_conflict" }, 409);
       const otherFollows = follows.get(token)?.filter(item => item.animeId !== anime) ?? [];
-      if (!matchingDestination) otherFollows.push({ ...current, animeId: correctedAnime, title: "Synthetic Corrected", createdAt: "2026-01-03T00:00:00Z" });
+      if (destination === "unused") otherFollows.push({ ...current, animeId: correctedAnime, title: "Synthetic Corrected", createdAt: "2026-01-03T00:00:00Z" });
       follows.set(token, otherFollows);
       return route.fulfill({ status: 204, headers });
     }
@@ -340,9 +340,9 @@ test("notification kind combines with unread filtering and keeps the account-wid
   await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
 });
 
-for (const matchingDestination of [false, true]) test(`owner reviews ${matchingDestination ? "a matching" : "an unused"} destination before correcting a follow`, async ({ page }) => {
-  const api = await mockReleases(page, false, false, false, false, false, matchingDestination);
-  const confirmName = matchingDestination ? "Keep destination follow" : "Move follow";
+for (const destination of ["unused", "matching", "differing"] as const) test(`owner reviews a destination with ${destination} follow settings before correction`, async ({ page }) => {
+  const api = await mockReleases(page, false, false, false, false, false, destination);
+  const confirmName = destination !== "unused" ? "Keep destination follow" : "Move follow";
   await page.goto("/");
   await login(page, "follow-correction@example.test");
   const panel = page.getByRole("region", { name: "Release alerts", exact: true });
@@ -358,10 +358,10 @@ for (const matchingDestination of [false, true]) test(`owner reviews ${matchingD
     await review.getByRole("textbox", { name: "Search for the correct title" }).fill("Synthetic Corrected");
     await review.getByRole("button", { name: "Search catalog" }).click();
     await review.getByRole("button", { name: "Synthetic Corrected (2026) · TV" }).click();
-    await expect(review.getByText(matchingDestination
+    await expect(review.getByText(destination !== "unused"
       ? "Keep the existing follow for Synthetic Corrected and remove the follow for Synthetic Release Sky."
       : "Move the follow from Synthetic Release Sky to Synthetic Corrected.")).toBeVisible();
-    await expect(review.getByText(/Keep all linked seasons, DUB, and schedule notices on/)).toBeVisible();
+    await expect(review.getByText(destination === "differing" ? /Keep this season, SUB, and schedule notices off/ : /Keep all linked seasons, DUB, and schedule notices on/)).toBeVisible();
     return review;
   };
 
@@ -383,6 +383,9 @@ for (const matchingDestination of [false, true]) test(`owner reviews ${matchingD
   expect(relinks()).toHaveLength(2);
   expect(relinks()[1].body).toEqual({
     targetAnimeId: correctedAnime, expectedCreatedAt: followCreatedAt, track: "DUB", scope: "FRANCHISE", scheduleNotices: true,
-    ...(matchingDestination ? { keepDestinationCreatedAt: "2025-12-01T00:00:00Z" } : {}),
+    ...(destination !== "unused" ? { keepDestination: {
+      createdAt: "2025-12-01T00:00:00Z", track: destination === "differing" ? "SUB" : "DUB",
+      scope: destination === "differing" ? "ANIME" : "FRANCHISE", scheduleNotices: destination !== "differing",
+    } } : {}),
   });
 });

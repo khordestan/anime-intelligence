@@ -886,6 +886,16 @@ paths:
               properties:
                 targetAnimeId: { type: string, format: uuid }
                 keepDestinationCreatedAt: { type: string, format: date-time, description: Keep the reviewed destination follow when its settings match. }
+                keepDestination:
+                  type: object
+                  description: Keep the destination follow using its own reviewed settings. Supply either this object or keepDestinationCreatedAt.
+                  additionalProperties: false
+                  required: [createdAt, track, scope, scheduleNotices]
+                  properties:
+                    createdAt: { type: string, format: date-time }
+                    track: { type: string, enum: [RAW, SUB, DUB, UNKNOWN, ALL] }
+                    scope: { type: string, enum: [ANIME, FRANCHISE] }
+                    scheduleNotices: { type: boolean }
                 expectedCreatedAt: { type: string, format: date-time }
                 track: { type: string, enum: [RAW, SUB, DUB, UNKNOWN, ALL] }
                 scope: { type: string, enum: [ANIME, FRANCHISE] }

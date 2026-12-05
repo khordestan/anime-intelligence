@@ -273,9 +273,9 @@ export default function ReleaseAlerts({ client, library, onError }: {
                 client={client} animeId={id} title={title} track={follow.track} scope={follow.scope ?? "ANIME"}
                 scheduleNotices={follow.scheduleNotices ?? false} disabled={busy} onError={onError}
                 lookupDestination={(targetAnimeId, signal) => followForTitle(client, targetAnimeId, signal)}
-                onSave={(targetAnimeId, keepDestinationCreatedAt) => mutate("/follows/" + id + "/relink", "POST", {
+                onSave={(targetAnimeId, keepDestination) => mutate("/follows/" + id + "/relink", "POST", {
                   targetAnimeId, expectedCreatedAt: follow.createdAt, track: follow.track,
-                  ...(keepDestinationCreatedAt ? { keepDestinationCreatedAt } : {}),
+                  ...(keepDestination ? { keepDestination } : {}),
                   scope: follow.scope ?? "ANIME", scheduleNotices: follow.scheduleNotices ?? false,
                 }, id, true)} />}
             </li>;
