@@ -73,6 +73,8 @@ Use a maintenance window for apply because the operation briefly takes an exclus
 
 Migration 000061 adds `-retain-redirects` for otherwise unused titles with matching public fields. It redirects up to 100 earlier placeholder IDs directly to the new survivor, preserving the original review record and recording the ordered affected IDs with a new digest. Preview with the same retired, survivor and reference flags. Apply with `-expected-redirect-digest` and the mapping IDs from preview. Earlier redirects that retain catalog facts or release events block this mode. Refresh the dedicated reviewer grants after migrating.
 
+Migration 000062 adds `-include-primary-metadata` to this mode for one matching approved observation with no episode or relationship claims. Earlier redirects from metadata-only reviews can move too. Preview binds the observation, provider policy, original redirect records and exact mappings to the digest. The destination must have an unused authority slot and no schedule or field decisions. Earlier redirects that retain release events, schedule history, relationships or reviewed field choices still block this mode.
+
 ### Transfer a reviewed primary metadata observation
 
 Migration 000033 adds an operator mode for two active titles with identical public display fields and an otherwise unused destination authority. The retired title must have one approved primary observation that matches its retained base, with an exact provider identity and no schedule, relation or reviewed field claims.
