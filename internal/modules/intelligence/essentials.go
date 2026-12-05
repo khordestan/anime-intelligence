@@ -104,6 +104,7 @@ type EssentialsEvaluation struct {
 	Version    int                   `json:"version"`
 	Candidates []EssentialsCandidate `json:"candidates"`
 	Relevant   []string              `json:"relevant"`
+	Irrelevant []string              `json:"irrelevant,omitempty"`
 }
 
 type EssentialsCoverage struct {
@@ -114,13 +115,22 @@ type EssentialsCoverage struct {
 	RecallCeilingAtK   float64 `json:"recallCeilingAtK"`
 }
 
+type EssentialsJudgmentCoverage struct {
+	JudgedCandidates         int      `json:"judgedCandidates"`
+	UnjudgedCandidates       int      `json:"unjudgedCandidates"`
+	GlobalEssentialsUnjudged int      `json:"globalEssentialsUnjudged"`
+	TitleBaselineUnjudged    int      `json:"titleBaselineUnjudged"`
+	ReviewCandidateIDs       []string `json:"reviewCandidateIds"`
+}
+
 type EssentialsReport struct {
-	AlgorithmVersion string             `json:"algorithmVersion"`
-	K                int                `json:"k"`
-	Coverage         EssentialsCoverage `json:"coverage"`
-	Ranking          []EssentialsMatch  `json:"ranking"`
-	GlobalEssentials RankingMetrics     `json:"globalEssentials"`
-	TitleBaseline    RankingMetrics     `json:"titleBaseline"`
+	AlgorithmVersion string                     `json:"algorithmVersion"`
+	K                int                        `json:"k"`
+	Coverage         EssentialsCoverage         `json:"coverage"`
+	JudgmentCoverage EssentialsJudgmentCoverage `json:"judgmentCoverage"`
+	Ranking          []EssentialsMatch          `json:"ranking"`
+	GlobalEssentials RankingMetrics             `json:"globalEssentials"`
+	TitleBaseline    RankingMetrics             `json:"titleBaseline"`
 }
 
 func EvaluateGlobalEssentials(fixture EssentialsEvaluation, k int) (EssentialsReport, error) {
@@ -151,6 +161,19 @@ func EvaluateGlobalEssentials(fixture EssentialsEvaluation, k int) (EssentialsRe
 			coverage.EligibleRelevant++
 		}
 	}
+	if len(fixture.Irrelevant) > len(fixture.Candidates)-len(relevant) {
+		return EssentialsReport{}, errors.New("too many irrelevant judgments")
+	}
+	judged := make(map[string]bool, len(relevant)+len(fixture.Irrelevant))
+	for id := range relevant {
+		judged[id] = true
+	}
+	for _, id := range fixture.Irrelevant {
+		if _, known := eligible[id]; !known || judged[id] {
+			return EssentialsReport{}, errors.New("irrelevant judgments must identify distinct candidates without a relevant judgment")
+		}
+		judged[id] = true
+	}
 	coverage.RecallCeilingAtK = float64(min(k, coverage.EligibleRelevant)) / float64(coverage.Relevant)
 	ids := make([]string, 0, len(ranking))
 	for _, item := range ranking {
@@ -167,8 +190,28 @@ func EvaluateGlobalEssentials(fixture EssentialsEvaluation, k int) (EssentialsRe
 	for _, item := range baseline[:min(k, len(baseline))] {
 		baselineIDs = append(baselineIDs, item.AnimeID)
 	}
+	needsReview := make(map[string]bool)
+	countUnjudged := func(rankedIDs []string) int {
+		count := 0
+		for _, id := range rankedIDs {
+			if !judged[id] {
+				count++
+				needsReview[id] = true
+			}
+		}
+		return count
+	}
+	judgments := EssentialsJudgmentCoverage{
+		JudgedCandidates: len(judged), UnjudgedCandidates: len(fixture.Candidates) - len(judged),
+		GlobalEssentialsUnjudged: countUnjudged(ids), TitleBaselineUnjudged: countUnjudged(baselineIDs),
+		ReviewCandidateIDs: make([]string, 0, len(needsReview)),
+	}
+	for id := range needsReview {
+		judgments.ReviewCandidateIDs = append(judgments.ReviewCandidateIDs, id)
+	}
+	slices.Sort(judgments.ReviewCandidateIDs)
 	return EssentialsReport{
-		AlgorithmVersion: GlobalEssentialsAlgorithmVersion, K: k, Ranking: ranking, Coverage: coverage,
+		AlgorithmVersion: GlobalEssentialsAlgorithmVersion, K: k, Ranking: ranking, Coverage: coverage, JudgmentCoverage: judgments,
 		GlobalEssentials: rankingMetrics(ids, relevant, k), TitleBaseline: rankingMetrics(baselineIDs, relevant, k),
 	}, nil
 }
