@@ -85,11 +85,37 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 			event, revision, reference, expected, apply).Scan(&digest, &id)
 		return digest, id, err
 	}
+	if _, err := reviewer.Exec(ctx, "SELECT payload FROM domain_events"); err == nil {
+		t.Fatal("reviewer has direct event payload access")
+	}
+	candidate := func(wantPending bool) {
+		t.Helper()
+		var eventID, revisionID, provider string
+		var pending bool
+		var published, newRelease time.Time
+		err := reviewer.QueryRow(ctx, `SELECT event_id::text,revision_id::text,provider,
+			pending_delivery,published_at,revised_release_at
+			FROM public.list_episode_release_retraction_candidates($1,NULL)`, anime).
+			Scan(&eventID, &revisionID, &provider, &pending, &published, &newRelease)
+		if err != nil || eventID != event || revisionID != revision ||
+			provider != "synthetic-release-retraction" || pending != wantPending ||
+			!published.Equal(released) || !newRelease.Equal(revised) {
+			t.Fatalf("candidate listing: event=%q revision=%q provider=%s pending=%t err=%v",
+				eventID, revisionID, provider, pending, err)
+		}
+	}
+	candidate(false)
+	var remaining int
+	if err := reviewer.QueryRow(ctx, `SELECT count(*) FROM public.list_episode_release_retraction_candidates($1,$2)`,
+		anime, event).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("candidate cursor: count=%d err=%v", remaining, err)
+	}
 	digest, id, err := review("", false)
 	if err != nil || id != nil || len(digest) != 64 {
 		t.Fatalf("preview: digest=%q id=%v err=%v", digest, id, err)
 	}
 	queueExec(t, owner, "UPDATE release_email_jobs SET event_id=$2 WHERE user_id=$1", futureOwner.User.ID, event)
+	candidate(true)
 	if _, _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "pending delivery") {
 		t.Fatalf("pending job accepted: %v", err)
 	}
@@ -108,6 +134,11 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 	}
 	if _, replayed, err := review(digest, true); err != nil || replayed == nil || *replayed != *applied {
 		t.Fatalf("replay: id=%v err=%v", replayed, err)
+	}
+
+	if err := reviewer.QueryRow(ctx, `SELECT count(*) FROM public.list_episode_release_retraction_candidates($1,NULL)`,
+		anime).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("applied retraction remains listed: count=%d err=%v", remaining, err)
 	}
 
 	after, err := history.FilterNotificationHistoryByKind(ctx, "", false, "release")
