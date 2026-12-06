@@ -47,3 +47,5 @@ When the API loopback metrics listener is enabled, `anime_assisted_analysis_outc
 For suites with recorded model results, compare the model summary with `pairedDeterministic`, which uses the same judgments. Both summaries distinguish correct abstention on unsupported questions from abstention on supported questions. Invalid model output remains separately counted.
 
 Selector evaluation cases can include the same `releaseScope` object as the catalog analyst request. For these cases the evaluator applies the runtime release-only field rules and the deterministic fallback to confirmed releases and upcoming schedules. Reviewed fields and replayed model fields are validated against that scope.
+
+The offline report includes coverage for unscoped, episode-only, track-only, and episode-and-track judgments. Each scope reports supported and unsupported judgments, how many have a recorded model response, and how many recorded responses were invalid. Empty scope groups have zero counts. Use these counts to identify gaps in the paired comparison. The synthetic example exercises the report with fictional questions and scope settings.

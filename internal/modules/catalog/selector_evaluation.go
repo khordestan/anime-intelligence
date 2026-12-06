@@ -47,12 +47,54 @@ type SelectorPairedOutcomes struct {
 	NeitherExact      int `json:"neitherExact"`
 }
 
+type SelectorScopeCoverage struct {
+	Supported         int `json:"supported"`
+	Unsupported       int `json:"unsupported"`
+	PairedSupported   int `json:"pairedSupported"`
+	PairedUnsupported int `json:"pairedUnsupported"`
+	InvalidModel      int `json:"invalidModel"`
+}
+
+type SelectorEvaluationCoverage struct {
+	Unscoped     SelectorScopeCoverage `json:"unscoped"`
+	Episode      SelectorScopeCoverage `json:"episode"`
+	Track        SelectorScopeCoverage `json:"track"`
+	EpisodeTrack SelectorScopeCoverage `json:"episodeTrack"`
+}
+
+func (c *SelectorEvaluationCoverage) add(scope analysisReleaseScope, supported bool, result SelectorCaseResult) {
+	bucket := &c.Unscoped
+	switch {
+	case scope.EpisodeNumber != nil && scope.Track != "":
+		bucket = &c.EpisodeTrack
+	case scope.EpisodeNumber != nil:
+		bucket = &c.Episode
+	case scope.Track != "":
+		bucket = &c.Track
+	}
+	if supported {
+		bucket.Supported++
+		if result.Model != nil {
+			bucket.PairedSupported++
+		}
+	} else {
+		bucket.Unsupported++
+		if result.Model != nil {
+			bucket.PairedUnsupported++
+		}
+	}
+	if result.InvalidModel {
+		bucket.InvalidModel++
+	}
+}
+
 type SelectorEvaluationReport struct {
-	Deterministic       SelectorSummary         `json:"deterministic"`
-	Model               *SelectorSummary        `json:"model,omitempty"`
-	PairedOutcomes      *SelectorPairedOutcomes `json:"pairedOutcomes,omitempty"`
-	PairedDeterministic *SelectorSummary        `json:"pairedDeterministic,omitempty"`
-	Cases               []SelectorCaseResult    `json:"cases"`
+	Coverage            SelectorEvaluationCoverage `json:"coverage"`
+	Deterministic       SelectorSummary            `json:"deterministic"`
+	Model               *SelectorSummary           `json:"model,omitempty"`
+	PairedOutcomes      *SelectorPairedOutcomes    `json:"pairedOutcomes,omitempty"`
+	PairedDeterministic *SelectorSummary           `json:"pairedDeterministic,omitempty"`
+	Cases               []SelectorCaseResult       `json:"cases"`
 }
 
 // EvaluateTopicSelector compares deterministic topics and optional recorded model
@@ -115,6 +157,7 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 				report.PairedOutcomes.NeitherExact++
 			}
 		}
+		report.Coverage.add(scope, len(expected) > 0, result)
 		report.Cases = append(report.Cases, result)
 	}
 	report.Deterministic.finish()
