@@ -144,20 +144,7 @@ func (r *Repository) relinkViewing(ctx context.Context, entryID, targetAnimeID, 
 	}
 
 	if hasSeasonRating {
-		var sameSeason bool
-		err := tx.QueryRow(ctx, `SELECT EXISTS (
-			SELECT 1 FROM anime source_title JOIN anime target_title ON target_title.id=$2
-			JOIN catalog_metadata cm ON cm.anime_id=source_title.id
-			JOIN catalog_metadata target_metadata ON target_metadata.anime_id=target_title.id
-			WHERE source_title.id=$1 AND source_title.canonical_title=target_title.canonical_title
-			  AND source_title.media_type=target_title.media_type
-			  AND source_title.release_year=target_title.release_year
-			  AND cm.source_id=target_metadata.source_id
-			  AND `+catalogHasSeasonNumber+`
-			  AND cm.payload->'seasonNumber'=target_metadata.payload->'seasonNumber'
-			  AND (cm.payload->'partNumber') IS NOT DISTINCT FROM (target_metadata.payload->'partNumber')
-			  AND (NOT (cm.payload ? 'partNumber') OR cm.payload @? 'strict $.partNumber ? (@.type() == "number" && @ >= 1 && @ <= 2147483647 && @.floor() == @)')
-		)`, source, targetAnimeID).Scan(&sameSeason)
+		sameSeason, err := matchingRelinkSeason(ctx, tx, source, targetAnimeID)
 		if err != nil {
 			return store.Entry{}, true, err
 		}
@@ -254,4 +241,22 @@ func removeReviewedPlanningDestination(ctx context.Context, tx pgx.Tx, ownerID, 
 	}
 	_, err = tx.Exec(ctx, `DELETE FROM watch_progress WHERE user_id=$1 AND anime_id=$2`, ownerID, animeID)
 	return err == nil, err
+}
+
+func matchingRelinkSeason(ctx context.Context, tx pgx.Tx, source, destination string) (bool, error) {
+	var sameSeason bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM anime source_title JOIN anime target_title ON target_title.id=$2
+			JOIN catalog_metadata cm ON cm.anime_id=source_title.id
+			JOIN catalog_metadata target_metadata ON target_metadata.anime_id=target_title.id
+			WHERE source_title.id=$1 AND source_title.canonical_title=target_title.canonical_title
+			  AND source_title.media_type=target_title.media_type
+			  AND source_title.release_year=target_title.release_year
+			  AND cm.source_id=target_metadata.source_id
+			  AND `+catalogHasSeasonNumber+`
+			  AND cm.payload->'seasonNumber'=target_metadata.payload->'seasonNumber'
+			  AND (cm.payload->'partNumber') IS NOT DISTINCT FROM (target_metadata.payload->'partNumber')
+			  AND (NOT (cm.payload ? 'partNumber') OR cm.payload @? 'strict $.partNumber ? (@.type() == "number" && @ >= 1 && @ <= 2147483647 && @.floor() == @)')
+		)`, source, destination).Scan(&sameSeason)
+	return sameSeason, err
 }
