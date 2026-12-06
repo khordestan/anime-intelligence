@@ -75,7 +75,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Provider capability/approval registry and initial primary-source review
 - [ ] Production source-use permissions and licensed network activation
 - [x] Offline reviewed snapshot importer with exact external ID mapping
-- [x] Bounded explicit-item Wikidata CC0 factual fetch adapter
+- [x] Bounded explicit-item Wikidata CC0 factual fetch adapter with reviewed OVA and ONA series classes and maxlag backoff
 - [x] Bounded reviewed TVmaze season metadata/schedule adapter with attribution and durable source-isolated jobs
 - [x] Reviewed staff and character credits with spoiler-gated character browsing
 - [ ] Comprehensive approved metadata and confirmed-availability adapters
