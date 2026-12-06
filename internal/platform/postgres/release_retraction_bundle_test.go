@@ -11,6 +11,15 @@ import (
 )
 
 func TestReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T) {
+	testReviewedReleaseMergeRetainsMultipleRetractions(t, false)
+}
+
+func TestReviewedReleaseMergeRetainsMetadataAndMultipleRetractions(t *testing.T) {
+	testReviewedReleaseMergeRetainsMultipleRetractions(t, true)
+}
+
+func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetadata bool) {
+	t.Helper()
 	db, owner, _, runtimeDSN := testDB(t)
 	ctx := context.Background()
 	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
@@ -54,14 +63,23 @@ func TestReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T) {
 	queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id)
 		SELECT $1,2,'SUB',$2,'SCHEDULED',id FROM data_sources WHERE provider_key='synthetic-release-bundle'`, retired, now.Add(time.Hour))
 
+	if withMetadata {
+		for _, table := range []string{"catalog_base_metadata", "catalog_metadata"} {
+			queueExec(t, owner, `INSERT INTO `+table+`(anime_id,source_id,observed_at,payload)
+				SELECT $1,id,$2,jsonb_build_object('externalId','synthetic-original','episodes',jsonb_build_array(
+					jsonb_build_object('number',2,'track','SUB','scheduledAt',$3::timestamptz)))
+				FROM data_sources WHERE provider_key='synthetic-release-bundle'`, retired, now, now.Add(time.Hour))
+		}
+	}
+
 	review := func(expected string, apply bool) (string, error) {
 		t.Helper()
 		var digest string
 		var events, schedules []string
 		err := reviewer.QueryRow(ctx, `SELECT schedule_digest,ARRAY(SELECT unnest(event_ids)::text),
 			ARRAY(SELECT unnest(schedule_ids)::text) FROM public.review_catalog_retracted_release_merge(
-				$1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/retraction-bundle',$5)`,
-			retired, survivor, mapping, expected, apply).Scan(&digest, &events, &schedules)
+				$1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/retraction-bundle',$5,$6)`,
+			retired, survivor, mapping, expected, apply, withMetadata).Scan(&digest, &events, &schedules)
 		if err == nil && (len(events) != 4 || len(schedules) != 5) {
 			t.Fatalf("review missed events or revisions: %v %v", events, schedules)
 		}
@@ -77,6 +95,18 @@ func TestReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T) {
 		t.Fatalf("unrelated event accepted: %v", err)
 	}
 	queueExec(t, owner, "DELETE FROM domain_events WHERE event_key='synthetic-unrelated-bundle-event'")
+	if withMetadata {
+		queueExec(t, owner, "UPDATE catalog_base_metadata SET observed_at=$2 WHERE anime_id=$1", retired, now.Add(time.Second))
+		queueExec(t, owner, "UPDATE catalog_metadata SET observed_at=$2 WHERE anime_id=$1", retired, now.Add(time.Second))
+		if _, err := review(digest, true); err == nil || !strings.Contains(err.Error(), "changed since review") {
+			t.Fatalf("changed metadata accepted: %v", err)
+		}
+		digest, err = review("", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	for range 2 {
 		if got, err := review(digest, true); err != nil || got != digest {
 			t.Fatalf("apply or replay: %q %v", got, err)
@@ -88,6 +118,24 @@ func TestReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T) {
 			t.Fatalf("%s history: %+v %v", track, history, err)
 		}
 	}
+	if withMetadata {
+		for _, table := range []string{"catalog_base_metadata", "catalog_metadata"} {
+			var found bool
+			if err := owner.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM `+table+`
+				WHERE anime_id=$1 AND payload->>'externalId'='synthetic-original' AND observed_at=$2)`,
+				survivor, now.Add(time.Second)).Scan(&found); err != nil || !found {
+				t.Fatalf("metadata missing on surviving title in %s: %v", table, err)
+			}
+		}
+		rollback, err := os.ReadFile("../../../migrations/000067_retain_retracted_release_metadata.down.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.Exec(ctx, string(rollback)); err == nil || !strings.Contains(err.Error(), "refusing to discard") {
+			t.Fatalf("rollback could discard a recorded metadata transfer: %v", err)
+		}
+	}
+
 	rollback, err := os.ReadFile("../../../migrations/000066_retain_release_retraction_bundles.down.sql")
 	if err != nil {
 		t.Fatal(err)

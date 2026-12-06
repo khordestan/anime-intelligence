@@ -76,7 +76,7 @@ func run() error {
 	if flag.NArg() != 0 || dsn == "" ||
 		(*retainRedirects && (metadataReview || relationReview || schedule)) ||
 		(!*retainRedirects && *expectedRedirectDigest != "") || (*retainRedirects && *apply && *expectedRedirectDigest == "") || (!metadataReview && *expectedDigest != "") || (metadataReview && *apply && *expectedDigest == "") ||
-		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories && !*retainRedirects) || *metadataPredictions || *retractedRelease)) ||
+		metadataModes > 1 || (*sideStory && *sideStories) || (*incomingSideStories && (*sideStory || (*sideStories && !*primaryMetadata))) || (metadataReview && relationReview) || (schedule && (metadataReview || relationReview)) || scheduleModes > 1 || (*primaryMetadata && ((!schedule && !*sideStories && !*incomingSideStories && !*retainRedirects) || *metadataPredictions)) ||
 		(!schedule && *expectedScheduleDigest != "") || (schedule && *apply && *expectedScheduleDigest == "") || (!relationReview && *expectedRelationDigest != "") || (relationReview && *apply && *expectedRelationDigest == "") {
 		return errMergeInputs
 	}
@@ -169,9 +169,14 @@ func run() error {
 			return err
 		}
 	} else if *retractedRelease {
-		if err := conn.QueryRow(ctx, `SELECT mapping_ids,schedule_ids,event_ids,schedule_digest
-			FROM public.review_catalog_retracted_release_merge($1,$2,$3,$4,$5,$6)`,
-			first, second, ids, *expectedScheduleDigest, *reference, *apply).Scan(&found, &scheduleIDs, &eventIDs, &scheduleDigest); err != nil {
+		query := `SELECT mapping_ids,schedule_ids,event_ids,schedule_digest
+			FROM public.review_catalog_retracted_release_merge($1,$2,$3,$4,$5,$6)`
+		args := []any{first, second, ids, *expectedScheduleDigest, *reference, *apply}
+		if *primaryMetadata {
+			query = `SELECT mapping_ids,schedule_ids,event_ids,schedule_digest
+				FROM public.review_catalog_retracted_release_merge($1,$2,$3,$4,$5,$6,true)`
+		}
+		if err := conn.QueryRow(ctx, query, args...).Scan(&found, &scheduleIDs, &eventIDs, &scheduleDigest); err != nil {
 			return err
 		}
 	} else if *primaryMetadata {
