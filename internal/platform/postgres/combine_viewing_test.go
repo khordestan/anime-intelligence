@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 )
 
 func TestOwnerCombinesReviewedWatchHistories(t *testing.T) {
-	db, admin, _, _ := testDB(t)
+	db, admin, _, runtimeDSN := testDB(t)
 	ctx := context.Background()
 	account, err := db.Register(ctx, "combine-viewing@example.test", "synthetic-combine-viewing-password")
 	if err != nil {
@@ -26,9 +27,22 @@ func TestOwnerCombinesReviewedWatchHistories(t *testing.T) {
 	}
 	verifyAccount(t, db, account.Token)
 	repo := db.Repository(account.Token)
-	const source = "10000000-0000-4000-8000-000000000001"
-	const target = "10000000-0000-4000-8000-000000000002"
-	queueExec(t, admin, `UPDATE anime SET episode_count=12 WHERE id IN ($1,$2)`, source, target)
+	const source = "30000000-0000-4000-8000-000000000311"
+	const target = "30000000-0000-4000-8000-000000000312"
+	const mapping = "30000000-0000-4000-8000-000000000313"
+	queueExec(t, admin, `INSERT INTO anime(id,canonical_title,episode_count)
+		VALUES($1,'Synthetic duplicate',12),($2,'Synthetic duplicate',12)`, source, target)
+	queueExec(t, admin, `INSERT INTO anime_external_ids(id,anime_id,provider,external_id)
+		VALUES($1,$2,'synthetic-owner-reconciliation','original')`, mapping, source)
+	reviewer := connectMergeReviewer(t, admin, runtimeDSN)
+	merge := func(apply bool) ([]string, error) {
+		t.Helper()
+		var mappings []string
+		err := reviewer.QueryRow(ctx, `SELECT ARRAY(SELECT unnest(public.review_catalog_placeholder_merge(
+			$1,$2,ARRAY[$3::text::uuid],'https://example.test/review/owner-reconciliation',$4))::text)`,
+			source, target, mapping, apply).Scan(&mappings)
+		return mappings, err
+	}
 	from, err := repo.Add(ctx, source, "WATCHING", 2)
 	if err != nil {
 		t.Fatal(err)
@@ -44,6 +58,10 @@ func TestOwnerCombinesReviewedWatchHistories(t *testing.T) {
 	queueExec(t, admin, `INSERT INTO watch_cycles(user_id,anime_id,cycle_number,episodes_watched,total_episodes,rating)
 		VALUES($1,$2,1,12,12,5),($1,$3,1,12,12,3)`, account.User.ID, source, target)
 	queueExec(t, admin, `INSERT INTO user_ratings(user_id,anime_id,score) VALUES($1,$2,5),($1,$3,3)`, account.User.ID, source, target)
+	if _, err := merge(false); err == nil || !strings.Contains(err.Error(), "dependent records") {
+		t.Fatalf("unreconciled owner history did not block catalog merge: %v", err)
+	}
+
 	opts := postgres.CombineViewingOptions{SourceUpdatedAt: from.UpdatedAt, DestinationUpdatedAt: to.UpdatedAt.Add(-time.Second)}
 	if _, _, err := repo.CombineViewing(ctx, from.ID, target, opts); !errors.Is(err, postgres.ErrPlanningRelinkConflict) {
 		t.Fatalf("stale destination accepted: %v", err)
@@ -92,6 +110,22 @@ func TestOwnerCombinesReviewedWatchHistories(t *testing.T) {
 		combined.AnimeID != target || combined.WatchStatus != "ON_HOLD" || combined.WatchCycle != 3 ||
 		combined.EpisodesWatched != 3 || combined.Rating != 5 {
 		t.Fatalf("combined history: %+v err=%v", combined, err)
+	}
+
+	for _, apply := range []bool{false, true, true} {
+		mappings, err := merge(apply)
+		if err != nil || !slices.Equal(mappings, []string{mapping}) {
+			t.Fatalf("catalog merge after owner combination (apply=%t): mappings=%v err=%v", apply, mappings, err)
+		}
+	}
+	var redirectTarget string
+	if err := admin.QueryRow(ctx, `SELECT anime_id::text FROM anime_redirects WHERE retired_id=$1`, source).
+		Scan(&redirectTarget); err != nil || redirectTarget != target {
+		t.Fatalf("reviewed redirect: target=%q err=%v", redirectTarget, err)
+	}
+	after, err := repo.Library(ctx)
+	if err != nil || len(after) != 1 || after[0].ID != combined.ID || after[0].Rating != combined.Rating {
+		t.Fatalf("catalog merge changed the combined library entry: %+v err=%v", after, err)
 	}
 
 	var note string
