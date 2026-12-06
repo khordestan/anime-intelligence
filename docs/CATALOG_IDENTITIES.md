@@ -119,6 +119,8 @@ Migration 000067 adds `-include-primary-metadata` to `-retain-retracted-release`
 
 Migration 000068 also preserves earlier schedule change notices when their original event matches consecutive prediction revisions in the reviewed history. The review keeps the original event IDs and rejects pending deliveries or a notice whose provider, revision or timestamps do not match.
 
+Migration 000069 also preserves a reviewed delay notice when the original event matches a prediction revision and a later revision from the same provider confirms that release. The retained delay keeps its original event ID and review reference.
+
 ### Preserve an announced season and its original event
 
 Migration 000048 adds `-retain-announcement` for two identical titles when the retired title has one matching announced metadata observation and its original season event. Both copies of the provider observation and the provider mapping move. The event stays tied to its original title and existing notices continue to resolve through the redirect. The destination must have no metadata authority, schedule, or published events. Any queued delivery for the original event blocks apply.

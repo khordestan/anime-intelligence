@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
+	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 )
 
 func TestReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T) {
@@ -20,8 +23,13 @@ func TestReviewedReleaseMergeRetainsMetadataAndMultipleRetractions(t *testing.T)
 
 func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetadata bool) {
 	t.Helper()
-	db, owner, _, runtimeDSN := testDB(t)
+	owner, writer, _, runtimeDSN := queuedDB(t)
 	ctx := context.Background()
+	db, err := postgres.Open(ctx, runtimeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
 	reviewer := connectMergeReviewer(t, owner, runtimeDSN)
 	const retired = "30000000-0000-4000-8000-000000000341"
 	const survivor = "30000000-0000-4000-8000-000000000342"
@@ -93,7 +101,7 @@ func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetada
 			retired, survivor, mapping, expected, apply, withMetadata).Scan(&digest, &events, &schedules)
 		wantEvents, wantSchedules := 4, 5
 		if withMetadata {
-			wantEvents, wantSchedules = 5, 6
+			wantEvents, wantSchedules = 6, 8
 		}
 		if err == nil && (len(events) != wantEvents || len(schedules) != wantSchedules) {
 			t.Fatalf("review missed events or revisions: %v %v", events, schedules)
@@ -101,6 +109,24 @@ func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetada
 		return digest, err
 	}
 	if withMetadata {
+		queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id)
+			SELECT $1,3,'SUB',$2,'SCHEDULED',id FROM data_sources WHERE provider_key='synthetic-release-bundle'`,
+			retired, now.Add(-time.Hour))
+		delay := catalogsync.ReviewedDelay{
+			Provider: "synthetic-release-bundle", ExternalID: "synthetic-original", AnimeID: retired,
+			Episode: 3, Track: "SUB", ExpectedRevision: 1, ObservedAt: now.Add(-2 * time.Hour),
+			Reference: "https://example.test/review/bundled-delay?episode=3&track=sub",
+		}
+		if result, err := catalogsync.PublishReviewedDelay(ctx, writer, delay, delay.ObservedAt, true); err != nil || !result.Published {
+			t.Fatalf("issue a reviewed delay: %+v %v", result, err)
+		}
+		if _, err := review("", false); err == nil || !strings.Contains(err.Error(), "unrelated published events") {
+			t.Fatalf("delay without subsequent confirmation accepted: %v", err)
+		}
+		queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id,revision)
+			SELECT $1,3,'SUB',$2,'RELEASED',id,2 FROM data_sources WHERE provider_key='synthetic-release-bundle'`,
+			retired, now.Add(-time.Minute))
+
 		const changeDirection = `UPDATE domain_events SET payload=jsonb_set(payload,'{direction}',to_jsonb($2::text))
 			WHERE aggregate_id=$1 AND event_type='SCHEDULE_CHANGED'`
 		queueExec(t, owner, changeDirection, retired, "EARLIER")
@@ -144,20 +170,20 @@ func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetada
 		}
 	}
 	if withMetadata {
-		var retained bool
-		err := owner.QueryRow(ctx, `SELECT EXISTS(
-			SELECT 1 FROM anime_redirects r JOIN domain_events e ON e.id=ANY(r.retained_release_event_ids)
-			WHERE r.retired_id=$1 AND r.anime_id=$2 AND e.aggregate_id=$1 AND e.event_type='SCHEDULE_CHANGED')`,
+		var retained int
+		err := owner.QueryRow(ctx, `SELECT count(*) FROM anime_redirects r JOIN domain_events e ON e.id=ANY(r.retained_release_event_ids)
+			WHERE r.retired_id=$1 AND r.anime_id=$2 AND e.aggregate_id=$1
+			AND e.event_type IN ('SCHEDULE_CHANGED','EPISODE_DELAY_REPORTED')`,
 			retired, survivor).Scan(&retained)
-		if err != nil || !retained {
-			t.Fatalf("schedule change lost its reviewed redirect: retained=%t err=%v", retained, err)
+		if err != nil || retained != 2 {
+			t.Fatalf("schedule or delay notice lost its reviewed redirect: retained=%d err=%v", retained, err)
 		}
-		rollback, err := os.ReadFile("../../../migrations/000068_retain_schedule_notices_with_retractions.down.sql")
+		rollback, err := os.ReadFile("../../../migrations/000069_retain_delay_notices_with_retractions.down.sql")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := owner.Exec(ctx, string(rollback)); err == nil || !strings.Contains(err.Error(), "refusing to discard") {
-			t.Fatalf("rollback could discard a recorded schedule notice: %v", err)
+			t.Fatalf("rollback could discard a recorded delay notice: %v", err)
 		}
 	}
 
