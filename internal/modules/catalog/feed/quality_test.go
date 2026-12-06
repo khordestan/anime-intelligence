@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -104,10 +105,22 @@ func TestReviewedEpisodeAccuracyUsesExactTitleEpisodeAndTrack(t *testing.T) {
 			{Number: 1, Track: "SUB", ReleasedAt: &release},
 		}},
 	}}
-	accuracy, err := CompareReviewedFields(candidate, reference, now)
+	accuracy, review, err := ReviewFieldAccuracy(candidate, reference, now)
 	if err != nil {
 		t.Fatal(err)
 	}
+	wantReview := []FieldDiscrepancy{
+		{ExternalID: "known", Field: "releasedAt", Episode: 1, Track: "SUB", Outcome: "mismatch"},
+		{ExternalID: "known", Field: "releasedAt", Episode: 2, Track: "SUB", Outcome: "missing"},
+		{ExternalID: "known", Field: "releasedAt", Episode: 3, Track: "RAW", Outcome: "missing"},
+		{ExternalID: "missing", Field: "mediaType", Outcome: "missing"},
+		{ExternalID: "missing", Field: "title", Outcome: "missing"},
+		{ExternalID: "missing", Field: "releasedAt", Episode: 1, Track: "SUB", Outcome: "missing"},
+	}
+	if !slices.Equal(review.Discrepancies, wantReview) || review.Omitted != 0 {
+		t.Fatalf("unexpected discrepancies: %+v", review)
+	}
+
 	for key, want := range map[string]JudgedField{
 		"scheduledAt.SUB": {Correct: 1},
 		"releasedAt.SUB":  {Mismatch: 1, Missing: 2},

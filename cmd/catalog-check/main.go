@@ -22,16 +22,23 @@ func read(path string, now time.Time) (feed.Snapshot, error) {
 	return feed.Decode(f, now)
 }
 
-var errQuality = errors.New("catalog quality thresholds were not met")
+var (
+	errQuality         = errors.New("catalog quality thresholds were not met")
+	errReviewReference = errors.New("-review-discrepancies requires -reference")
+)
 
 func run() error {
 	input := flag.String("input", "", "Snapshot JSON file (required)")
 	baseline := flag.String("previous", "", "Optional previous snapshot JSON file")
 	referencePath := flag.String("reference", "", "independent reviewed snapshot for field accuracy scoring")
+	reviewDiscrepancies := flag.Bool("review-discrepancies", false, "include offline review details (requires -reference)")
 	policyPath := flag.String("quality-policy", "", "optional offline field quality policy JSON file")
 	coverage := flag.Bool("coverage", false, "report aggregate field and schedule presence for the snapshot")
 	changes := flag.Bool("schedule-changes", false, "preview schedule moves between the supplied snapshots")
 	flag.Parse()
+	if *reviewDiscrepancies && *referencePath == "" {
+		return errReviewReference
+	}
 	now := time.Now().UTC()
 	next, err := read(*input, now)
 	if err != nil {
@@ -55,12 +62,20 @@ func run() error {
 		report = &counts
 	}
 	var accuracy *feed.FieldAccuracy
+	var review *feed.FieldAccuracyReview
 	if *referencePath != "" {
 		reference, err := read(*referencePath, now)
 		if err != nil {
 			return err
 		}
-		scored, err := feed.CompareReviewedFields(next, reference, now)
+		var scored feed.FieldAccuracy
+		if *reviewDiscrepancies {
+			var details feed.FieldAccuracyReview
+			scored, details, err = feed.ReviewFieldAccuracy(next, reference, now)
+			review = &details
+		} else {
+			scored, err = feed.CompareReviewedFields(next, reference, now)
+		}
 		if err != nil {
 			return err
 		}
@@ -92,13 +107,14 @@ func run() error {
 		quality = &qualityResult
 	}
 	if err := json.NewEncoder(os.Stdout).Encode(struct {
-		Titles          int                    `json:"titles"`
-		Events          []feed.Event           `json:"events"`
-		Coverage        *feed.SnapshotCoverage `json:"coverage,omitempty"`
-		ScheduleChanges *[]feed.ScheduleChange `json:"scheduleChanges,omitempty"`
-		Accuracy        *feed.FieldAccuracy    `json:"accuracy,omitempty"`
-		Quality         *feed.QualityReport    `json:"quality,omitempty"`
-	}{len(next.Titles), events, report, scheduleChanges, accuracy, quality}); err != nil {
+		Titles          int                       `json:"titles"`
+		Events          []feed.Event              `json:"events"`
+		Coverage        *feed.SnapshotCoverage    `json:"coverage,omitempty"`
+		ScheduleChanges *[]feed.ScheduleChange    `json:"scheduleChanges,omitempty"`
+		Accuracy        *feed.FieldAccuracy       `json:"accuracy,omitempty"`
+		AccuracyReview  *feed.FieldAccuracyReview `json:"accuracyReview,omitempty"`
+		Quality         *feed.QualityReport       `json:"quality,omitempty"`
+	}{len(next.Titles), events, report, scheduleChanges, accuracy, review, quality}); err != nil {
 		return err
 	}
 	if quality != nil && !quality.Passed {
@@ -108,8 +124,8 @@ func run() error {
 }
 
 func main() {
-	if err := run(); errors.Is(err, errQuality) {
-		fmt.Fprintln(os.Stderr, errQuality)
+	if err := run(); errors.Is(err, errQuality) || errors.Is(err, errReviewReference) {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	} else if err != nil {
 		fmt.Fprintln(os.Stderr, "catalog validation failed")
