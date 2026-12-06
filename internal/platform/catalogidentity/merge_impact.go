@@ -235,10 +235,26 @@ WHERE a.anime_id=$1 AND b.anime_id=$2 AND `
 
 // Compare published timestamps directly. Older payload shapes may lack a typed
 // episode key and must not be cast to an integer.
-const publishedReleaseSchedule = latestMergeSchedules + `
-SELECT count(*) FROM latest s JOIN public.domain_events e ON e.aggregate_id=s.anime_id
-  AND e.payload->'number'=to_jsonb(s.episode_number) AND e.payload->>'track'=s.release_track
-WHERE e.aggregate_type='ANIME' AND e.event_type='EPISODE_RELEASED' AND `
+const publishedReleaseSchedule = latestMergeSchedules + `,
+published AS (
+	SELECT e.aggregate_id AS anime_id,e.id,e.aggregate_id,e.occurred_at,e.payload
+	FROM public.domain_events e
+	WHERE e.aggregate_type='ANIME' AND e.event_type='EPISODE_RELEASED' AND e.aggregate_id IN ($1,$2)
+	UNION
+	SELECT r.anime_id,e.id,e.aggregate_id,e.occurred_at,e.payload
+	FROM public.anime_redirects r
+	CROSS JOIN LATERAL unnest(COALESCE(r.retained_release_event_ids, ARRAY[r.retained_release_event_id])) retained(id)
+	JOIN public.domain_events e ON e.id=retained.id AND e.aggregate_id=r.retired_id
+	WHERE r.anime_id IN ($1,$2) AND e.aggregate_type='ANIME' AND e.event_type='EPISODE_RELEASED'
+)
+SELECT count(*) FROM latest s JOIN published e USING(anime_id)
+WHERE e.payload->'number'=to_jsonb(s.episode_number) AND e.payload->>'track'=s.release_track AND `
+
+const recordedReleaseRetraction = `EXISTS (
+	SELECT 1 FROM public.domain_events r
+	WHERE r.aggregate_type='ANIME' AND r.aggregate_id=e.aggregate_id AND r.event_type='EPISODE_RELEASE_RETRACTED'
+	  AND r.event_key='episode-retracted:'||e.id
+)`
 
 var mergeConflictQueries = []struct{ kind, query string }{
 	{"shared_provider_mapping", `SELECT count(*) FROM public.anime_external_ids a JOIN public.anime_external_ids b USING(provider)
@@ -249,8 +265,8 @@ var mergeConflictQueries = []struct{ kind, query string }{
 	) overlap`},
 	{"conflicting_schedule_predictions", latestScheduleOverlap + `a.scheduled_at<>b.scheduled_at`},
 	{"conflicting_confirmed_release_times", latestScheduleOverlap + `a.actual_released_at<>b.actual_released_at`},
-	{"published_releases_with_revised_confirmation", publishedReleaseSchedule + `s.actual_released_at<>e.occurred_at`},
-	{"published_releases_without_latest_confirmation", publishedReleaseSchedule + `s.actual_released_at IS NULL`},
+	{"published_releases_with_revised_confirmation", publishedReleaseSchedule + `s.actual_released_at<>e.occurred_at AND NOT ` + recordedReleaseRetraction},
+	{"published_releases_without_latest_confirmation", publishedReleaseSchedule + `s.actual_released_at IS NULL AND NOT ` + recordedReleaseRetraction},
 	{"conflicting_schedule_authorities", latestScheduleOverlap + `a.source_id<>b.source_id`},
 	{"overlapping_schedule_tracks_with_unknown_authority", latestScheduleOverlap + `(a.source_id IS NULL OR b.source_id IS NULL)`},
 	{"owners_tracking_both", `SELECT count(*) FROM public.user_anime a JOIN public.user_anime b USING(user_id)

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogidentity"
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 )
 
@@ -110,6 +112,31 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 		anime, event).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatalf("candidate cursor: count=%d err=%v", remaining, err)
 	}
+	assertUnresolvedReleaseConflicts := func(first, second string, want int64) {
+		t.Helper()
+		var source, target pgtype.UUID
+		if err := source.Scan(first); err != nil {
+			t.Fatal(err)
+		}
+		if err := target.Scan(second); err != nil {
+			t.Fatal(err)
+		}
+		report, err := catalogidentity.InspectMergeImpact(ctx, owner, source, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, conflict := range report.Conflicts {
+			if conflict.Kind == "published_releases_with_revised_confirmation" {
+				if conflict.Count != want {
+					t.Fatalf("release conflicts: got %d, want %d", conflict.Count, want)
+				}
+				return
+			}
+		}
+		t.Fatal("merge impact omitted the release conflict count")
+	}
+	assertUnresolvedReleaseConflicts(anime, survivor, 1)
+
 	digest, id, err := review("", false)
 	if err != nil || id != nil || len(digest) != 64 {
 		t.Fatalf("preview: digest=%q id=%v err=%v", digest, id, err)
@@ -140,6 +167,8 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 		anime).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatalf("applied retraction remains listed: count=%d err=%v", remaining, err)
 	}
+
+	assertUnresolvedReleaseConflicts(anime, survivor, 0)
 
 	after, err := history.FilterNotificationHistoryByKind(ctx, "", false, "release")
 	if err != nil || len(after.Items) != 1 || after.Items[0].ID != notice.ID || !after.Items[0].Retracted ||
@@ -207,6 +236,9 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 			t.Fatalf("merge or replay: %q %v", got, err)
 		}
 	}
+	const unrelated = "10000000-0000-4000-8000-000000000001"
+	assertUnresolvedReleaseConflicts(survivor, unrelated, 0)
+
 	after, err = history.NotificationHistory(ctx, "")
 	if err != nil || len(after.Items) != 1 || after.Items[0].ID != notice.ID ||
 		!after.Items[0].Retracted || after.Items[0].AnimeID != survivor ||
