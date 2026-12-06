@@ -27,15 +27,16 @@ type Follow struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 type Notification struct {
-	ID         string     `json:"id"`
-	Title      string     `json:"title"`
-	Body       string     `json:"body"`
-	Provider   string     `json:"provider,omitempty"`
-	AnimeID    string     `json:"animeId,omitempty"`
-	AnimeTitle string     `json:"animeTitle,omitempty"`
-	ReadAt     *time.Time `json:"readAt,omitempty"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	Retracted  bool       `json:"retracted,omitempty"`
+	ID               string     `json:"id"`
+	Title            string     `json:"title"`
+	Body             string     `json:"body"`
+	Provider         string     `json:"provider,omitempty"`
+	AnimeID          string     `json:"animeId,omitempty"`
+	AnimeTitle       string     `json:"animeTitle,omitempty"`
+	ReadAt           *time.Time `json:"readAt,omitempty"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	Retracted        bool       `json:"retracted,omitempty"`
+	RevisedReleaseAt *time.Time `json:"revisedReleaseAt,omitempty"`
 }
 type FollowPage struct {
 	Items      []Follow
@@ -305,7 +306,7 @@ LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id 
  if err==nil{out.Materialization=&status}
 	if err!=nil {return out,err}
 	}
-	rows, err := tx.Query(ctx, `SELECT page.id::text,page.title,page.body,page.read_at,page.created_at,page.provider,page.anime_id,page.anime_title,page.retracted,total.unread
+	rows, err := tx.Query(ctx, `SELECT page.id::text,page.title,page.body,page.read_at,page.created_at,page.provider,page.anime_id,page.anime_title,page.retracted,page.revised_release_at,total.unread
 	FROM (
 		SELECT count(*) AS unread FROM notifications
 		WHERE user_id=$1 AND channel='IN_APP' AND read_at IS NULL
@@ -313,11 +314,18 @@ LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id 
 	LEFT JOIN LATERAL (
 		SELECT n.id,n.title,n.body,n.read_at,n.created_at,
 			COALESCE(a.id::text, '') AS anime_id,COALESCE(a.canonical_title, '') AS anime_title,
-			COALESCE(CASE WHEN e.event_type IN ('SCHEDULE_CHANGED','TITLE_CANCELLED','TITLE_CANCELLATION_CORRECTED','EPISODE_DELAY_REPORTED') THEN e.payload->>'provider' END, '') AS provider,
-			`+retractedEpisodeSQL+` AS retracted
+			COALESCE(retraction.payload->>'provider',
+				CASE WHEN e.event_type IN ('SCHEDULE_CHANGED','TITLE_CANCELLED','TITLE_CANCELLATION_CORRECTED','EPISODE_DELAY_REPORTED') THEN e.payload->>'provider' END, '') AS provider,
+			retraction.id IS NOT NULL AS retracted, revision.actual_released_at AS revised_release_at
 		FROM notifications n LEFT JOIN domain_events e ON e.id=n.event_id
 		LEFT JOIN anime_redirects d ON e.aggregate_type='ANIME' AND d.retired_id=e.aggregate_id
 		LEFT JOIN anime a ON e.aggregate_type='ANIME' AND a.id=COALESCE(d.anime_id,e.aggregate_id)
+		LEFT JOIN domain_events retraction ON retraction.event_key='episode-retracted:'||e.id
+		  AND retraction.event_type='EPISODE_RELEASE_RETRACTED' AND retraction.aggregate_id=e.aggregate_id
+		LEFT JOIN airing_schedule revision ON revision.id=CASE
+		  WHEN pg_input_is_valid(retraction.payload->>'revisionId','uuid') THEN (retraction.payload->>'revisionId')::uuid END
+		  AND revision.anime_id=a.id AND e.payload->'number'=to_jsonb(revision.episode_number)
+		  AND e.payload->>'track'=revision.release_track
 		WHERE n.user_id=$1 AND n.channel='IN_APP' AND (NOT $4::boolean OR n.read_at IS NULL)
 		  AND CASE $6::text
 		    WHEN '' THEN true
@@ -334,16 +342,17 @@ LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id 
 	}
 	for rows.Next() {
 		var id, title, body, provider, animeID, animeTitle *string
-		var createdAt, readAt *time.Time
+		var createdAt, readAt, revisedReleaseAt *time.Time
 		var retracted *bool
-		if err = rows.Scan(&id, &title, &body, &readAt, &createdAt, &provider, &animeID, &animeTitle, &retracted, &out.UnreadCount); err != nil {
+		if err = rows.Scan(&id, &title, &body, &readAt, &createdAt, &provider, &animeID, &animeTitle, &retracted, &revisedReleaseAt, &out.UnreadCount); err != nil {
 			rows.Close()
 			return out, err
 		}
 		// An empty page still returns the account-wide total from the same snapshot.
 		if id != nil {
 			out.Items = append(out.Items, Notification{
-				ID: *id, Title: *title, Body: *body, Provider: *provider, AnimeID: *animeID, AnimeTitle: *animeTitle, ReadAt: readAt, CreatedAt: *createdAt, Retracted: *retracted,
+				ID: *id, Title: *title, Body: *body, Provider: *provider, AnimeID: *animeID, AnimeTitle: *animeTitle, ReadAt: readAt, CreatedAt: *createdAt,
+				Retracted: *retracted, RevisedReleaseAt: revisedReleaseAt,
 			})
 		}
 	}

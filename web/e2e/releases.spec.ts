@@ -14,7 +14,7 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
   const calls: { path: string; query: string; method: string; token: string; body: unknown }[] = [];
   const follows = new Map<string, { animeId: string; title: string; track: string; scope?: string; scheduleNotices?: boolean; createdAt?: string }[]>();
   const emailConsent = new Map<string, string | null>();
-  const notices = new Map<string, { id: string; title: string; body: string; createdAt: string; readAt?: string; retracted?: boolean; animeId?: string; animeTitle?: string }[]>();
+  const notices = new Map<string, { id: string; title: string; body: string; createdAt: string; readAt?: string; retracted?: boolean; revisedReleaseAt?: string; provider?: string; animeId?: string; animeTitle?: string }[]>();
   await page.route("http://localhost:8080/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -40,7 +40,7 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
         animeId: correctedAnime, title: "Synthetic Corrected", track: destination === "differing" ? "SUB" : "DUB", scope: destination === "differing" ? "ANIME" : "FRANCHISE",
         scheduleNotices: destination !== "differing", createdAt: "2025-12-01T00:00:00Z",
       });
-      notices.set(token, issued === 1 ? [{ id: "notice-one", animeId: anime, animeTitle: "Synthetic Release Sky", title: "New episode released", body: "Private synthetic release for account one", retracted: typedNotices, createdAt: new Date().toISOString() }] : []);
+      notices.set(token, issued === 1 ? [{ id: "notice-one", animeId: anime, animeTitle: "Synthetic Release Sky", title: "New episode released", body: "Private synthetic release for account one", retracted: typedNotices, revisedReleaseAt: typedNotices ? followCreatedAt : undefined, provider: typedNotices ? "synthetic-provider" : undefined, createdAt: new Date().toISOString() }] : []);
       if (typedNotices && issued === 1) notices.get(token)?.push({
         id: "notice-schedule", title: "Release delayed", body: "Synthetic reviewed delay", createdAt: new Date().toISOString(),
       });
@@ -325,6 +325,8 @@ test("notification kind combines with unread filtering and keeps the account-wid
   const kind = panel.getByLabel("Notification type");
   await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
   await expect(panel.getByText("Retracted", { exact: true })).toBeVisible();
+  await expect(panel.locator(`time[datetime="${followCreatedAt}"]`)).toBeVisible();
+  await expect(panel.getByText("Source: synthetic-provider")).toBeVisible();
   await expect(panel.getByText("This release notice was withdrawn after a catalog review.")).toBeVisible();
   await expect(panel.getByText("Synthetic reviewed delay")).toBeVisible();
   await kind.selectOption("schedule");

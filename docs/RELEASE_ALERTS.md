@@ -103,7 +103,7 @@ Refresh the catalog merge reviewer grants after applying migrations 000063 and 0
 
 To preview a retraction, run `catalog-release-retract -event=<published-event-id> -revision=<latest-revision-id> -reference=<public-https-review>` with `CATALOG_PLACEHOLDER_MERGE_DATABASE_URL` set to the restricted reviewer connection. The latest revision must contradict the original confirmation and come from the same approved provider. Review the returned digest and pass it with `-expected-digest` and `-apply`. A changed revision or pending delivery requires another review.
 
-The retraction preserves the original event, notice text, read status and completed delivery history. Existing notices show a retraction label. Pending delivery blocks the operation, and later in-app, email and browser push delivery of the original event is suppressed. Catalog schedule revisions remain unchanged. The command records the correction without publishing a replacement alert.
+The retraction preserves the original event, notice text, read status and completed delivery history. Existing notices show a retraction label and the source. A reviewed revision with a revised confirmation also shows its release time. Pending delivery blocks the operation, and later in-app, email and browser push delivery of the original event is suppressed. Catalog schedule revisions remain unchanged. The command records the correction without publishing a replacement alert.
 
 ## Publish an explicit episode delay
 
