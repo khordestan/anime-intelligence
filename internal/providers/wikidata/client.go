@@ -92,10 +92,14 @@ func (c *Client) entities(ctx context.Context,ids []string,props string)(map[str
 	res,err:=c.http.Do(req)
 	if err!=nil {return nil,ErrProvider}
 	defer res.Body.Close()
-	if res.StatusCode==429 || (res.StatusCode==503 && res.Header.Get("Retry-After")!="") {
-		delay:=retryAfter(res.Header.Get("Retry-After"),c.now())
-		nextRequest=c.now().Add(delay)
-		return nil,&RateLimitError{Wait:delay,Until:nextRequest}
+	backoff := func() error {
+		now := c.now()
+		delay := retryAfter(res.Header.Get("Retry-After"), now)
+		nextRequest = now.Add(delay)
+		return &RateLimitError{Wait: delay, Until: nextRequest}
+	}
+	if res.StatusCode == 429 || (res.StatusCode == 503 && res.Header.Get("Retry-After") != "") {
+		return nil, backoff()
 	}
 	if res.StatusCode!=http.StatusOK {return nil,ErrProvider}
 	b,err:=io.ReadAll(io.LimitReader(res.Body,feed.MaxBytes+1))
@@ -105,9 +109,19 @@ func (c *Client) entities(ctx context.Context,ids []string,props string)(map[str
 		Error json.RawMessage `json:"error"`
 	}
 	d:=json.NewDecoder(strings.NewReader(string(b)))
-	if d.Decode(&envelope)!=nil || len(envelope.Error)>0 {return nil,ErrProvider}
+	if d.Decode(&envelope)!=nil {return nil,ErrProvider}
 	var extra any
 	if d.Decode(&extra)!=io.EOF {return nil,ErrProvider}
+	if len(envelope.Error) > 0 {
+		var apiError struct {
+			Code string `json:"code"`
+		}
+		if json.Unmarshal(envelope.Error, &apiError) == nil && apiError.Code == "maxlag" {
+			return nil, backoff()
+		}
+		return nil, ErrProvider
+	}
+
 	for _,id:=range ids {
 		e,ok:=envelope.Entities[id]
 		if !ok || e.ID!=id || e.Type!="item" || e.Missing!=nil {return nil,ErrProvider}
@@ -202,8 +216,8 @@ func animeMediaType(e entity)(string,error){
   switch class{
   case "Q63952888","Q100269041":types["TV"]=true
   case "Q20650540":types["MOVIE"]=true
-  case "Q220898":types["OVA"]=true
-  case "Q1047299":types["ONA"]=true
+  case "Q220898","Q113687694":types["OVA"]=true
+  case "Q1047299","Q113671041":types["ONA"]=true
   }
  }
  if types["OVA"]||types["ONA"]{
