@@ -35,6 +35,8 @@ No network client, retries, cache, periodic job, source activation or public pub
 
 Record approval scope, policy URL/review date, required attribution, permitted fields, cache/retention/deletion terms and quotas before enabling any source. Current data_sources.enabled plus policy_url is an administrator-controlled gate; it is not an automated license check. Comprehensive collection, availability verification, region/language semantics and broader provider health telemetry remain pending; bounded scheduling for the two supported network adapters is implemented.
 
+The [availability source evaluation](AVAILABILITY_SOURCES.md) identifies Movie of the Night as the first free-plan candidate for an attributed, region-scoped pilot. The next verification needs a target country and an API key.
+
 ## Wikidata CC0 factual metadata
 
 Primary references: [Data access and etiquette](https://www.wikidata.org/wiki/Wikidata:Data_access/en), [structured database license](https://www.wikidata.org/wiki/Wikidata:Database_download), [anime television series class Q63952888](https://www.wikidata.org/wiki/Q63952888). Structured entity facts are CC0; this does not extend to media assets, Wikipedia prose or other linked content. No prose/media is downloaded. Preserve Source: wikidata attribution in the UI as good provenance practice.
