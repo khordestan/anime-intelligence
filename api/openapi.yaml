@@ -430,6 +430,36 @@ paths:
                         averageRating: { type: [number, 'null'], minimum: 1, maximum: 5 }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }
+  /api/v1/tracker/{id}/combine:
+    post:
+      summary: Combine two reviewed watch histories owned by the verified session
+      description: Keeps both notes and archives, unions exact episode selections, and retains the higher count for count-only progress. The destination keeps its active status and dates unless it is Planning. Conflicting current ratings require an explicit preference. The resulting entry receives a fresh ID.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetAnimeId, expectedUpdatedAt, destinationUpdatedAt]
+              properties:
+                targetAnimeId: { type: string, format: uuid }
+                expectedUpdatedAt: { type: string, format: date-time }
+                destinationUpdatedAt: { type: string, format: date-time }
+                ratingPreference: { type: string, enum: [source, destination] }
+      responses:
+        "200": { description: Combined library entry }
+        "400": { description: Invalid combination request }
+        "401": { description: Missing or invalid session }
+        "403": { description: Verified email required }
+        "404": { description: Source entry does not exist }
+        "409": { description: A reviewed entry changed or its history cannot be combined }
   /api/v1/tracker/{id}/relink-planning:
     post:
       summary: Replace the verified owner's first-pass Planning entry with the intended canonical title

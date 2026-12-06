@@ -30,7 +30,8 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
-  const [review, setReview] = useState<{ title: Candidate; expectedUpdatedAt: string; replacePlanningUpdatedAt?: string } | null>(null);
+  const [review, setReview] = useState<{ title: Candidate; expectedUpdatedAt: string; replacePlanningUpdatedAt?: string; combination?: LibraryCandidate } | null>(null);
+  const [ratingPreference, setRatingPreference] = useState("");
   const [replacePlanning, setReplacePlanning] = useState(false);
   const [keepHistory, setKeepHistory] = useState(false);
   const [keepNote, setKeepNote] = useState(false);
@@ -64,7 +65,12 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
     }
   }
 
-  const needsApproval = (!!review?.replacePlanningUpdatedAt && !replacePlanning) || (hasArchive && !keepHistory) || (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating) || (!!seasonRating && !keepSeasonRating);
+  const combination = review?.combination;
+  const ratingsConflict = !!combination && (
+    (!!seriesRating && !!combination.rating && seriesRating !== combination.rating) ||
+    (!!seasonRating && !!combination.seasonRating && seasonRating !== combination.seasonRating)
+  );
+  const needsApproval = combination ? ratingsConflict && !ratingPreference : (!!review?.replacePlanningUpdatedAt && !replacePlanning) || (hasArchive && !keepHistory) || (needsProgressApproval && !keepProgress) || (!!seriesRating && !keepSeriesRating) || (!!seasonRating && !keepSeasonRating);
 
   async function save() {
     if (!review || busy || disabled || needsApproval) return;
@@ -72,18 +78,37 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
     setBusy(true);
     setError("");
     try {
-      await client.request("/tracker/" + entryId + "/relink-" + mode, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(review.replacePlanningUpdatedAt ? { replacePlanningUpdatedAt: review.replacePlanningUpdatedAt } : {}), ...(hasArchive && keepHistory ? { keepHistory: true } : {}), ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}), ...(seasonRating && keepSeasonRating ? { keepSeasonRating: true } : {}) }),
-      });
+      if (combination) {
+        await client.request("/tracker/" + entryId + "/combine", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetAnimeId: review.title.id,
+            expectedUpdatedAt: review.expectedUpdatedAt,
+            destinationUpdatedAt: combination.updatedAt,
+            ...(ratingPreference ? { ratingPreference } : {}),
+          }),
+        });
+      } else {
+        await client.request("/tracker/" + entryId + "/relink-" + mode, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetAnimeId: review.title.id, expectedUpdatedAt: review.expectedUpdatedAt, ...(review.replacePlanningUpdatedAt ? { replacePlanningUpdatedAt: review.replacePlanningUpdatedAt } : {}), ...(hasArchive && keepHistory ? { keepHistory: true } : {}), ...(keepNote ? { keepNote: true } : {}), ...(needsProgressApproval && keepProgress ? { keepProgress: true } : {}), ...(seriesRating && keepSeriesRating ? { keepSeriesRating: true } : {}), ...(seasonRating && keepSeasonRating ? { keepSeasonRating: true } : {}) }),
+        });
+      }
       if (current === revision.current) {
         await onSaved();
         if (current === revision.current) setOpen(false);
       }
     } catch (failure) {
       if (current === revision.current) {
-        if (failure instanceof ApiError && failure.code === status.toLowerCase() + "_destination_progress_incompatible") {
+        if (failure instanceof ApiError && failure.code === "combine_notes_too_long") {
+          setError("The combined note would exceed 2,000 characters. Shorten your notes and review again.");
+        } else if (failure instanceof ApiError && failure.code === "combine_progress_incompatible") {
+          setError("The saved episode lists, counts, or totals cannot be combined for this title.");
+        } else if (failure instanceof ApiError && failure.code === "combine_ratings_incompatible") {
+          setError("These ratings need review before the histories can be combined.");
+        } else if (failure instanceof ApiError && failure.code === status.toLowerCase() + "_destination_progress_incompatible") {
           setError(storedEpisodeTotal === undefined
             ? "Choose a title with a known episode total that covers your saved progress."
             : `Choose a title with a known episode total of ${storedEpisodeTotal}.`);
@@ -124,17 +149,34 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
                   tracked.episodesWatched === 0 && !tracked.exactProgress && tracked.storedEpisodeTotal === undefined &&
                   !tracked.rating && !tracked.seasonRating ? tracked.updatedAt : undefined;
                 return <li key={candidate.id}>
-                  <button type="button" disabled={busy || disabled || (!!tracked && !planningVersion)}
-                    onClick={() => setReview({ title: candidate, expectedUpdatedAt: updatedAt, replacePlanningUpdatedAt: planningVersion })} className="underline">
+                  <button type="button" disabled={busy || disabled || (!!tracked && !tracked.updatedAt)}
+                    onClick={() => setReview({ title: candidate, expectedUpdatedAt: updatedAt, replacePlanningUpdatedAt: planningVersion, combination: planningVersion ? undefined : tracked })} className="underline">
                     {candidate.title}{candidate.releaseYear ? " · " + candidate.releaseYear : ""}{candidate.mediaType ? " · " + candidate.mediaType : ""}
-                    {planningVersion ? " · Planning entry" : tracked ? " · Already in library" : ""}
+                    {planningVersion ? " · Planning entry" : tracked ? " · Combine watch histories" : ""}
                   </button>
+                  {planningVersion && tracked && <button type="button" disabled={busy || disabled}
+                    onClick={() => setReview({ title: candidate, expectedUpdatedAt: updatedAt, combination: tracked })}
+                    className="ml-2 underline">
+                    Combine histories with {candidate.title}
+                  </button>}
                 </li>;
               })}
             </ul>
           ) : <p className="mt-2 text-slate-300">No other title matches.</p>)}
           {review && (
             <div className="mt-2 text-slate-300">
+              {combination ? <>
+                <p>Combine the watch histories for <strong>{title}</strong> and <strong>{review.title.title}</strong> under {review.title.title}?</p>
+                <p className="mt-2">Both notes and archived passes are kept. Episode selections are combined and count-only progress uses the higher count. The destination keeps its status and dates unless it is a Planning entry.</p>
+                {ratingsConflict && <label className="mt-2 block">
+                  Choose which ratings to keep where they differ
+                  <select value={ratingPreference} disabled={busy || disabled} onChange={event => setRatingPreference(event.target.value)} className="ml-2 bg-slate-950">
+                    <option value="">Choose ratings for conflicts</option>
+                    <option value="source">Source entry ({title}) · {[seriesRating && `Series ${seriesRating}/5`, seasonRating && `Season ${seasonRating}/5`].filter(Boolean).join(" · ")}</option>
+                    <option value="destination">Destination entry ({review.title.title}) · {[combination.rating && `Series ${combination.rating}/5`, combination.seasonRating && `Season ${combination.seasonRating}/5`].filter(Boolean).join(" · ")}</option>
+                  </select>
+                </label>}
+              </> : <>
               <p>Replace the {entryLabel} entry for <strong>{title}</strong> with a new {entryLabel} entry for <strong>{review.title.title}</strong>?</p>
               {review.replacePlanningUpdatedAt && <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={replacePlanning} disabled={busy || disabled} onChange={event => setReplacePlanning(event.target.checked)} />
@@ -162,14 +204,16 @@ export default function ViewingRelink({ status, hasArchive, client, entryId, ani
                 <input type="checkbox" checked={keepSeasonRating} disabled={busy || disabled} onChange={event => setKeepSeasonRating(event.target.checked)} />
                 Keep my season rating of {seasonRating} out of 5.
               </label>}
-              <button type="button" disabled={busy || disabled || needsApproval} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">Confirm {mode} title correction</button>
-              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setReplacePlanning(false); setKeepHistory(false); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setKeepSeasonRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
+              </>}
+              <button type="button" disabled={busy || disabled || needsApproval} onClick={() => void save()} className="mt-2 text-violet-200 underline disabled:opacity-50">{combination ? "Confirm combination" : `Confirm ${mode} title correction`}</button>
+              <button type="button" disabled={busy || disabled} onClick={() => { setReview(null); setRatingPreference(""); setReplacePlanning(false); setKeepHistory(false); setKeepNote(false); setKeepProgress(false); setKeepSeriesRating(false); setKeepSeasonRating(false); setError(""); }} className="ml-3 underline">Back to search results</button>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-rose-200">{error}</p>}
           <button type="button" disabled={busy} onClick={() => {
             setOpen(false);
             setQuery("");
+            setRatingPreference("");
             setReplacePlanning(false);
             setKeepHistory(false);
             setKeepNote(false);

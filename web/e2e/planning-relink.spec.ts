@@ -72,7 +72,7 @@ for (const progress of [
     const panel = library.getByRole("region", { name: correction, exact: true });
     await panel.getByLabel("Find the intended title").fill("synthetic");
     await panel.getByRole("button", { name: "Search titles", exact: true }).click();
-    await expect(panel.getByRole("button", { name: tracked.title + " · Already in library", exact: true })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: tracked.title + " · Combine watch histories", exact: true })).toBeEnabled();
     await panel.getByRole("button", { name: targetOption, exact: true }).click();
     await panel.getByRole("button", { name: "Back to search results" }).click();
     await panel.getByRole("button", { name: targetOption, exact: true }).click();
@@ -123,4 +123,62 @@ for (const progress of [
     { targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals },
     ...(progress.entry.seasonRating ? [{ targetAnimeId: target.id, expectedUpdatedAt: reviewedVersion, keepNote: true, keepProgress: true, ...approvals }] : []),
   ]);
+});
+
+test("combining two watch histories reviews both versions and conflicting ratings", async ({ page }) => {
+  const source = {
+    id: "synthetic-source-entry", animeId: "10000000-0000-4000-8000-000000000011",
+    title: "Synthetic original", watchStatus: "WATCHING", episodesWatched: 2, rating: 5, updatedAt: "2026-01-01T00:00:00Z",
+  };
+  const target = {
+    id: "synthetic-target-entry", animeId: "10000000-0000-4000-8000-000000000012",
+    title: "Synthetic destination", watchStatus: "WATCHING", episodesWatched: 3, rating: 3, updatedAt: "2026-01-02T00:00:00Z",
+  };
+  const combined = { ...target, id: "synthetic-combined-entry", episodesWatched: 4, rating: 5 };
+  let saved = false;
+  await page.route("**/api/v1**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/api/v1", "");
+    const headers = {
+      "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    };
+    const reply = (json: unknown, status = 200) => route.fulfill({ status, headers, json });
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "") return reply({ authenticationRequired: true });
+    if (path === "/auth/login") return reply({
+      token: "a".repeat(43), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      user: { id: "synthetic", email: "combine@example.test", emailVerified: true },
+    });
+    if (path === "/tracker") return reply({ items: saved ? [combined] : [source, target] });
+    if (path === "/anime") return reply({ items: [{ id: target.animeId, title: target.title }] });
+    if (path === "/tracker/" + source.id + "/combine") {
+      expect(request.postDataJSON()).toEqual({
+        targetAnimeId: target.animeId, expectedUpdatedAt: source.updatedAt,
+        destinationUpdatedAt: target.updatedAt, ratingPreference: "source",
+      });
+      saved = true;
+      return reply(combined);
+    }
+    return reply({ error: "not_found" }, 404);
+  });
+  await page.goto("/");
+  await page.getByLabel("Email", { exact: true }).fill("combine@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("synthetic-combination-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const library = page.getByRole("region", { name: "My Library", exact: true });
+  const correction = "Correct watching title for " + source.title;
+  await library.getByRole("button", { name: correction, exact: true }).click();
+  const panel = library.getByRole("region", { name: correction, exact: true });
+  await panel.getByLabel("Find the intended title").fill("synthetic");
+  await panel.getByRole("button", { name: "Search titles", exact: true }).click();
+  await panel.getByRole("button", { name: target.title + " · Combine watch histories", exact: true }).click();
+  const confirm = panel.getByRole("button", { name: "Confirm combination" });
+  await expect(confirm).toBeDisabled();
+  await panel.getByRole("combobox", { name: "Choose which ratings to keep where they differ" }).selectOption("source");
+  await confirm.click();
+  await expect(library.getByText(source.title, { exact: true })).toHaveCount(0);
+  await expect(library.getByText(target.title, { exact: true })).toBeVisible();
+  expect(saved).toBe(true);
 });
