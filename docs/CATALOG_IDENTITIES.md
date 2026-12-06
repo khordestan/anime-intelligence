@@ -115,6 +115,8 @@ Migration 000064 adds `-retain-retracted-release` for one episode and track with
 
 Migration 000066 extends the same mode to multiple episode and track histories from one approved provider. Each revised confirmation requires its own recorded retraction. The review binds up to 100 schedule revisions and 100 release and retraction events. Unchanged episode releases and unpublished predictions from that provider can be included in the same transfer.
 
+Migration 000067 adds `-include-primary-metadata` to `-retain-retracted-release`. The provider mapping, base metadata and public projection must agree. Each episode claim must match a reviewed schedule revision, and the survivor needs an unused metadata slot. Relationship claims and reviewed field choices block the combined transfer. Refresh the reviewer grants and use both flags for preview and apply. The schedule digest captures the metadata observation.
+
 ### Preserve an announced season and its original event
 
 Migration 000048 adds `-retain-announcement` for two identical titles when the retired title has one matching announced metadata observation and its original season event. Both copies of the provider observation and the provider mapping move. The event stays tied to its original title and existing notices continue to resolve through the redirect. The destination must have no metadata authority, schedule, or published events. Any queued delivery for the original event blocks apply.
