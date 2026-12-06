@@ -23,9 +23,14 @@ func TestEvaluateDiscoveryComparesKnownCoverageWithUnfamiliarEvidence(t *testing
 		len(report.Cases[0].ReviewCandidateIDs) != 1 || report.Cases[0].ReviewCandidateIDs[0] != "a" {
 		t.Fatalf("unjudged ranked titles: %+v", report.Cases[0])
 	}
+	if want := (DiscoveryJudgmentCoverage{Eligible: 2, Relevant: 1, CoverageReturned: 1,
+		CoverageUnjudged: 1, UnfamiliarReturned: 1}); report.JudgmentCoverage != want || report.Cases[0].JudgmentCoverage != want {
+		t.Fatalf("judgment coverage: got %+v, want %+v", report.JudgmentCoverage, want)
+	}
+
 	suite.Cases[0].Irrelevant = []string{"a"}
 	reviewed, err := EvaluateDiscovery(suite, 1)
-	if err != nil || reviewed.Cases[0].CoverageUnjudged != 0 || len(reviewed.Cases[0].ReviewCandidateIDs) != 0 || reviewed.Coverage != report.Coverage {
+	if err != nil || reviewed.Cases[0].CoverageUnjudged != 0 || len(reviewed.Cases[0].ReviewCandidateIDs) != 0 || reviewed.Coverage != report.Coverage || reviewed.JudgmentCoverage.Irrelevant != 1 {
 		t.Fatalf("explicit negative changed ranking metrics or was not counted: %+v %v", reviewed, err)
 	}
 	suite.Cases[0].Irrelevant = []string{"b"}
@@ -44,6 +49,15 @@ func TestEvaluateDiscoveryComparesKnownCoverageWithUnfamiliarEvidence(t *testing
 		len(report.Cases[1].ReviewCandidateIDs) != 1 || report.Cases[1].ReviewCandidateIDs[0] != "a" {
 		t.Fatalf("library evidence summary: %+v %v", report, err)
 	}
+	if want := (DiscoveryJudgmentCoverage{Eligible: 4, Relevant: 2, CoverageReturned: 2,
+		CoverageUnjudged: 2, UnfamiliarReturned: 2, UnfamiliarUnjudged: 1}); report.JudgmentCoverage != want {
+		t.Fatalf("aggregate judgment coverage: got %+v, want %+v", report.JudgmentCoverage, want)
+	}
+	if known.JudgmentCoverage != report.Cases[0].JudgmentCoverage ||
+		without.JudgmentCoverage != report.Cases[1].JudgmentCoverage {
+		t.Fatalf("cohort judgment coverage: known=%+v without=%+v", known, without)
+	}
+
 	suite.Cases[0].Relevant = []string{"hidden"}
 	if _, err := EvaluateDiscovery(suite, 1); err == nil {
 		t.Fatal("accepted judgment for an excluded title")
