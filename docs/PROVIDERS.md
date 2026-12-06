@@ -35,7 +35,7 @@ No network client, retries, cache, periodic job, source activation or public pub
 
 Record approval scope, policy URL/review date, required attribution, permitted fields, cache/retention/deletion terms and quotas before enabling any source. Current data_sources.enabled plus policy_url is an administrator-controlled gate; it is not an automated license check. Comprehensive collection, availability verification, region/language semantics and broader provider health telemetry remain pending; bounded scheduling for the two supported network adapters is implemented.
 
-The [availability source evaluation](AVAILABILITY_SOURCES.md) records Iran as the selected pilot market. Movie of the Night omits Iran from its published coverage. Namava and Filimo are local candidates for an authorized feed or a manually reviewed pilot.
+The [availability source evaluation](AVAILABILITY_SOURCES.md) records Iran as the pilot market for the deferred where-to-watch feature. Movie of the Night omits Iran from its published coverage. Namava and Filimo are local candidates for an authorized feed or a manually reviewed pilot.
 
 ## Wikidata CC0 factual metadata
 
