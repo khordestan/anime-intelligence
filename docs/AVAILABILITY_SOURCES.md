@@ -14,6 +14,8 @@ Reviewed December 6, 2026 against public provider documentation and terms. Prici
 
 ## Iran pilot
 
+The where-to-watch feature and Iran pilot are deferred beyond pre-production. This section preserves the source research for when the feature returns to scope.
+
 Iran (`IR`) is the selected market. Movie of the Night's country list and JustWatch's published partner locales omit Iran. Movie of the Night remains a candidate for countries it lists. The Iran pilot needs a source that can verify offers for viewers in Iran. [Movie of the Night coverage](https://docs.movieofthenight.com/guide/countries-and-services) · [JustWatch partner locales](https://apis.justwatch.com/docs/api/#locales)
 
 Namava is the first local candidate, followed by Filimo. Their public announcements show that both have carried Persian-dubbed anime. These are historical examples. Current episode access, an official API or feed, and permission to use their listings in the app still need verification. [Namava anime announcement](https://t.me/s/namava_ir/9447) · [Filimo anime announcement](https://t.me/s/filimo?after=7890)

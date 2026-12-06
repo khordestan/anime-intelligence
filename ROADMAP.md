@@ -17,7 +17,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 
 | Capability | Available | Remaining |
 | --- | --- | --- |
-| Catalog freshness and coverage | Reviewed imports and credits, exact mappings, sourced browse filters, review/retraction tools and quality gates | Licensed comprehensive sources, confirmed regional availability, active operations and quality objectives |
+| Catalog freshness and coverage | Reviewed imports and credits, exact mappings, sourced browse filters, review/retraction tools and quality gates | Licensed comprehensive sources, broader release evidence, active operations and quality objectives |
 | Season-level library | Canonical title-level progress, separate series and sourced season-part ratings, viewing passes and reviewed bulk edits | Franchise corrections |
 | Alerts | Verified-owner release, announcement, delay, schedule-change and cancellation/correction notices, plus opt-in background email and browser delivery and an upcoming schedule calendar | Production email and browser delivery activation |
 | Recommendations | PostgreSQL Personal Match with bounded reaction feedback, paired feedback evaluation, opt-in Global Essentials and paginated Discovery with evidence and unfamiliar-feature exploration | Reviewed Essentials corpus and representative retrieval, ranking and feedback judgments |
@@ -78,7 +78,10 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Bounded explicit-item Wikidata CC0 factual fetch adapter with reviewed OVA and ONA series classes and maxlag backoff
 - [x] Bounded reviewed TVmaze season metadata/schedule adapter with attribution and durable source-isolated jobs
 - [x] Reviewed staff and character credits with spoiler-gated character browsing
-- [ ] Comprehensive approved metadata and confirmed-availability adapters
+- [ ] Comprehensive approved metadata and release-evidence adapters
+
+Regional streaming offers and the where-to-watch feature are deferred beyond pre-production. The Iran pilot research is retained for later. [Streaming availability evaluation](docs/AVAILABILITY_SOURCES.md#iran-pilot)
+
 - [x] Opt-in selected neutral metadata observations, full transactional import preview and bounded operator field-change history
 - [ ] Raw source snapshots where licensing permits
 - [x] Reviewed exact provider identity links with audit/replay protection and public lookup/display
@@ -174,7 +177,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Offline schedule-move preview across reviewed snapshot pairs
 - [x] Opt-in bounded Wikidata factual synchronization with persisted source due time
 - [x] Durable explicit-ID Wikidata jobs, per-title scheduling, bounded retries and fenced atomic import acknowledgement
-- [ ] Broad approved metadata/availability synchronization and catalog discovery
+- [ ] Broad approved metadata synchronization and catalog discovery
 - [x] Durable post-baseline season-announcement and confirmed episode-release detection
 - [x] Owner-scoped polling in-app episode notifications and per-follow release tracks
 - [x] Dashboard notification controls, unread filters/counts, bulk read and backlog catch-up timestamp
