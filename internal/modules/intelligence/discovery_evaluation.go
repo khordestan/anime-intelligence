@@ -28,16 +28,39 @@ type DiscoveryCandidate struct {
 	Excluded bool     `json:"excluded,omitempty"`
 }
 
+// Counts are candidate-and-case pairs when aggregated across cases.
+type DiscoveryJudgmentCoverage struct {
+	Eligible           int `json:"eligible"`
+	Relevant           int `json:"relevant"`
+	Irrelevant         int `json:"irrelevant"`
+	CoverageReturned   int `json:"coverageReturned"`
+	CoverageUnjudged   int `json:"coverageUnjudged"`
+	UnfamiliarReturned int `json:"unfamiliarReturned"`
+	UnfamiliarUnjudged int `json:"unfamiliarUnjudged"`
+}
+
+func (c *DiscoveryJudgmentCoverage) add(other DiscoveryJudgmentCoverage) {
+	c.Eligible += other.Eligible
+	c.Relevant += other.Relevant
+	c.Irrelevant += other.Irrelevant
+	c.CoverageReturned += other.CoverageReturned
+	c.CoverageUnjudged += other.CoverageUnjudged
+	c.UnfamiliarReturned += other.UnfamiliarReturned
+	c.UnfamiliarUnjudged += other.UnfamiliarUnjudged
+}
+
 type DiscoveryEvaluationResult struct {
-	ID                 string         `json:"id"`
-	Coverage           RankingMetrics `json:"coverage"`
-	Unfamiliar         RankingMetrics `json:"unfamiliar"`
-	CoverageUnjudged   int            `json:"coverageUnjudged"`
-	UnfamiliarUnjudged int            `json:"unfamiliarUnjudged"`
-	ReviewCandidateIDs []string       `json:"reviewCandidateIds,omitempty"`
+	JudgmentCoverage   DiscoveryJudgmentCoverage `json:"judgmentCoverage"`
+	ID                 string                    `json:"id"`
+	Coverage           RankingMetrics            `json:"coverage"`
+	Unfamiliar         RankingMetrics            `json:"unfamiliar"`
+	CoverageUnjudged   int                       `json:"coverageUnjudged"`
+	UnfamiliarUnjudged int                       `json:"unfamiliarUnjudged"`
+	ReviewCandidateIDs []string                  `json:"reviewCandidateIds,omitempty"`
 }
 
 type DiscoveryEvaluationReport struct {
+	JudgmentCoverage  DiscoveryJudgmentCoverage           `json:"judgmentCoverage"`
 	K                 int                                 `json:"k"`
 	Cases             []DiscoveryEvaluationResult         `json:"cases"`
 	Coverage          RankingMetrics                      `json:"coverageMean"`
@@ -46,9 +69,10 @@ type DiscoveryEvaluationReport struct {
 }
 
 type DiscoveryEvaluationGroup struct {
-	CaseCount  int            `json:"caseCount"`
-	Coverage   RankingMetrics `json:"coverageMean"`
-	Unfamiliar RankingMetrics `json:"unfamiliarMean"`
+	JudgmentCoverage DiscoveryJudgmentCoverage `json:"judgmentCoverage"`
+	CaseCount        int                       `json:"caseCount"`
+	Coverage         RankingMetrics            `json:"coverageMean"`
+	Unfamiliar       RankingMetrics            `json:"unfamiliarMean"`
 }
 
 // EvaluateDiscovery compares the runtime ordering rules on independently judged
@@ -69,6 +93,7 @@ func EvaluateDiscovery(suite DiscoveryEvaluationSuite, k int) (DiscoveryEvaluati
 			return DiscoveryEvaluationReport{}, fmt.Errorf("case %d: %w", index+1, err)
 		}
 		result.Cases = append(result.Cases, evaluation)
+		result.JudgmentCoverage.add(evaluation.JudgmentCoverage)
 		result.Coverage.add(evaluation.Coverage)
 		result.Unfamiliar.add(evaluation.Unfamiliar)
 
@@ -78,6 +103,7 @@ func EvaluateDiscovery(suite DiscoveryEvaluationSuite, k int) (DiscoveryEvaluati
 		}
 		group := result.ByLibraryEvidence[groupKey]
 		group.CaseCount++
+		group.JudgmentCoverage.add(evaluation.JudgmentCoverage)
 		group.Coverage.add(evaluation.Coverage)
 		group.Unfamiliar.add(evaluation.Unfamiliar)
 		result.ByLibraryEvidence[groupKey] = group
@@ -174,6 +200,11 @@ func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int) (DiscoveryEvalua
 	}
 	slices.Sort(reviewIDs)
 	return DiscoveryEvaluationResult{
+		JudgmentCoverage: DiscoveryJudgmentCoverage{
+			Eligible: len(eligible), Relevant: len(relevant), Irrelevant: len(irrelevant),
+			CoverageReturned: len(coverageIDs), CoverageUnjudged: coverageUnjudged,
+			UnfamiliarReturned: len(unfamiliarIDs), UnfamiliarUnjudged: unfamiliarUnjudged,
+		},
 		ID:                 item.ID,
 		Coverage:           rankingMetrics(coverageIDs, relevant, k),
 		Unfamiliar:         rankingMetrics(unfamiliarIDs, relevant, k),
