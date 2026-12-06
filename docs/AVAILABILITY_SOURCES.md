@@ -12,10 +12,18 @@ Reviewed December 6, 2026 against public provider documentation and terms. Prici
 | JustWatch direct | A commercial or partnership option. The official partner API can supply regional offers and requires a contract, partner token, and branded links. Ask for the exact episode and language schema, entitlement, retention rules, and price if a partnership is considered. [Partner API](https://apis.justwatch.com/docs/api/) |
 | Crunchyroll directly | Use its public help and title pages for manual checks of audio, subtitles, and regional limitations where those facts are visible. Its published terms restrict automated access and indexing. A direct automated integration would require authorization. [Language help](https://help.crunchyroll.com/hc/en-us/articles/22747847738772-What-languages-are-available-for-shows) · [Region help](https://help.crunchyroll.com/hc/en-us/articles/43269213267092-Why-can-t-I-watch-certain-shows-in-my-region) · [Terms](https://www.crunchyroll.com/tos) |
 
+## Iran pilot
+
+Iran (`IR`) is the selected market. Movie of the Night's country list and JustWatch's published partner locales omit Iran. Movie of the Night remains a candidate for countries it lists. The Iran pilot needs a source that can verify offers for viewers in Iran. [Movie of the Night coverage](https://docs.movieofthenight.com/guide/countries-and-services) · [JustWatch partner locales](https://apis.justwatch.com/docs/api/#locales)
+
+Namava is the first local candidate, followed by Filimo. Their public announcements show that both have carried Persian-dubbed anime. These are historical examples. Current episode access, an official API or feed, and permission to use their listings in the app still need verification. [Namava anime announcement](https://t.me/s/namava_ir/9447) · [Filimo anime announcement](https://t.me/s/filimo?after=7890)
+
+Ask the provider whether it offers an authorized catalog feed or permits a small manually reviewed pilot using factual listings and watch links for Iran. Request stable title, season, and episode IDs, availability scope and end dates, access type, audio and subtitle languages, attribution, permitted retention and removal procedures, and any fees or limits. Prioritize a small sample backed by recent provider evidence. Keep unverified availability unknown and keep offer observations separate from release alerts.
+
 ## What a pilot must verify
 
 Start with one explicitly selected country, a small set of exact IMDb or TMDB matches, and a sample that includes a film, a multi-season show, and episodes with distinct audio or subtitle coverage. Match the exact season and episode before importing an offer. Check a few offers against the streaming service's listings in the same country. Report missing mappings, missing language fields and provider discrepancies separately. A title-level offer or absence of data leaves episode availability unknown.
 
 Keep offers separate from airing schedules and release events. A provider observation can show that a particular offer was listed in a country at the check time. Movie of the Night's `availableSince` describes when its system detected the offer, so it cannot establish the exact episode release time. Keep audio and subtitles as separate lists and preserve missing fields as unknown. Leave current release timestamps and release alerts tied to their own evidence. [Streaming offer schema](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml)
 
-A pilot needs the target country and a user-provisioned key for the direct free plan. Review the intended in-app display scope and check data freshness and removal behavior with a bounded sample before any integration is enabled.
+A Movie of the Night pilot in a supported country needs a user-provisioned key for the direct free plan. Review the intended in-app display scope and check data freshness and removal behavior with a bounded sample before any integration is enabled.
