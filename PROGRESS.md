@@ -25,28 +25,23 @@ Updated 2026-12-03 through [main at cb8e760](https://github.com/khordestan/anime
 
 ## Remaining roadmap work
 
-The verified checkpoint has **211 checked entries and 18 open entries**.
+The December 6 checkpoint has **225 completed entries and 18 open entries** in [ROADMAP.md](ROADMAP.md). Of the open entries, seven concern deferred hosting, operations, or live delivery. The other eleven cover catalog corrections, source approval, evidence, and evaluations. Two of those eleven also include production work.
 
-| Milestone | Open | What is needed to close it |
+| Open entries | Count | What is needed |
 | --- | ---: | --- |
-| Identity and persistence | 2 | Target hosts, telemetry and alert receivers, secret access and rollout approval, and an authorized ingress for testing distributed abuse controls. |
-| Catalog and data platform | 6 | Provider-use and retention decisions, approved metadata and availability sources, reviewed real evidence and field judgments, target catalog SLOs and alert routing, and rules for preserving or retracting dependent data during merges. |
-| Release intelligence | 2 | Approved providers and discovery scope for synchronization, plus an authorized environment and consent for real email and browser delivery. |
-| Taste intelligence | 3 | A reviewed evidence and Global Essentials corpus, with representative held-out retrieval, Discovery and feedback judgments. |
-| AI and discovery | 1 | Representative analyst cases and judgments, approved provider configuration, and target deployment budgets for quota tuning. |
-| Production readiness | 4 | An authorized target with ingress, monitoring, backup and key infrastructure, an independent security review, approved recovery objectives and reconciliation records, and representative traffic for load and deployment rehearsals. |
+| Canonical merge and dependent records | 1 | Review policy for overlapping substantive tracker histories, mixed catalog dependencies, and retractions beyond the supported episode release cases. |
+| Source use, metadata, availability, and synchronization | 4 | Approved provider list and usage and retention terms, including which raw records may be kept. Live synchronization and scheduled activation are deferred. |
+| Evidence and offline evaluation | 4 | Reviewed evidence across titles and scopes, plus independent held-out judgments for retrieval, Discovery, Global Essentials, and feedback learning. |
+| Mixed app and production work | 2 | Independent catalog field judgments and representative analyst questions with expected answers. Target SLOs, alert routing, model provider settings, and deployment quota budgets come later. |
+| Deferred production work | 7 | Hosting and ingress inventory, telemetry, secrets and key recovery, authorized live delivery, backup and recovery objectives, independent security review, representative traffic, and deployment rehearsal. |
 
-Canonical merge apply rejects dependencies outside each reviewed mode. The read-only inventory reports release, relationship, private tracker, and recommendation overlaps as counts. Owners can move saved Discovery reactions and hidden-title preferences through dashboard review. Remaining cases need explicit decisions for conflicting owner records, combined dependencies outside the existing modes, and generalized event retraction. The test and release workflows also verify migration rollback inventory, prior API startup on the upgraded schema, synthetic WAL replay and recovery timings, and session revocation and concurrent progress across a replacement replica.
+## Pre-production app status
 
-## App development priorities
+- **Catalog correction.** Owners can review title corrections for library entries, release follows, and recommendation preferences. The catalog reviewer can preserve approved side-story evidence, primary metadata and compatible redirects. A reviewed episode retraction keeps the original event and the revised confirmation, suppresses future delivery of the original event, and can survive a merge across tracks from one approved provider. [Catalog merge modes](docs/CATALOG_IDENTITIES.md) · [Release retractions](docs/RELEASE_ALERTS.md)
+- **Metadata.** The one-time approved Wikidata sample completed offline validation. All three records passed. The sample was kept outside the app catalog. Wider coverage needs approved providers and source-use decisions. [Provider status](docs/PROVIDERS.md)
+- **Offline evaluation.** Discovery, Personal Match, Global Essentials and the catalog selector have runnable synthetic fixtures and automated checks. Global Essentials reports incomplete judgments and cohort coverage. Representative quality claims require independent judgments and reviewed evidence. [Global Essentials](docs/GLOBAL_ESSENTIALS.md) · [Recommendation evaluations](docs/RECOMMENDATIONS.md) · [Analyst evaluation](docs/CATALOG_ANALYST.md)
 
-Production hosting, live notification delivery, and deployment rehearsals are deferred while app development continues. Keep using isolated tests with synthetic or approved data for the app workflows.
-
-1. Continue canonical merge handling for dependent records with explicit preservation and retraction rules. A reviewed mode now combines primary metadata and incoming side-story claims. Owners can correct release follows through the reviewed API. Owner-side correction remains required for conflicting private tracker data; owners can correct entries across all library statuses, including eligible rewatches when they approve moving its complete archive. Canonical season ratings can move with owner approval and matching sourced installment evidence.
-2. The approved one-time Wikidata sample completed validation offline. All three records passed and none were imported. Wider catalog coverage and availability need approved providers, source-use and retention terms, and independent field judgments. [Sample and provider status](docs/PROVIDERS.md)
-3. Evaluate Discovery, Personal Match, Global Essentials, and analyst selection on reviewed evidence and representative held-out judgments. The existing offline evaluators can score approved cases and identify gaps without sending user data to a live provider.
-
-The latest app changes passed hosted checks before merging. [Tracker correction](https://github.com/khordestan/anime-intelligence/pull/177) · [Discovery evaluation review list](https://github.com/khordestan/anime-intelligence/pull/180) · [Saved title reactions](https://github.com/khordestan/anime-intelligence/pull/181) · [Analyst evaluation](https://github.com/khordestan/anime-intelligence/pull/182) · [Analyst scope display](https://github.com/khordestan/anime-intelligence/pull/183)
+Hosted CI and release checks verified the retraction workflow, migration rollback, merge preservation, and display of revised confirmations. The latest display change also passed all 73 local browser tests and the local Go and PostgreSQL checks. [Retraction](https://github.com/khordestan/anime-intelligence/pull/257) · [Merge across tracks](https://github.com/khordestan/anime-intelligence/pull/260) · [Revised confirmation display](https://github.com/khordestan/anime-intelligence/pull/261)
 
 ## Verification checkpoint
 
