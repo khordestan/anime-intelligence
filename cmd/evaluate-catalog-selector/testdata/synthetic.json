@@ -18,6 +18,43 @@
       "question": "What did the ending mean?",
       "expectedFields": [],
       "modelFields": []
+    },
+    {
+      "id": "synthetic-episode",
+      "question": "What is the upcoming schedule?",
+      "releaseScope": {
+        "episodeNumber": 2
+      },
+      "expectedFields": [
+        "upcomingSchedule"
+      ]
+    },
+    {
+      "id": "synthetic-track",
+      "question": "When was it released?",
+      "releaseScope": {
+        "track": "SUB"
+      },
+      "expectedFields": [
+        "confirmedReleases"
+      ],
+      "modelFields": [
+        "genres"
+      ]
+    },
+    {
+      "id": "synthetic-episode-track",
+      "question": "What is the upcoming schedule?",
+      "releaseScope": {
+        "episodeNumber": 2,
+        "track": "DUB"
+      },
+      "expectedFields": [
+        "upcomingSchedule"
+      ],
+      "modelFields": [
+        "upcomingSchedule"
+      ]
     }
   ]
 }
