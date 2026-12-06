@@ -64,6 +64,12 @@ Two records initially had direct classes outside the adapter's allowlist. The re
 
 A separate spot check against studio and distributor references matched the formats and release years on seven reviewed titles. Three of four judged episode totals matched. Wikidata omitted the six-episode total for FLCL. The title label for Your Name differed only by the distributor's final period. Both findings stayed in the report. The spot check covers those seven titles and selected fields. Sample records stayed outside the app catalog and scheduled sync remained disabled. [Sunrise](https://www.sunrise-world.net/titles/titles.php?id=41) · [Aniplex](https://online.aniplex.co.jp/itemVaBhWPnG.html) · [Studio Ghibli](https://www.ghibli.jp/works/mononoke/) · [GKIDS on Your Name](https://gkids.com/2026/06/01/gkids-announces-your-name-new-4k-remaster-of-acclaimed-director-makoto-shinkais-beloved-film-comes-to-home-video-with-a-new-4kuhd-steelbook-and-blu-ray-to-be-released-august-25/) · [GKIDS on A Silent Voice](https://gkids.com/2024/11/14/gkids-acquires-north-american-rights-to-naoko-yamada-directed-features-a-silent-voice-and-liz-and-the-blue-bird/) · [Production I.G](https://productionig.com/contents/works/04_/000088.html) · [CD PROJEKT](https://www.cdprojekt.com/en/wp-content/uploads-en/2023/03/management-board-report-on-cd-projekt-group-activities-in-2022-1.pdf#page=30)
 
+### Disposable local import verification
+
+The approved follow-up imported the same 16 saved records into a fresh PostgreSQL 17 database using separate migration, import, and API roles. Preview rolled back all 16 records. The committed test import then produced 16 mappings, zero schedule revisions, zero release events, and zero scheduled jobs. No worker ran.
+
+The restricted API resolved all 16 exact Wikidata IDs and returned matching format, labels, year, episode total where present, genres, aliases, and Wikidata attribution. Twelve alias searches resolved to the expected titles. Four cursor pages returned all 16 titles once each. Format filters returned eight films, six TV titles, one OVA, and one ONA. The confirmed-release filter returned zero titles. The API process, database, and test roles were removed after verification.
+
 
 ## 2026-11-16 title schema compatibility
 
