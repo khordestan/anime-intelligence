@@ -105,6 +105,8 @@ To preview a retraction, run `catalog-release-retract -event=<published-event-id
 
 The retraction preserves the original event, notice text, read status and completed delivery history. Existing notices show a retraction label and the source. A reviewed revision with a revised confirmation also shows its release time. Pending delivery blocks the operation, and later in-app, email and browser push delivery of the original event is suppressed. Catalog schedule revisions remain unchanged. The command records the correction without publishing a replacement alert.
 
+Migration 000070 also lets reviewers find and retract a release notice preserved by an earlier catalog merge. List candidates using the surviving title. The original event and confirmation must be recorded in the same redirect review. A newer conflicting revision on the survivor must come from the original provider. The retraction keeps the notice linked to the surviving title and binds the redirect audit to the review digest.
+
 ## Publish an explicit episode delay
 
 Use `catalog-delay` for a public delay statement from the source responsible for an episode and track. Provide the approved provider key, exact provider title ID, expected canonical title UUID, episode, track, current schedule revision, source observation time and public HTTPS reference.

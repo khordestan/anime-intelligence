@@ -759,6 +759,49 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		t.Fatalf("retained episode was eligible for push replay: %v, %v", claim, err)
 	}
 
+	revisedAt := recentRelease.Add(10 * time.Second)
+	var revision string
+	if err := owner.QueryRow(ctx, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id,revision)
+		SELECT $1,2,'SUB',$2,'RELEASED',id,2 FROM data_sources WHERE provider_key='synthetic-published-merge'
+		RETURNING id::text`, survivor, revisedAt).Scan(&revision); err != nil {
+		t.Fatal(err)
+	}
+	var candidate, candidateRevision string
+	if err := reviewer.QueryRow(ctx, `SELECT event_id::text,revision_id::text
+		FROM public.list_episode_release_retraction_candidates($1,NULL)`, survivor).Scan(&candidate, &candidateRevision); err != nil || candidate != secondEvent || candidateRevision != revision {
+		t.Fatalf("retained release retraction candidate: %q %q %v", candidate, candidateRevision, err)
+	}
+	retract := func(digest string, apply bool) (string, error) {
+		t.Helper()
+		var result string
+		err := reviewer.QueryRow(ctx, `SELECT review_digest FROM public.review_episode_release_retraction(
+			$1,$2,'https://example.test/review/retained-release',$3,$4)`, secondEvent, revision, digest, apply).Scan(&result)
+		return result, err
+	}
+	retractionDigest, err := retract("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueExec(t, owner, "UPDATE airing_schedule SET last_verified_at=$2 WHERE id=$1", revision, revisedAt)
+	if _, err := retract(retractionDigest, true); err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("outdated retained retraction applied: %v", err)
+	}
+	retractionDigest, err = retract("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := retract(retractionDigest, true); err != nil || got != retractionDigest {
+			t.Fatalf("retained retraction apply or replay: %q %v", got, err)
+		}
+	}
+	page, err = repo.NotificationHistory(ctx, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != notice || !page.Items[0].Retracted ||
+		page.Items[0].AnimeID != survivor || page.Items[0].RevisedReleaseAt == nil ||
+		!page.Items[0].RevisedReleaseAt.Equal(revisedAt) {
+		t.Fatalf("retained notice lost history or correction: %+v %v", page, err)
+	}
+
 	// Positive control: both workers can claim a new survivor event.
 	queueExec(t, owner, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload)
 		VALUES('synthetic-new-survivor-release','EPISODE_RELEASED','ANIME',$1,'{"number":3,"track":"SUB"}')`, survivor)
