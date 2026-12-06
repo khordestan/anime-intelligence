@@ -64,6 +64,17 @@ func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetada
 		SELECT $1,2,'SUB',$2,'SCHEDULED',id FROM data_sources WHERE provider_key='synthetic-release-bundle'`, retired, now.Add(time.Hour))
 
 	if withMetadata {
+		queueExec(t, owner, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,schedule_status,source_id,revision)
+			SELECT $1,2,'SUB',$2,'SCHEDULED',id,2 FROM data_sources WHERE provider_key='synthetic-release-bundle'`,
+			retired, now.Add(2*time.Hour))
+		queueExec(t, owner, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload)
+			VALUES('schedule:'||$1::uuid||':2:SUB:2','SCHEDULE_CHANGED','ANIME',$1,
+				jsonb_build_object('number',2,'track','SUB','revision',2,'provider','synthetic-release-bundle',
+					'previousSchedule',$2::timestamptz,'currentSchedule',$3::timestamptz,'direction','LATER'))`,
+			retired, now.Add(time.Hour), now.Add(2*time.Hour))
+	}
+
+	if withMetadata {
 		for _, table := range []string{"catalog_base_metadata", "catalog_metadata"} {
 			queueExec(t, owner, `INSERT INTO `+table+`(anime_id,source_id,observed_at,payload)
 				SELECT $1,id,$2,jsonb_build_object('externalId','synthetic-original','episodes',jsonb_build_array(
@@ -80,11 +91,25 @@ func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetada
 			ARRAY(SELECT unnest(schedule_ids)::text) FROM public.review_catalog_retracted_release_merge(
 				$1,$2,ARRAY[$3::text::uuid],$4,'https://example.test/review/retraction-bundle',$5,$6)`,
 			retired, survivor, mapping, expected, apply, withMetadata).Scan(&digest, &events, &schedules)
-		if err == nil && (len(events) != 4 || len(schedules) != 5) {
+		wantEvents, wantSchedules := 4, 5
+		if withMetadata {
+			wantEvents, wantSchedules = 5, 6
+		}
+		if err == nil && (len(events) != wantEvents || len(schedules) != wantSchedules) {
 			t.Fatalf("review missed events or revisions: %v %v", events, schedules)
 		}
 		return digest, err
 	}
+	if withMetadata {
+		const changeDirection = `UPDATE domain_events SET payload=jsonb_set(payload,'{direction}',to_jsonb($2::text))
+			WHERE aggregate_id=$1 AND event_type='SCHEDULE_CHANGED'`
+		queueExec(t, owner, changeDirection, retired, "EARLIER")
+		if _, err := review("", false); err == nil || !strings.Contains(err.Error(), "unrelated published events") {
+			t.Fatalf("schedule change with inconsistent direction accepted: %v", err)
+		}
+		queueExec(t, owner, changeDirection, retired, "LATER")
+	}
+
 	digest, err := review("", false)
 	if err != nil {
 		t.Fatal(err)
@@ -118,6 +143,24 @@ func testReviewedReleaseMergeRetainsMultipleRetractions(t *testing.T, withMetada
 			t.Fatalf("%s history: %+v %v", track, history, err)
 		}
 	}
+	if withMetadata {
+		var retained bool
+		err := owner.QueryRow(ctx, `SELECT EXISTS(
+			SELECT 1 FROM anime_redirects r JOIN domain_events e ON e.id=ANY(r.retained_release_event_ids)
+			WHERE r.retired_id=$1 AND r.anime_id=$2 AND e.aggregate_id=$1 AND e.event_type='SCHEDULE_CHANGED')`,
+			retired, survivor).Scan(&retained)
+		if err != nil || !retained {
+			t.Fatalf("schedule change lost its reviewed redirect: retained=%t err=%v", retained, err)
+		}
+		rollback, err := os.ReadFile("../../../migrations/000068_retain_schedule_notices_with_retractions.down.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.Exec(ctx, string(rollback)); err == nil || !strings.Contains(err.Error(), "refusing to discard") {
+			t.Fatalf("rollback could discard a recorded schedule notice: %v", err)
+		}
+	}
+
 	if withMetadata {
 		for _, table := range []string{"catalog_base_metadata", "catalog_metadata"} {
 			var found bool
