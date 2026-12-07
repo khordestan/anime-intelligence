@@ -79,6 +79,7 @@ func compareReviewedFields(candidate, reference Snapshot, now time.Time, review 
 			}
 		}
 		compareEpisodeJudgments(result.Fields, actual.Episodes, title, review)
+		compareConfirmedDateJudgments(result.Fields, actual.ConfirmedEpisodeDates, title, review)
 	}
 	return result, nil
 }
@@ -104,6 +105,22 @@ func compareEpisodeJudgments(fields map[string]JudgedField, candidate []Episode,
 		compareTimestamp(fields, actual.ScheduledAt, expected.ScheduledAt, review, discrepancy)
 		discrepancy.Field = "releasedAt"
 		compareTimestamp(fields, actual.ReleasedAt, expected.ReleasedAt, review, discrepancy)
+	}
+}
+
+func compareConfirmedDateJudgments(fields map[string]JudgedField, candidate []ConfirmedEpisodeDate, reference Title, review *FieldAccuracyReview) {
+	if len(reference.ConfirmedEpisodeDates) == 0 {
+		return
+	}
+	byEpisode := make(map[int]string, len(candidate))
+	for _, item := range candidate {
+		byEpisode[item.Number] = item.Date
+	}
+	const field = "confirmedEpisodeDates"
+	for _, expected := range reference.ConfirmedEpisodeDates {
+		actual, present := byEpisode[expected.Number]
+		scoreField(fields, field, present, actual == expected.Date, review,
+			FieldDiscrepancy{ExternalID: reference.ExternalID, Field: field, Episode: expected.Number})
 	}
 }
 
