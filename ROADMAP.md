@@ -79,6 +79,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [x] Bounded reviewed TVmaze season metadata/schedule adapter with attribution and durable source-isolated jobs
 - [x] Reviewed staff and character credits with spoiler-gated character browsing
 - [ ] Comprehensive approved metadata and release-evidence adapters
+- [x] Display reviewed date-only episode release evidence with source links
 
 Regional streaming offers and the where-to-watch feature are deferred beyond pre-production. The Iran pilot research is retained for later. [Streaming availability evaluation](docs/AVAILABILITY_SOURCES.md#iran-pilot)
 

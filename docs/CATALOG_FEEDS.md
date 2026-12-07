@@ -94,3 +94,9 @@ Presence uses all candidate titles as its denominator. Accuracy counts correct, 
 An approved offline primary snapshot can include `staffCredits` and `characterCredits`. Each list accepts up to 128 distinct name and role pairs. The importer keeps the supplied labels for the canonical title under its primary source attribution. The labels do not establish people or character identities across titles. A subsequent accepted primary observation replaces the prior lists for that title.
 
 Public title details include staff credits. To avoid revealing character appearances by default, title details return only whether character credits are available. The dashboard requests those names and roles from a separate endpoint when the viewer chooses **Show character credits**. Displayed credits use the selected primary source and its observation timestamp. The offline import requires the existing source approval and no network adapter is enabled by these fields.
+
+## Date-only episode release evidence
+
+A reviewed primary title observation may include up to 1,000 `confirmedEpisodeDates` entries. Each entry has an exact episode `number`, a `date` in YYYY-MM-DD format, and a public HTTPS `reference`. The calendar date must be on or before the snapshot's UTC observation date. Cross-check episode numbers against the reviewed title or season before import.
+
+The details API and dashboard show these dates with unknown time and track. The separate `episodes` field continues to supply schedule predictions and precise timestamps. Date-only entries create no schedule revision, confirmed-release filter match, or timed notification. Include the current date evidence in each full primary snapshot because the next snapshot replaces the previous primary observation.

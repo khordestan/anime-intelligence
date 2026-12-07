@@ -18,6 +18,7 @@ type Details = {
   anime: { id: string; title: string; mediaType?: string; nativeTitle?: string; synopsis?: string; season?: string; releaseYear?: number; episodeCount?: number; episodeCountKnown: boolean };
   provider?: string; observedAt?: string; genres: string[]; tags: string[]; themes?: string[]; demographics?: string[]; studios: string[]; synonyms: string[];
   relations: { animeId: string; type: string; title?: string; mediaType?: string; status?: string }[];
+  confirmedEpisodeDates?: { number: number; date: string; reference: string }[];
   episodes: { provider?: string; number: number; track: string; scheduledAt?: string; releasedAt?: string; revision: number }[];
 };
 export default function CatalogDetails({ client, id, title, onError, assistedAnalysis }: {
@@ -28,6 +29,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
   const [details, setDetails] = useState<Details | null>(null);
   const [spoilers, setSpoilers] = useState(false);
   const [limit, setLimit] = useState(20);
+  const [dateLimit, setDateLimit] = useState(20);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const alive = useRef(true);
@@ -36,7 +38,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
   async function load(nextId = id) {
     const current = ++revision.current;
     setRequestedId(nextId);
-    setOpen(true); setBusy(true); setError(""); setDetails(null); setSpoilers(false); setLimit(20);
+    setOpen(true); setBusy(true); setError(""); setDetails(null); setSpoilers(false); setLimit(20); setDateLimit(20);
     try {
       const next = await client.request<Details>("/anime/" + nextId + "/details");
       if (alive.current && current === revision.current) setDetails(next);
@@ -90,6 +92,16 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
           </div>}
           <CatalogAnalysis key={"analysis:" + details.anime.id} client={client} animeID={details.anime.id} assistedAvailable={assistedAnalysis} />
           <CatalogContinuity key={details.anime.id} client={client} id={details.anime.id} title={details.anime.title} onSelect={nextId => void load(nextId)} onError={onError} />
+          {!!details.confirmedEpisodeDates?.length && <section aria-label="Confirmed episode dates" className="space-y-2">
+            <h5 className="pt-2 text-xs font-semibold">Confirmed episode dates</h5>
+            <ul className="space-y-2">
+              {details.confirmedEpisodeDates.slice(0, dateLimit).map(item => <li key={item.number} className="text-xs text-slate-400">
+                Episode {item.number} · <time dateTime={item.date}>{item.date}</time> · Time and track unknown
+                {item.reference.startsWith("https://") && <> · <a className="underline" href={item.reference} target="_blank" rel="noreferrer">Release source</a></>}
+              </li>)}
+            </ul>
+            {details.confirmedEpisodeDates.length > dateLimit && <button onClick={() => setDateLimit(dateLimit + 20)} className="text-xs underline">Show more episode dates</button>}
+          </section>}
           <h5 className="pt-2 text-xs font-semibold">Episode schedule</h5>
           {!details.episodes.length && <p className="text-xs text-slate-400">No episode schedule is available.</p>}
           <ul className="space-y-2">

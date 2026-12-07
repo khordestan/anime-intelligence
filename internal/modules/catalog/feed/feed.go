@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const MaxBytes = 8 << 20
@@ -24,27 +26,28 @@ type Snapshot struct {
 	Titles     []Title   `json:"titles"`
 }
 type Title struct {
-	ExternalID       string     `json:"externalId"`
-	Title            string     `json:"title"`
-	NativeTitle      string     `json:"nativeTitle,omitempty"`
-	Synonyms         []string   `json:"synonyms,omitempty"`
-	Synopsis         string     `json:"synopsis,omitempty"`
-	MediaType        string     `json:"mediaType"`
-	Status           string     `json:"status"`
-	ReleaseYear      int        `json:"releaseYear,omitempty"`
-	Season           string     `json:"season,omitempty"`
-	SeasonNumber     int32      `json:"seasonNumber,omitempty"`
-	PartNumber       int32      `json:"partNumber,omitempty"`
-	EpisodeCount     *int       `json:"episodeCount,omitempty"`
-	Genres           []string   `json:"genres,omitempty"`
-	Tags             []string   `json:"tags,omitempty"`
-	Themes           []string   `json:"themes,omitempty"`
-	Demographics     []string   `json:"demographics,omitempty"`
-	Studios          []string   `json:"studios,omitempty"`
-	StaffCredits     []Credit   `json:"staffCredits,omitempty"`
-	CharacterCredits []Credit   `json:"characterCredits,omitempty"`
-	Relations        []Relation `json:"relations,omitempty"`
-	Episodes         []Episode  `json:"episodes,omitempty"`
+	ExternalID            string                 `json:"externalId"`
+	Title                 string                 `json:"title"`
+	NativeTitle           string                 `json:"nativeTitle,omitempty"`
+	Synonyms              []string               `json:"synonyms,omitempty"`
+	Synopsis              string                 `json:"synopsis,omitempty"`
+	MediaType             string                 `json:"mediaType"`
+	Status                string                 `json:"status"`
+	ReleaseYear           int                    `json:"releaseYear,omitempty"`
+	Season                string                 `json:"season,omitempty"`
+	SeasonNumber          int32                  `json:"seasonNumber,omitempty"`
+	PartNumber            int32                  `json:"partNumber,omitempty"`
+	EpisodeCount          *int                   `json:"episodeCount,omitempty"`
+	Genres                []string               `json:"genres,omitempty"`
+	Tags                  []string               `json:"tags,omitempty"`
+	Themes                []string               `json:"themes,omitempty"`
+	Demographics          []string               `json:"demographics,omitempty"`
+	Studios               []string               `json:"studios,omitempty"`
+	StaffCredits          []Credit               `json:"staffCredits,omitempty"`
+	CharacterCredits      []Credit               `json:"characterCredits,omitempty"`
+	Relations             []Relation             `json:"relations,omitempty"`
+	Episodes              []Episode              `json:"episodes,omitempty"`
+	ConfirmedEpisodeDates []ConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
 }
 type Relation struct {
 	ExternalID string `json:"externalId"`
@@ -55,6 +58,13 @@ type Episode struct {
 	Track       string     `json:"track"`
 	ScheduledAt *time.Time `json:"scheduledAt,omitempty"`
 	ReleasedAt  *time.Time `json:"releasedAt,omitempty"`
+}
+
+// ConfirmedEpisodeDate records the source's calendar date without a time or track.
+type ConfirmedEpisodeDate struct {
+	Number    int    `json:"number"`
+	Date      string `json:"date"`
+	Reference string `json:"reference"`
 }
 
 // Decode rejects unknown fields, trailing documents and oversized input. Errors
@@ -155,6 +165,9 @@ func (s Snapshot) Validate(now time.Time) error {
 			}
 			relations[key] = true
 		}
+		if !validConfirmedEpisodeDates(t, s.ObservedAt) {
+			return ErrInvalid
+		}
 		episodes := map[string]bool{}
 		for _, e := range t.Episodes {
 			key := episodeKey(e)
@@ -174,6 +187,29 @@ func (s Snapshot) Validate(now time.Time) error {
 		}
 	}
 	return ValidateContinuity(s.Titles)
+}
+
+func validConfirmedEpisodeDates(title Title, observedAt time.Time) bool {
+	if len(title.ConfirmedEpisodeDates) > 1000 {
+		return false
+	}
+	seen := make(map[int]bool, len(title.ConfirmedEpisodeDates))
+	lastDate := observedAt.UTC().Format(time.DateOnly)
+	for _, item := range title.ConfirmedEpisodeDates {
+		date, err := time.Parse(time.DateOnly, item.Date)
+		if err != nil || date.Year() < 1900 || date.Format(time.DateOnly) != item.Date || item.Date > lastDate ||
+			item.Number < 1 || item.Number > 100000 || seen[item.Number] ||
+			(title.EpisodeCount != nil && item.Number > *title.EpisodeCount) {
+			return false
+		}
+		ref, err := url.Parse(item.Reference)
+		if len(item.Reference) > 512 || strings.IndexFunc(item.Reference, unicode.IsSpace) >= 0 || err != nil || ref.Scheme != "https" ||
+			ref.Hostname() == "" || ref.User != nil || ref.RawQuery != "" || ref.ForceQuery {
+			return false
+		}
+		seen[item.Number] = true
+	}
+	return true
 }
 
 func episodeKey(e Episode) string {
