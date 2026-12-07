@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
+	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
 func TestReviewedMetadataMergeBindsObservationAndPreservesAuthority(t *testing.T) {
@@ -26,6 +27,7 @@ func TestReviewedMetadataMergeBindsObservationAndPreservesAuthority(t *testing.T
 	const survivor = "30000000-0000-4000-8000-000000000111"
 	const mapping = "30000000-0000-4000-8000-000000000112"
 	const reference = "https://example.test/review/metadata-merge"
+	const releaseReference = "https://example.test/review/episode-date#evidence"
 	queueExec(t, owner, `INSERT INTO anime(id,canonical_title) VALUES($1,'Synthetic metadata duplicate')`, retired)
 	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
 		VALUES('synthetic-metadata-merge','Synthetic metadata source',true,'https://example.test/policy')`)
@@ -35,7 +37,8 @@ func TestReviewedMetadataMergeBindsObservationAndPreservesAuthority(t *testing.T
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	snapshot := feed.Snapshot{Version: 1, Provider: "synthetic-metadata-merge", ObservedAt: now.Add(-time.Hour), Titles: []feed.Title{
 		{ExternalID: "duplicate", Title: "Synthetic metadata duplicate", NativeTitle: "Synthetic native",
-			MediaType: "TV", Status: "FINISHED", ReleaseYear: 2025, Genres: []string{"Synthetic first genre"}},
+			MediaType: "TV", Status: "FINISHED", ReleaseYear: 2025, Genres: []string{"Synthetic first genre"},
+			ConfirmedEpisodeDates: []feed.ConfirmedEpisodeDate{{Number: 1, Date: "2025-01-03", Reference: releaseReference}}},
 	}}
 	if _, err := catalogsync.Import(ctx, owner, snapshot, now); err != nil {
 		t.Fatal(err)
@@ -68,7 +71,7 @@ func TestReviewedMetadataMergeBindsObservationAndPreservesAuthority(t *testing.T
 		t.Fatal("merge reviewer received direct observation writes")
 	}
 	snapshot.ObservedAt = now.Add(-30 * time.Minute)
-	snapshot.Titles[0].Genres[0] = "Synthetic revised genre"
+	snapshot.Titles[0].ConfirmedEpisodeDates[0].Date = "2025-01-04"
 	if _, err := catalogsync.Import(ctx, owner, snapshot, now); err != nil {
 		t.Fatal(err)
 	}
@@ -120,9 +123,13 @@ func TestReviewedMetadataMergeBindsObservationAndPreservesAuthority(t *testing.T
 	details, found, err := public.CatalogDetails(ctx, retired)
 	if err != nil || !found || details.Anime.ID != survivor || details.Provider != snapshot.Provider ||
 		details.ObservedAt == nil || !details.ObservedAt.Equal(snapshot.ObservedAt) ||
-		len(details.Genres) != 1 || details.Genres[0] != "Synthetic revised genre" ||
+		len(details.Genres) != 1 || details.Genres[0] != "Synthetic first genre" ||
 		len(details.ExternalIDs) != 1 || details.ExternalIDs[0].ExternalID != "duplicate" {
 		t.Fatalf("metadata or source attribution was lost: %+v %t %v", details, found, err)
+	}
+	wantDate := store.CatalogConfirmedEpisodeDate{Number: 1, Date: "2025-01-04", Reference: releaseReference}
+	if len(details.ConfirmedEpisodeDates) != 1 || details.ConfirmedEpisodeDates[0] != wantDate || len(details.Episodes) != 0 {
+		t.Fatalf("merge lost sourced calendar evidence or added a timed episode: %+v", details)
 	}
 	snapshot.ObservedAt = now.Add(-10 * time.Minute)
 	snapshot.Titles[0].Genres[0] = "Synthetic post-merge genre"
@@ -130,7 +137,8 @@ func TestReviewedMetadataMergeBindsObservationAndPreservesAuthority(t *testing.T
 		t.Fatal("exact provider refresh could not find transferred authority", err)
 	}
 	refreshed, found, err := public.CatalogDetails(ctx, retired)
-	if err != nil || !found || refreshed.Anime.ID != survivor || len(refreshed.Genres) != 1 || refreshed.Genres[0] != "Synthetic post-merge genre" {
+	if err != nil || !found || refreshed.Anime.ID != survivor || len(refreshed.Genres) != 1 || refreshed.Genres[0] != "Synthetic post-merge genre" ||
+		len(refreshed.ConfirmedEpisodeDates) != 1 || refreshed.ConfirmedEpisodeDates[0] != wantDate {
 		t.Fatalf("refresh did not preserve the redirect: %+v %t %v", refreshed, found, err)
 	}
 	rollbackSQL, err := os.ReadFile("../../../migrations/000033_reviewed_metadata_merge.down.sql")
