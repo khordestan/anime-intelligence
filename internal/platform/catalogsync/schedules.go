@@ -46,6 +46,7 @@ func applySelectedSchedules(ctx context.Context,tx pgx.Tx,s feed.Snapshot,source
   if _,err=tx.Exec(ctx,`INSERT INTO catalog_schedule_observations(source_id,anime_id,observed_at)
  VALUES($1,$2,$3) ON CONFLICT(source_id,anime_id) DO UPDATE SET observed_at=excluded.observed_at`,source,id,s.ObservedAt);err!=nil{return Result{},err}
   out.Titles++
+  out.SkippedConfirmedEpisodeDateRows += len(title.ConfirmedEpisodeDates)
  }
  return out,nil
 }
