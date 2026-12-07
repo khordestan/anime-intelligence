@@ -324,7 +324,7 @@ func allowedAnalysisFields(scope analysisReleaseScope) []string {
 }
 
 func selectScopedAnalysisFields(question string, scope analysisReleaseScope, allowed []string) ([]string, bool) {
-	fields, matched := selectAnalysisFields(question)
+	fields, matched := selectAnalysisFields(question, scope.active())
 	if !scope.active() {
 		return fields, matched
 	}
@@ -335,14 +335,22 @@ func selectScopedAnalysisFields(question string, scope analysisReleaseScope, all
 	return fields, true
 }
 
-func selectAnalysisFields(question string) ([]string, bool) {
+func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) {
 	words := strings.FieldsFunc(strings.ToLower(question), func(r rune) bool { return !unicode.IsLetter(r) })
 	tokens := make(map[string]bool, len(words))
 	for _, word := range words {
 		tokens[word] = true
 	}
+	// Titles can have a premiere year without episode-level confirmations.
+	// Keep explicitly requested release evidence and scoped release questions.
+	titleYear := (tokens["year"] || tokens["when"]) && !releaseScoped &&
+		!tokens["confirmed"] && !tokens["episode"] && !tokens["episodes"] &&
+		!tokens["sub"] && !tokens["dub"] && !tokens["raw"] && !tokens["track"]
 	var selected []string
 	for _, field := range analysisFields {
+		if titleYear && field.key == "confirmedReleases" {
+			continue
+		}
 		for _, word := range field.words {
 			if tokens[word] {
 				selected = append(selected, field.key)

@@ -68,3 +68,18 @@ func TestEvaluateTopicSelectorUsesReleaseScope(t *testing.T) {
 		t.Fatal("accepted invalid release scope")
 	}
 }
+
+func TestSelectorDistinguishesTitleYearsFromEpisodeConfirmations(t *testing.T) {
+	episode := 2
+	suite := SelectorEvaluationSuite{Version: 1, Cases: []SelectorJudgment{
+		{ID: "film-year", Question: "When was the title released?", ExpectedFields: []string{"releaseYear"}},
+		{ID: "film-year-format", Question: "What format is this and what year was it released?", ExpectedFields: []string{"mediaType", "releaseYear"}},
+		{ID: "explicit-confirmation", Question: "When was the confirmed release?", ExpectedFields: []string{"releaseYear", "confirmedReleases"}},
+		{ID: "scoped-confirmation", Question: "When was it released?", ReleaseScope: &analysisReleaseScope{EpisodeNumber: &episode},
+			ExpectedFields: []string{"confirmedReleases"}},
+	}}
+	report, err := EvaluateTopicSelector(suite)
+	if err != nil || report.Deterministic.Exact != len(suite.Cases) {
+		t.Fatalf("release topic selection: %+v, %v", report, err)
+	}
+}
