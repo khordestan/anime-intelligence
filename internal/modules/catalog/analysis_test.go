@@ -200,6 +200,36 @@ func TestAnalysisSeparatesConfirmedReleasesFromUpcomingSchedules(t *testing.T) {
 	}
 }
 
+func TestAnalysisProjectsDateOnlyReleasesWithoutATrack(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	const reference = "https://example.test/release"
+	date := store.CatalogConfirmedEpisodeDate{Number: 2, Date: "2026-01-01", Reference: reference}
+	details := store.CatalogDetails{ConfirmedEpisodeDates: []store.CatalogConfirmedEpisodeDate{
+		{Number: 1, Date: "2025-12-31", Reference: reference},
+		date,
+		{Number: 3, Date: "2026-01-02", Reference: reference},
+	}}
+	confirmed := projectAnalysisFact(details, "confirmedReleases", now, analysisReleaseScope{})
+	if len(confirmed.ConfirmedEpisodeDates) != 2 || confirmed.ConfirmedEpisodeDates[0] != date || len(confirmed.EpisodeFacts) != 0 {
+		t.Fatalf("unexpected calendar evidence: %+v", confirmed)
+	}
+	number := 2
+	scoped := projectAnalysisFact(details, "confirmedReleases", now, analysisReleaseScope{EpisodeNumber: &number})
+	if len(scoped.ConfirmedEpisodeDates) != 1 || scoped.ConfirmedEpisodeDates[0] != date {
+		t.Fatalf("episode scope dropped calendar evidence: %+v", scoped)
+	}
+	for _, track := range []string{"SUB", "UNKNOWN"} {
+		scoped = projectAnalysisFact(details, "confirmedReleases", now, analysisReleaseScope{Track: track})
+		if len(scoped.ConfirmedEpisodeDates) != 0 {
+			t.Fatalf("calendar evidence satisfied track %s: %+v", track, scoped)
+		}
+	}
+	scheduled := projectAnalysisFact(details, "upcomingSchedule", now, analysisReleaseScope{})
+	if len(scheduled.ConfirmedEpisodeDates) != 0 {
+		t.Fatalf("calendar evidence was reported as a schedule: %+v", scheduled)
+	}
+}
+
 type continuityAnalysisCatalog struct{ analysisCatalog }
 
 func (continuityAnalysisCatalog) CatalogContinuity(_ context.Context, root string) (store.Continuity, bool, error) {

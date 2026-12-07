@@ -1968,6 +1968,17 @@ components:
           properties:
             seasonNumber: { type: integer, minimum: 1, maximum: 2147483647 }
             partNumber: { type: integer, minimum: 1, maximum: 2147483647 }
+        confirmedEpisodeDates:
+          type: array
+          description: Confirmed calendar dates with unknown release time and track, available only when no track is requested.
+          maxItems: 20
+          items:
+            type: object
+            required: [number, date, reference]
+            properties:
+              number: { type: integer, minimum: 1 }
+              date: { type: string, format: date }
+              reference: { type: string, format: uri }
         episodeFacts:
           type: array
           maxItems: 20

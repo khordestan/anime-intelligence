@@ -25,7 +25,7 @@ Updated 2026-12-03 through [main at cb8e760](https://github.com/khordestan/anime
 
 ## Remaining roadmap work
 
-The December 6 roadmap has **227 completed entries and 18 open entries** in [ROADMAP.md](ROADMAP.md). Seven open entries concern deferred hosting, operations, or live delivery. Eleven include pre-production work, and two of those also include operations.
+The December 6 roadmap has **228 completed entries and 18 open entries** in [ROADMAP.md](ROADMAP.md). Seven open entries concern deferred hosting, operations, or live delivery. Eleven include pre-production work, and two of those also include operations.
 
 | Open entries | Count | What is needed |
 | --- | ---: | --- |

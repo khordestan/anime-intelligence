@@ -52,7 +52,8 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
       if (payload.question === "What has been confirmed and what is scheduled?") {
         expect(payload.animeIds).toEqual([id]);
         return reply({ engine: "catalog-facts-v1", topicMatched: true, items: [{ animeId: id, title, evidence: [
-          { field: "confirmedReleases", values: [], episodeFacts: [{ number: 1, track: "SUB", time: "2026-01-01T00:00:00Z", provider: "synthetic-confirmed" }] },
+          { field: "confirmedReleases", values: [], episodeFacts: [{ number: 1, track: "SUB", time: "2026-01-01T00:00:00Z", provider: "synthetic-confirmed" }],
+            confirmedEpisodeDates: [{ number: 3, date: "2026-01-02", reference: "https://example.test/reviewed-release" }] },
           { field: "upcomingSchedule", values: [], episodeFacts: [{ number: 2, track: "DUB", time: "2027-01-01T00:00:00Z", provider: "synthetic-prediction" }] },
         ] }] });
       }
@@ -146,6 +147,9 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
     await expect(evidence.getByText("Confirmed releases", { exact: true })).toBeVisible();
     await expect(evidence.getByText("Upcoming schedule (unconfirmed)", { exact: true })).toBeVisible();
     await expect(evidence.getByText("Source: synthetic-confirmed")).toBeVisible();
+    await expect(evidence.getByText("2026-01-02")).toBeVisible();
+    await expect(evidence.getByText(/Time and track unknown/)).toBeVisible();
+    await expect(evidence.getByRole("link", { name: "Release source" })).toHaveAttribute("href", "https://example.test/reviewed-release");
     await expect(evidence.getByText("Source: synthetic-prediction")).toBeVisible();
     await page.getByLabel("Question about this title").fill("Which sequel is recorded?");
     await page.getByRole("button", { name: "Show evidence" }).click();
