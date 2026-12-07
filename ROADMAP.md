@@ -133,6 +133,7 @@ Regional streaming offers and the where-to-watch feature are deferred beyond pre
 - [x] Offline presence and reviewed accuracy gates for staff and character credits
 - [x] Offline reviewed schedule and confirmed release accuracy gates by exact episode and track
 - [x] Offline coverage and reviewed accuracy gates for source-backed confirmed episode dates
+- [x] Offline preview of additions, corrections and removals to confirmed calendar dates and their source links
 - [ ] Catalog SLOs/alert activation, field accuracy and completeness evaluation
 - [x] Validated canonical prequel/sequel graph and named bidirectional direct continuity navigation
 - [x] Bounded public transitive prequel/sequel API and dashboard browsing with source labels and cap warnings
