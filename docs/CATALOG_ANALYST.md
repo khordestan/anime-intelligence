@@ -49,3 +49,5 @@ For suites with recorded model results, compare the model summary with `pairedDe
 Selector evaluation cases can include the same `releaseScope` object as the catalog analyst request. For these cases the evaluator applies the runtime release-only field rules and the deterministic fallback to confirmed releases and upcoming schedules. Reviewed fields and replayed model fields are validated against that scope.
 
 The offline report includes coverage for unscoped, episode-only, track-only, and episode-and-track judgments. Each scope reports supported and unsupported judgments, how many have a recorded model response, and how many recorded responses were invalid. Empty scope groups have zero counts. Use these counts to identify gaps in the paired comparison. The synthetic example exercises the report with fictional questions and scope settings.
+
+An unscoped question about a title's premiere year selects the catalog year. Explicit confirmation questions and scoped release questions can also select recorded episode release evidence.

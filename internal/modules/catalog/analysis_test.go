@@ -321,7 +321,7 @@ func TestAnalyzeStaffEvidenceIsAttributedAndBounded(t *testing.T) {
 }
 
 func TestAnalysisInstallmentUsesPrimaryNumberingIndependentlyOfQuarter(t *testing.T) {
-	fields, matched := selectAnalysisFields("Which season is this?")
+	fields, matched := selectAnalysisFields("Which season is this?", false)
 	if !matched || strings.Join(fields, ",") != "season,installment" {
 		t.Fatalf("ambiguous season topic lost available meanings: %v", fields)
 	}
