@@ -4,7 +4,7 @@ Initial review 2026-11-15; TVmaze review added 2026-11-17 against primary source
 
 | Source | Implemented input | Metadata | Relations | Episode schedules | Confirmed availability | Activation |
 | --- | --- | --- | --- | --- | --- | --- |
-| Reviewed neutral feed | Strict version-1 JSON | Rich structured title metadata | Typed canonical resolution | Revisioned by track | Explicit releasedAt | Administrator source registration required |
+| Reviewed neutral feed | Strict version-1 JSON | Rich structured title metadata | Typed canonical resolution | Revisioned by track | Explicit `releasedAt` or reviewed primary calendar dates | Administrator source registration required |
 | Wikidata CC0 | Explicit-item live Action API fetch | Selected supported anime-work labels/native names/aliases, genres, year and non-conflicting episode totals | Unsupported | Unsupported | Unsupported | No scheduled job or database source enabled |
 | TVmaze CC BY-SA 4.0 | Explicit reviewed show/season HTTPS fetch and opt-in durable jobs | Adapted season label and explicit premiere year; unknown totals/status | Unsupported | Regular season-local UNKNOWN-track airstamps | Unsupported; never inferred | Source approval, anime-season review flag and attribution required; idle by default |
 | Jikan v4 | Offline full-anime and episode-page converters | Typed/localized and legacy names, aliases, synopsis, media/status/year/quarter, nullable totals, separate genres/themes/demographics plus legacy tags/studios | Anime-only supported relations; manga/adaptation edges excluded | Aired timestamps as UNKNOWN-track schedules | Unsupported; never inferred | Network collection disabled pending source-use approval |
@@ -36,6 +36,14 @@ No network client, retries, cache, periodic job, source activation or public pub
 Record approval scope, policy URL/review date, required attribution, permitted fields, cache/retention/deletion terms and quotas before enabling any source. Current data_sources.enabled plus policy_url is an administrator-controlled gate; it is not an automated license check. Comprehensive collection, availability verification, region/language semantics and broader provider health telemetry remain pending; bounded scheduling for the two supported network adapters is implemented.
 
 The [availability source evaluation](AVAILABILITY_SOURCES.md) records Iran as the pilot market for the deferred where-to-watch feature. Movie of the Night omits Iran from its published coverage. Namava and Filimo are local candidates for an authorized feed or a manually reviewed pilot.
+
+## Manually reviewed release evidence
+
+Use an official broadcaster or distributor release record for the exact title, season, or episodes. Crunchyroll's published announcements are a candidate for individual review. An announcement of a future release is schedule evidence. A confirmation needs a source that records the release as having occurred. TVmaze airstamps remain schedule evidence. [TVmaze adapter scope](TVMAZE.md)
+
+The offline pilot used CD PROJEKT's annual report, which records that the original ten-episode Cyberpunk: Edgerunners series was released on Netflix on September 13, 2022. The report supplies a calendar day for the batch. The exact time, territory, and track remain unknown. The file-only preview yielded ten date entries and zero timed events. The preview used synthetic catalog identifiers. [CD PROJEKT report, page 30](https://www.cdprojekt.com/en/wp-content/uploads-en/2023/03/management-board-report-on-cd-projekt-group-activities-in-2022-1.pdf#page=30)
+
+Before importing real calendar dates, verify the exact mapped work and episode scope, who supplies the complete primary observation, and permission to retain and display the facts and citation. The schedules-only path handles timed episode records. A contributor with a separate episode-source mapping currently needs the approved primary observation to carry the dates. Source approval for catalog use and a real import are still pending. [Calendar date feed contract](CATALOG_FEEDS.md#date-only-episode-release-evidence) · [Secondary episode scope](CATALOG_SCHEDULE_AUTHORITY.md)
 
 ## Wikidata CC0 factual metadata
 

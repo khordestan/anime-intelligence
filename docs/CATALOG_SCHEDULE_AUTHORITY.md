@@ -15,7 +15,7 @@ go run ./cmd/catalog-import -input=/path/to/reviewed.json -schedules-only -previ
 go run ./cmd/catalog-import -input=/path/to/reviewed.json -schedules-only
 ```
 
-The feed remains strictly validated, including ignored metadata fields. The metadata archive flag cannot be combined with schedules-only mode. Episode schedule revisions, explicit confirmations, release-event deduplication, per-title observation and source high-water mark commit together. A preview rolls all of them back. No raw or ignored metadata payload is archived.
+The feed remains strictly validated, including ignored metadata fields. The metadata archive flag cannot be combined with schedules-only mode. Episode schedule revisions, explicit confirmations, release-event deduplication, per-title observation and source high-water mark commit together. A preview rolls all of them back. No raw or ignored metadata payload is archived. The mode reads timing from `episodes`. Calendar confirmations in `confirmedEpisodeDates` belong to a primary observation. [Calendar date feed contract](CATALOG_FEEDS.md#date-only-episode-release-evidence)
 
 The first schedules-only observation establishes each canonical title's baseline and suppresses historical confirmations, even when that provider has already observed another title. Later confirmations compare that title's own prior scoped observation. Unrelated partial updates cannot hide a new confirmation. Missing confirmations never retract an established release; timestamp corrections do not duplicate events. This mode does not turn predictions into confirmed availability: only explicit releasedAt facts can generate release events. The TVmaze adapter always supplies unconfirmed UNKNOWN-track schedules.
 
