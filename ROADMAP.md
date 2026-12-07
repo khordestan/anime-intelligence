@@ -245,6 +245,7 @@ Regional streaming offers and the where-to-watch feature are deferred beyond pre
 - [x] Two-title catalog comparison with sourced numeric explanations
 - [x] Shared OpenAPI response schemas for deterministic and assisted catalog evidence
 - [x] Analyst evidence for confirmed release observations and upcoming predictions with per-track attribution
+- [x] Analyst evidence for confirmed calendar dates with source links and episode-only scoping
 - [x] Analyst evidence for direct attributed prequel and sequel links
 - [x] Analyst evidence for reviewed staff names and roles with primary source attribution
 - [x] Analyst evidence for sourced season and split-part numbers, distinct from airing quarter

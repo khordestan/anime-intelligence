@@ -17,16 +17,17 @@ import (
 )
 
 type catalogAnalysisFact struct {
-	Field           string                        `json:"field"`
-	Values          []string                      `json:"values"`
-	Provider        string                        `json:"provider,omitempty"`
-	ObservedAt      *time.Time                    `json:"observedAt,omitempty"`
-	Truncated       bool                          `json:"truncated,omitempty"`
-	EpisodeFacts    []analysisEpisodeFact         `json:"episodeFacts,omitempty"`
-	ContinuityFacts []analysisContinuityFact      `json:"continuityFacts,omitempty"`
-	StaffCredits    []store.CatalogCredit         `json:"staffCredits,omitempty"`
-	Installment     *analysisInstallment          `json:"installment,omitempty"`
-	CuratedFeatures []store.CuratedCatalogFeature `json:"curatedFeatures,omitempty"`
+	Field                 string                              `json:"field"`
+	Values                []string                            `json:"values"`
+	Provider              string                              `json:"provider,omitempty"`
+	ObservedAt            *time.Time                          `json:"observedAt,omitempty"`
+	Truncated             bool                                `json:"truncated,omitempty"`
+	ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
+	EpisodeFacts          []analysisEpisodeFact               `json:"episodeFacts,omitempty"`
+	ContinuityFacts       []analysisContinuityFact            `json:"continuityFacts,omitempty"`
+	StaffCredits          []store.CatalogCredit               `json:"staffCredits,omitempty"`
+	Installment           *analysisInstallment                `json:"installment,omitempty"`
+	CuratedFeatures       []store.CuratedCatalogFeature       `json:"curatedFeatures,omitempty"`
 }
 
 type analysisInstallment struct {
@@ -442,6 +443,11 @@ func projectAnalysisFact(details store.CatalogDetails, field string, asOf time.T
 		return fact
 	case "confirmedReleases", "upcomingSchedule":
 		fact.EpisodeFacts, fact.Truncated = analysisEpisodeFacts(details.Episodes, field == "confirmedReleases", asOf, scope)
+		if field == "confirmedReleases" && scope.Track == "" {
+			var datesTruncated bool
+			fact.ConfirmedEpisodeDates, datesTruncated = analysisEpisodeDates(details.ConfirmedEpisodeDates, asOf, scope.EpisodeNumber)
+			fact.Truncated = fact.Truncated || datesTruncated
+		}
 		return fact
 	}
 	if len(fact.Values) == 0 {
@@ -460,6 +466,24 @@ func projectAnalysisFact(details store.CatalogDetails, field string, asOf time.T
 		}
 	}
 	return fact
+}
+
+func analysisEpisodeDates(dates []store.CatalogConfirmedEpisodeDate, asOf time.Time, episodeNumber *int) ([]store.CatalogConfirmedEpisodeDate, bool) {
+	var facts []store.CatalogConfirmedEpisodeDate
+	day := asOf.UTC().Format(time.DateOnly)
+	for _, item := range dates {
+		if item.Date <= day && (episodeNumber == nil || item.Number == *episodeNumber) {
+			facts = append(facts, item)
+		}
+	}
+	slices.SortFunc(facts, func(a, b store.CatalogConfirmedEpisodeDate) int {
+		if order := cmp.Compare(b.Date, a.Date); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.Number, b.Number)
+	})
+	const maxFacts = 20
+	return facts[:min(len(facts), maxFacts)], len(facts) > maxFacts
 }
 
 func analysisEpisodeFacts(episodes []store.CatalogEpisode, confirmed bool, asOf time.Time, scope analysisReleaseScope) ([]analysisEpisodeFact, bool) {
