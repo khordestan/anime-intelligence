@@ -35,6 +35,7 @@ func run() error {
 	policyPath := flag.String("quality-policy", "", "optional offline field quality policy JSON file")
 	coverage := flag.Bool("coverage", false, "report aggregate field and schedule presence for the snapshot")
 	changes := flag.Bool("schedule-changes", false, "preview schedule moves between the supplied snapshots")
+	dateChanges := flag.Bool("confirmed-date-changes", false, "preview added, corrected or removed calendar date evidence")
 	flag.Parse()
 	if *reviewDiscrepancies && *referencePath == "" {
 		return errReviewReference
@@ -89,6 +90,14 @@ func run() error {
 		}
 		scheduleChanges = &moves
 	}
+	var confirmedDateChanges *[]feed.ConfirmedEpisodeDateChange
+	if *dateChanges {
+		dates, err := feed.ConfirmedEpisodeDateChanges(previous, next, now)
+		if err != nil {
+			return err
+		}
+		confirmedDateChanges = &dates
+	}
 	var quality *feed.QualityReport
 	if *policyPath != "" {
 		policyFile, err := os.Open(*policyPath)
@@ -107,14 +116,15 @@ func run() error {
 		quality = &qualityResult
 	}
 	if err := json.NewEncoder(os.Stdout).Encode(struct {
-		Titles          int                       `json:"titles"`
-		Events          []feed.Event              `json:"events"`
-		Coverage        *feed.SnapshotCoverage    `json:"coverage,omitempty"`
-		ScheduleChanges *[]feed.ScheduleChange    `json:"scheduleChanges,omitempty"`
-		Accuracy        *feed.FieldAccuracy       `json:"accuracy,omitempty"`
-		AccuracyReview  *feed.FieldAccuracyReview `json:"accuracyReview,omitempty"`
-		Quality         *feed.QualityReport       `json:"quality,omitempty"`
-	}{len(next.Titles), events, report, scheduleChanges, accuracy, review, quality}); err != nil {
+		Titles               int                                `json:"titles"`
+		Events               []feed.Event                       `json:"events"`
+		Coverage             *feed.SnapshotCoverage             `json:"coverage,omitempty"`
+		ScheduleChanges      *[]feed.ScheduleChange             `json:"scheduleChanges,omitempty"`
+		ConfirmedDateChanges *[]feed.ConfirmedEpisodeDateChange `json:"confirmedDateChanges,omitempty"`
+		Accuracy             *feed.FieldAccuracy                `json:"accuracy,omitempty"`
+		AccuracyReview       *feed.FieldAccuracyReview          `json:"accuracyReview,omitempty"`
+		Quality              *feed.QualityReport                `json:"quality,omitempty"`
+	}{len(next.Titles), events, report, scheduleChanges, confirmedDateChanges, accuracy, review, quality}); err != nil {
 		return err
 	}
 	if quality != nil && !quality.Passed {
