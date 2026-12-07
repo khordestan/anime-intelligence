@@ -40,6 +40,8 @@ type Result struct {
 	ScheduleChangeEvents int `json:"scheduleChangeEvents,omitempty"`
 	ReleaseEvents int `json:"releaseEvents"`
 	UnresolvedRelations int `json:"unresolvedRelations"`
+	ConfirmedEpisodeDateRows int `json:"confirmedEpisodeDateRows,omitempty"`
+	SkippedConfirmedEpisodeDateRows int `json:"skippedConfirmedEpisodeDateRows,omitempty"`
 }
 
 // Import commits the high-water mark, canonical records, provenance, relations,
@@ -117,6 +119,7 @@ func applyTx(ctx context.Context,tx pgx.Tx,s feed.Snapshot,options ImportOptions
   if err!=nil{return out,err}
 		if _,err=tx.Exec(ctx,`INSERT INTO catalog_metadata(anime_id,source_id,observed_at,payload) VALUES($1,$2,$3,$4)
 ON CONFLICT(anime_id) DO UPDATE SET observed_at=excluded.observed_at,payload=excluded.payload`,id,source,s.ObservedAt,payload);err!=nil {return out,err}
+		out.ConfirmedEpisodeDateRows += len(effective.ConfirmedEpisodeDates)
 		if _,err=tx.Exec(ctx,`UPDATE anime SET canonical_title=$2,native_title=NULLIF($3,''),synopsis=NULLIF($4,''),media_type=$5,status=$6,release_year=NULLIF($7,0),season_name=NULLIF($8,''),episode_count=$9,updated_at=now() WHERE id=$1`,
 			id,effective.Title,effective.NativeTitle,effective.Synopsis,effective.MediaType,effective.Status,effective.ReleaseYear,effective.Season,effective.EpisodeCount);err!=nil {return out,err}
 		if !previous.IsZero() && title.Status=="ANNOUNCED" && (!known || priorStatus=="UNKNOWN") {

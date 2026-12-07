@@ -29,6 +29,10 @@ func TestCatalogDetailsPublicAndConsistent(t *testing.T) {
 		{ExternalID: "one", Title: "Synthetic Details One", Season: "SPRING", SeasonNumber: 2, PartNumber: 1, MediaType: "TV", Status: "RELEASING", Synonyms: []string{"Synthetic Alias"}, Genres: []string{"Adventure"}, Tags: []string{"Space"}, Themes: []string{"Synthetic theme"}, Demographics: []string{"Synthetic demographic"}, Studios: []string{"Synthetic Studio"}, StaffCredits: []feed.Credit{{Name: "Synthetic Director", Role: "Director"}}, CharacterCredits: []feed.Credit{{Name: "Synthetic Hidden Character", Role: "Supporting"}}, Relations: []feed.Relation{{ExternalID: "two", Type: "SEQUEL"}}, Episodes: []feed.Episode{{Number: 1, Track: "SUB", ScheduledAt: &now}}, ConfirmedEpisodeDates: []feed.ConfirmedEpisodeDate{{Number: 2, Date: date, Reference: reference}}},
 		{ExternalID: "two", Title: "Synthetic Details Two", MediaType: "TV", Status: "ANNOUNCED"},
 	}}
+	preview, err := catalogsync.ImportWithOptions(ctx, owner, s, now, catalogsync.ImportOptions{Preview: true})
+	if err != nil || !preview.Preview || preview.ConfirmedEpisodeDateRows != 1 || preview.ReleaseEvents != 0 {
+		t.Fatalf("primary calendar date preview: %+v %v", preview, err)
+	}
 	if _, err := catalogsync.Import(ctx, owner, s, now); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +40,13 @@ func TestCatalogDetailsPublicAndConsistent(t *testing.T) {
 	s.ObservedAt = now.Add(time.Second)
 	s.Titles[0].ConfirmedEpisodeDates = append(s.Titles[0].ConfirmedEpisodeDates,
 		feed.ConfirmedEpisodeDate{Number: 3, Date: date, Reference: reference})
-	if result, err := catalogsync.Import(ctx, owner, s, s.ObservedAt); err != nil || result.ReleaseEvents != 0 || result.ScheduleRevisions != 0 {
+	preview, err = catalogsync.ImportWithOptions(ctx, owner, s, s.ObservedAt, catalogsync.ImportOptions{Preview: true, SchedulesOnly: true})
+	if err != nil || !preview.Preview || !preview.SchedulesOnly || preview.ConfirmedEpisodeDateRows != 0 ||
+		preview.SkippedConfirmedEpisodeDateRows != 2 || preview.ReleaseEvents != 0 || preview.ScheduleRevisions != 0 {
+		t.Fatalf("schedules-only calendar date preview: %+v %v", preview, err)
+	}
+	if result, err := catalogsync.Import(ctx, owner, s, s.ObservedAt); err != nil || result.ConfirmedEpisodeDateRows != 2 ||
+		result.SkippedConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.ScheduleRevisions != 0 {
 		t.Fatalf("date-only refresh produced timing events: %+v %v", result, err)
 	}
 
