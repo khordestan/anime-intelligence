@@ -32,16 +32,17 @@ func (r *Repository) CatalogDetails(ctx context.Context, id string) (store.Catal
 	}
 	if len(payload) > 0 {
 		var metadata struct {
-			SeasonNumber     int32                 `json:"seasonNumber"`
-			PartNumber       int32                 `json:"partNumber"`
-			Synonyms         []string              `json:"synonyms"`
-			Genres           []string              `json:"genres"`
-			Tags             []string              `json:"tags"`
-			Themes           []string              `json:"themes"`
-			Demographics     []string              `json:"demographics"`
-			Studios          []string              `json:"studios"`
-			StaffCredits     []store.CatalogCredit `json:"staffCredits"`
-			CharacterCredits []json.RawMessage     `json:"characterCredits"`
+			SeasonNumber          int32                               `json:"seasonNumber"`
+			PartNumber            int32                               `json:"partNumber"`
+			Synonyms              []string                            `json:"synonyms"`
+			Genres                []string                            `json:"genres"`
+			Tags                  []string                            `json:"tags"`
+			Themes                []string                            `json:"themes"`
+			Demographics          []string                            `json:"demographics"`
+			Studios               []string                            `json:"studios"`
+			StaffCredits          []store.CatalogCredit               `json:"staffCredits"`
+			CharacterCredits      []json.RawMessage                   `json:"characterCredits"`
+			ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates"`
 		}
 		if err = json.Unmarshal(payload, &metadata); err != nil {
 			return out, false, err
@@ -71,6 +72,7 @@ func (r *Repository) CatalogDetails(ctx context.Context, id string) (store.Catal
 			out.Studios = metadata.Studios
 		}
 		out.StaffCredits = metadata.StaffCredits
+		out.ConfirmedEpisodeDates = metadata.ConfirmedEpisodeDates
 		out.HasCharacterCredits = len(metadata.CharacterCredits) > 0
 	}
 	sources, err := tx.Query(ctx, `SELECT c.field,c.mode,c.revision,COALESCE(s.provider_key,''),c.observed_at

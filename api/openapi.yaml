@@ -2038,6 +2038,17 @@ components:
               title: { type: string }
               mediaType: { type: string }
               status: { type: string }
+        confirmedEpisodeDates:
+          type: array
+          description: Date-only release evidence from the primary catalog observation. The source supplies a calendar date with unknown release time and track.
+          maxItems: 1000
+          items:
+            type: object
+            required: [number, date, reference]
+            properties:
+              number: { type: integer, minimum: 1 }
+              date: { type: string, format: date }
+              reference: { type: string, format: uri }
         episodes:
           type: array
           items:
