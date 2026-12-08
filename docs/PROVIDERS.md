@@ -7,9 +7,24 @@ Initial review 2026-11-15; TVmaze review added 2026-11-17 against primary source
 | Reviewed neutral feed | Strict version-1 JSON | Rich structured title metadata | Typed canonical resolution | Revisioned by track | Explicit `releasedAt` or reviewed primary calendar dates | Administrator source registration required |
 | Wikidata CC0 | Explicit-item live Action API fetch | Selected supported anime-work labels/native names/aliases, genres, year and non-conflicting episode totals | Unsupported | Unsupported | Unsupported | No scheduled job or database source enabled |
 | TVmaze CC BY-SA 4.0 | Explicit reviewed show/season HTTPS fetch and opt-in durable jobs | Adapted season label and explicit premiere year; unknown totals/status | Unsupported | Regular season-local UNKNOWN-track airstamps | Unsupported; never inferred | Source approval, anime-season review flag and attribution required; idle by default |
+| Media Arts Database (MADB) | One checksum-pinned offline regular-series ZIP and up to 20 exact collection IDs | Labels and unambiguous years for offline review only | Unsupported | Unsupported | Unsupported | No live provider, registration or import approval |
 | Shoboi Calendar | Offline reviewed XML or explicit one-shot lookup | Not imported | Unsupported | Single reviewed Japanese channel and installment; UNKNOWN-track predictions | Unsupported; never inferred | No scheduled worker or active source |
 | Jikan v4 | Offline full-anime and episode-page converters | Typed/localized and legacy names, aliases, synopsis, media/status/year/quarter, nullable totals, separate genres/themes/demographics plus legacy tags/studios | Anime-only supported relations; manga/adaptation edges excluded | Aired timestamps as UNKNOWN-track schedules | Unsupported; never inferred | Network collection disabled pending source-use approval |
 | AniList | None | Not ingested | Not ingested | Not ingested | Not ingested | Excluded under current tracker/collection restrictions |
+
+
+## Media Arts Database (MADB) offline title projection
+
+Use the manually obtained [MADB 1.2.22 release](https://github.com/mediaarts-db/dataset/releases/tag/1.2.22) file named `metadata207_json.zip`. The command accepts only that ZIP's published SHA-256 digest, reads the bounded archive without extraction, and selects at most 20 exact `C` collection IDs. It fails without a partial result if an ID is absent, repeated or not a compatible collection. Provide the actual review observation time, not a fictional freshness timestamp.
+
+```sh
+go run ./cmd/catalog-convert-madb -input=/path/to/metadata207_json.zip \
+  -ids=C16209,C440816 -observed-at=2026-12-08T21:40:00Z
+```
+
+The neutral JSON is a candidate for `catalog-check`, not a reviewed import. It contains selected title labels and the year only when the present date fields are valid full dates that agree on year. Television archive classification is not sufficient to distinguish standalone specials, so media type and status remain unknown. Reported totals, dates and times, season/part bindings, prose, credits, artwork and all release records are deliberately not projected. See the [independent episode-scope cases](CATALOG_METRICS.md#historical-episode-scope-and-broadcast-midnight-review). The command has no network or database client, and no catalog provider, cron job, or release path is activated.
+
+Source: Media Arts Database dataset [version 1.2.22](https://github.com/mediaarts-db/dataset/releases/tag/1.2.22), provided by the Media Arts Database. It is freely reusable under [the publisher's dataset notice, §1.2](https://github.com/mediaarts-db/dataset/blob/1.2.22/README.md). This project selects and projects factual labels and years; the archive itself is not redistributed here.
 
 ## Jikan
 
