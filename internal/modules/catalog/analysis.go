@@ -353,7 +353,7 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 	asksNativeTitle := strings.Contains(phrase, " original language title ")
 	asksQuarter := tokens["quarter"]
 	asksEpisodeCount := tokens["count"] || tokens["total"] || strings.Contains(phrase, " how many episodes ")
-	asksConfirmedDate := (tokens["confirmed"] && (tokens["date"] || tokens["day"])) ||
+	asksConfirmedDate := (tokens["confirmed"] && (tokens["date"] || tokens["dates"] || tokens["day"] || tokens["days"])) ||
 		(tokens["day"] && (strings.Contains(phrase, " come out ") || strings.Contains(phrase, " came out ") || tokens["released"]))
 	asksPrice := tokens["price"] || tokens["pricing"] || (tokens["cost"] && tokens["rent"])
 	asksEpisodeOpinion := (tokens["best"] && tokens["ending"]) || strings.Contains(phrase, " most heartbreaking ")
@@ -374,7 +374,7 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 			tokens["released"] = true
 		}
 		if strings.Contains(phrase, " air date ") || strings.Contains(phrase, " air dates ") ||
-			(future && (availability || tokens["release"])) {
+			(future && (availability || tokens["release"] || tokens["air"] || tokens["airing"])) {
 			tokens["airdate"] = true
 		}
 	}
