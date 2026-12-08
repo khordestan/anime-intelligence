@@ -435,6 +435,9 @@ func TestAnalysisSelectsExplicitRequestsInContext(t *testing.T) {
 		topics   string
 	}{
 		{question: "Which kind of anime is this and what year did it start?", topics: "mediaType,releaseYear"},
+		{question: "Is this a feature film or an OVA?", topics: "mediaType"},
+		{question: "Which reviewed features does this feature film have?", topics: "mediaType,curatedFeatures"},
+		{question: "Which direct follow-ups are recorded?", topics: "continuity"},
 		{question: "Can you find the original language title of this film?", topics: "nativeTitle"},
 		{question: "What studio animated the movie?", topics: "studios"},
 		{question: "What format and studio are recorded?", topics: "mediaType,studios"},
