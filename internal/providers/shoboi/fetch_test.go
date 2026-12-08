@@ -163,3 +163,18 @@ func TestFetchReviewRejectsUnreviewedAndUnusableLookups(t *testing.T) {
 		t.Fatalf("incautious redirect handling: calls=%d err=%v", calls, err)
 	}
 }
+
+func TestLookupDurationCannotOverflow(t *testing.T) {
+	const maxDuration = time.Duration(1<<63 - 1)
+	now := observed
+	if got := cooldown("18446744073709551615", now); !got.Equal(now.Add(maxDuration)) {
+		t.Fatalf("oversized Retry-After wrapped or shortened: %s", got)
+	}
+	h := http.Header{"Cache-Control": {"max-age=300"}, "Age": {"18446744073709551615"}}
+	if got := cacheUntil(h, now); !got.Before(now) {
+		t.Fatalf("oversized Age made the response fresh: %s", got)
+	}
+	if got := seconds(uint64(maxDuration / time.Second)); got != maxDuration.Truncate(time.Second) {
+		t.Fatalf("largest whole-second duration is invalid: %s", got)
+	}
+}

@@ -206,7 +206,11 @@ func cooldown(value string, now time.Time) time.Time {
 }
 
 func seconds(n uint64) time.Duration {
-	return time.Duration(min(n, uint64((1<<63-1)/time.Second))) * time.Second
+	const maxDuration = time.Duration(1<<63 - 1)
+	if n > uint64(maxDuration/time.Second) {
+		return maxDuration
+	}
+	return time.Duration(n) * time.Second
 }
 
 func cacheUntil(header http.Header, now time.Time) time.Time {
