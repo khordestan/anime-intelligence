@@ -52,7 +52,7 @@ func TestApprovedDateLifecycle(t *testing.T) {
 	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url) SELECT p,p,true,'https://example.test/policy' FROM unnest(ARRAY['primary-proof','secondary-a','secondary-b']) p`)
 	now := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
 	total := 10
-	primary := feed.Snapshot{Version: 1, ObservedAt: now, Provider: "primary-proof", Titles: []feed.Title{{ExternalID: "season", Title: "Synthetic season", MediaType: "ONA", Status: "FINISHED", EpisodeCount: &total}}}
+	primary := feed.Snapshot{Version: 1, ObservedAt: now, Provider: "primary-proof", Titles: []feed.Title{{ExternalID: "season", Title: "Synthetic season", SeasonNumber: 3, PartNumber: 1, MediaType: "ONA", Status: "FINISHED", EpisodeCount: &total}}}
 	if _, err = catalogsync.Import(ctx, owner, primary, now); err != nil {
 		t.Fatal(err)
 	}
@@ -129,10 +129,31 @@ func TestApprovedDateLifecycle(t *testing.T) {
 		}
 	}
 	const day = "2022-09-13"
+	t.Run("contradictory installment", func(t *testing.T) {
+		const ref = "https://example.test/split-proof"
+		for _, scope := range []struct{ season, part int32 }{{3, 2}, {4, 1}} {
+			proposal := feed.Snapshot{Version: 1, ObservedAt: now, Provider: "secondary-a", Titles: []feed.Title{{ExternalID: "season", Title: "Ignored", SeasonNumber: scope.season, PartNumber: scope.part, Status: "UNKNOWN", MediaType: "UNKNOWN", ConfirmedEpisodeDates: []feed.ConfirmedEpisodeDate{{Number: 1, Date: day, Reference: ref}}}}}
+			if review, err := catalogsync.ReviewSecondaryDates(ctx, reviewer, proposal, now, id, ref); !errors.Is(err, catalogsync.ErrConflict) || len(review.Comparisons) != 0 {
+				t.Errorf("review: %+v %v", review, err)
+			}
+			if decision, err := catalogsync.PrepareSecondaryDate(ctx, reviewer, proposal, now, id, ref); !errors.Is(err, catalogsync.ErrConflict) || decision.Receipt != "" {
+				t.Errorf("prepare: %+v %v", decision, err)
+			}
+		}
+		var count int
+		if err := owner.QueryRow(ctx, "SELECT count(*) FROM secondary_episode_date_reviews").Scan(&count); err != nil || count != 0 {
+			t.Errorf("persisted receipts: %d %v", count, err)
+		}
+		check("", "", "")
+	})
 	prepare := func(provider, date string) string {
 		t.Helper()
 		ref := "https://example.test/" + provider
 		proposal := feed.Snapshot{Version: 1, ObservedAt: now, Provider: provider, Titles: []feed.Title{{ExternalID: "season", Title: "Ignored", Status: "UNKNOWN", MediaType: "UNKNOWN", ConfirmedEpisodeDates: []feed.ConfirmedEpisodeDate{{Number: 3, Date: date, Reference: ref}}}}}
+		if provider == "secondary-a" {
+			proposal.Titles[0].SeasonNumber = 3
+			proposal.Titles[0].PartNumber = 1
+		}
 		out, err := catalogsync.PrepareSecondaryDate(ctx, reviewer, proposal, now, id, ref)
 		if err != nil || out.Receipt == "" || out.Review == nil {
 			t.Fatal(out, err)
