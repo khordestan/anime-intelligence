@@ -6,6 +6,9 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
   const title = "Synthetic evidence";
   const secondID = "10000000-0000-4000-8000-000000000002";
   const secondTitle = "Synthetic comparison";
+  const retryQuestion = "Was the selected episode already released?";
+  let failedModelCalls = 0;
+  let catalogRetries = 0;
   await page.route("**/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -32,6 +35,25 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
         anime: { id, title, episodeCountKnown: true, synopsis: "Synthetic spoiler" },
         genres: [], studios: [], tags: [], synonyms: [], relations: [], episodes: [],
       });
+    }
+    if (assisted && request.method() === "POST" && path.startsWith("/analysis/catalog") &&
+      request.postDataJSON().question === retryQuestion) {
+      if (path === "/analysis/catalog/assisted") {
+        failedModelCalls++;
+        expect(request.postDataJSON()).toEqual({
+          question: retryQuestion, animeIds: [id, secondID],
+          releaseScope: { episodeNumber: 2, track: failedModelCalls === 1 ? "DUB" : "SUB" },
+        });
+        return reply({ error: "analysis_unavailable" }, 503);
+      }
+      catalogRetries++;
+      expect(request.postDataJSON()).toEqual({
+        question: retryQuestion, animeIds: [id, secondID], releaseScope: { episodeNumber: 2, track: "SUB" },
+      });
+      return reply({ engine: "catalog-facts-v1", topicMatched: true, items: [
+        { animeId: id, title, evidence: [{ field: "confirmedReleases", values: [] }] },
+        { animeId: secondID, title: secondTitle, evidence: [{ field: "confirmedReleases", values: [] }] },
+      ] });
     }
     if (path === "/analysis/catalog" && request.postDataJSON().topics) {
       expect(request.postDataJSON()).toEqual({ topics: ["episodeCount"], animeIds: [id] });
@@ -188,6 +210,33 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
     await expect(evidence.getByText("Shared genres", { exact: true }).locator("..")).toContainText("Adventure");
     await page.getByRole("button", { name: "Remove comparison" }).click();
     await expect(evidence).toHaveCount(0);
+  }
+  if (assisted) {
+    await page.getByText("Compare with another title", { exact: true }).click();
+    await page.getByLabel("Find a comparison title").fill("Synthetic");
+    await page.getByRole("button", { name: "Search titles", exact: true }).click();
+    await page.getByRole("button", { name: secondTitle, exact: true }).click();
+    await page.getByText("Narrow to release evidence", { exact: true }).click();
+    await page.getByLabel("Episode number", { exact: true }).fill("2");
+    const track = page.getByRole("combobox", { name: "Release track", exact: true });
+    const retry = page.getByRole("button", { name: "Retry without AI" });
+    await track.selectOption("DUB");
+    await page.getByLabel("Question about these titles").fill(retryQuestion);
+    await page.getByRole("button", { name: "Show evidence" }).click();
+    await expect(retry).toBeVisible();
+    expect(catalogRetries).toBe(0);
+    await track.selectOption("SUB");
+    await expect(retry).toHaveCount(0);
+    await page.getByRole("button", { name: "Show evidence" }).click();
+    await expect(retry).toBeVisible();
+    expect(catalogRetries).toBe(0);
+    await retry.click();
+    await expect(evidence.getByText("Retried without AI", { exact: true })).toBeVisible();
+    await expect(evidence.getByText("Release evidence for episode 2 · SUB", { exact: true })).toBeVisible();
+    await expect(evidence.getByRole("heading", { name: secondTitle, exact: true })).toBeVisible();
+    expect(failedModelCalls).toBe(2);
+    expect(catalogRetries).toBe(1);
+    await page.getByRole("button", { name: "Remove comparison" }).click();
   }
   await page.getByRole("combobox", { name: "Evidence topic", exact: true }).selectOption("episodeCount");
   await expect(page.getByLabel("Question about this title")).toHaveCount(0);

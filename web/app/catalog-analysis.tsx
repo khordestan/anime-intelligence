@@ -9,6 +9,8 @@ type ContinuityFact = { animeId: string; title: string; relation: "PREQUEL" | "S
 type Fact = { field: string; values: string[]; provider?: string; observedAt?: string; truncated?: boolean; confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: { key: string; name: string; confidence: number; observedAt: string }[] };
 type Comparison = { field: "episodeCount" | "releaseYear"; difference: number; animeIds: [string, string] };
 type ReleaseScope = { episodeNumber?: number; track?: string };
+type AnalysisRequest = { body: string; releaseScope?: ReleaseScope };
+type AnalysisMode = "catalog" | "assisted" | "retry";
 type Analysis = { model?: string; comparisons?: Comparison[]; sharedEvidence?: { field: "genres" | "studios"; values: string[] }[]; topicMatched: boolean; items: { animeId: string; title: string; evidence: Fact[] }[] };
 
 const labels: Record<string, string> = {
@@ -52,9 +54,10 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
   const [searchBusy, setSearchBusy] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [assisted, setAssisted] = useState(false);
-  const [result, setResult] = useState<(Analysis & { requestedReleaseScope?: ReleaseScope }) | null>(null);
+  const [result, setResult] = useState<(Analysis & { requestedReleaseScope?: ReleaseScope; retriedWithoutAI?: boolean }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [failedAssisted, setFailedAssisted] = useState<AnalysisRequest | null>(null);
   const revision = useRef(0);
   useEffect(() => () => { revision.current++; }, []);
 
@@ -78,6 +81,32 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
 
   const releaseTopic = !topic || topic === "confirmedReleases" || topic === "upcomingSchedule";
 
+  async function loadEvidence(request: AnalysisRequest, mode: AnalysisMode) {
+    if (busy || searchBusy) return;
+    const current = ++revision.current;
+    setBusy(true);
+    setResult(null);
+    setFailed(false);
+    setFailedAssisted(null);
+    try {
+      const response = await client.request<Analysis>(mode === "assisted" ? "/analysis/catalog/assisted" : "/analysis/catalog", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: request.body,
+      });
+      if (current === revision.current) {
+        setResult({ ...response, requestedReleaseScope: request.releaseScope, retriedWithoutAI: mode === "retry" });
+      }
+    } catch {
+      if (current === revision.current) {
+        if (mode === "assisted") setFailedAssisted(request);
+        else setFailed(true);
+      }
+    } finally {
+      if (current === revision.current) setBusy(false);
+    }
+  }
+
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || searchBusy || (!topic && !question.trim())) return;
@@ -85,26 +114,12 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
       episodeNumber: episodeNumber ? Number(episodeNumber) : undefined,
       track: track || undefined,
     } : undefined;
-    const current = ++revision.current;
-    setBusy(true);
-    setResult(null);
-    setFailed(false);
-    try {
-      const response = await client.request<Analysis>(!topic && assistedAvailable && assisted ? "/analysis/catalog/assisted" : "/analysis/catalog", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(topic ? { topics: [topic] } : { question: question.trim() }),
-          animeIds: comparison ? [animeID, comparison.id] : [animeID],
-          releaseScope,
-        }),
-      });
-      if (current === revision.current) setResult({ ...response, requestedReleaseScope: releaseScope });
-    } catch {
-      if (current === revision.current) setFailed(true);
-    } finally {
-      if (current === revision.current) setBusy(false);
-    }
+    const body = JSON.stringify({
+      ...(topic ? { topics: [topic] } : { question: question.trim() }),
+      animeIds: comparison ? [animeID, comparison.id] : [animeID],
+      releaseScope,
+    });
+    await loadEvidence({ body, releaseScope }, !topic && assistedAvailable && assisted ? "assisted" : "catalog");
   }
 
   return (
@@ -116,7 +131,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
           <p className="mt-2">
             Comparing with {comparison.title}{" "}
             <button type="button" disabled={busy} className="underline"
-              onClick={() => { setComparison(null); setResult(null); }}>Remove comparison</button>
+              onClick={() => { setComparison(null); setResult(null); setFailedAssisted(null); }}>Remove comparison</button>
           </p>
         ) : (
           <>
@@ -136,7 +151,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
             {candidates !== null && candidates.length > 0 && <ul className="mt-2 space-y-1">
               {candidates.map(item => <li key={item.id}>
                 <button type="button" disabled={busy || searchBusy} className="underline"
-                  onClick={() => { setComparison(item); setCandidates(null); setResult(null); }}>
+                  onClick={() => { setComparison(item); setCandidates(null); setResult(null); setFailedAssisted(null); }}>
                   {item.title}{item.releaseYear ? " · " + item.releaseYear : ""}
                 </button>
               </li>)}
@@ -152,6 +167,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
             setTopic(selected);
             setResult(null);
             setFailed(false);
+            setFailedAssisted(null);
             if (selected) setAssisted(false);
             if (selected && selected !== "confirmedReleases" && selected !== "upcomingSchedule") {
               setEpisodeNumber("");
@@ -164,7 +180,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
         </label>
         {!topic && <label className="block">
           {comparison ? "Question about these titles" : "Question about this title"}
-          <input value={question} maxLength={400} onChange={event => setQuestion(event.target.value)}
+          <input value={question} maxLength={400} onChange={event => { setQuestion(event.target.value); setFailedAssisted(null); }}
             placeholder="How many episodes?" disabled={busy}
             className="mt-1 block w-full rounded-lg border border-white/10 bg-slate-950 p-2" />
         </label>}
@@ -176,12 +192,12 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
             <label>
               Episode number
               <input disabled={busy} type="number" min={1} max={100000} step={1} value={episodeNumber}
-                onChange={event => setEpisodeNumber(event.target.value)}
+                onChange={event => { setEpisodeNumber(event.target.value); setFailedAssisted(null); }}
                 className="mt-1 block rounded-lg border border-white/10 bg-slate-950 p-2" />
             </label>
             <label>
               Release track
-              <select disabled={busy} value={track} onChange={event => setTrack(event.target.value)}
+              <select disabled={busy} value={track} onChange={event => { setTrack(event.target.value); setFailedAssisted(null); }}
                 className="mt-1 block rounded-lg border border-white/10 bg-slate-950 p-2">
                 <option value="">Any track</option>
                 {["SUB", "DUB", "RAW", "UNKNOWN"].map(value => <option key={value} value={value}>{value}</option>)}
@@ -191,13 +207,18 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
         </details>}
         {!topic && assistedAvailable && <label className="block">
           <input type="checkbox" checked={assisted} disabled={busy}
-            onChange={event => setAssisted(event.target.checked)} className="mr-2" />
+            onChange={event => { setAssisted(event.target.checked); setFailedAssisted(null); }} className="mr-2" />
           Let OpenAI select topics using your question
         </label>}
         <button type="submit" disabled={busy || searchBusy || (!topic && !question.trim())} className="underline disabled:opacity-50">
           {busy ? "Looking up facts…" : "Show evidence"}
         </button>
       </form>
+      {failedAssisted && <div className="mt-2 text-rose-200">
+        <p role="status">AI topic selection didn’t return an answer.</p>
+        <button type="button" className="underline" disabled={busy || searchBusy}
+          onClick={() => { void loadEvidence(failedAssisted, "retry"); }}>Retry without AI</button>
+      </div>}
       {failed && <p role="status" className="mt-2 text-rose-200">Could not load catalog evidence. Try again.</p>}
       {result && (
         <section aria-label="Catalog evidence" className="mt-3">
@@ -205,7 +226,9 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
             Release evidence for {result.requestedReleaseScope.episodeNumber ? "episode " + result.requestedReleaseScope.episodeNumber : "all episodes"}
             {" · "}{result.requestedReleaseScope.track ?? "Any track"}
           </p>}
-          {result.model && <p className="mb-2">Topics selected by {result.model}</p>}
+          {result.retriedWithoutAI
+            ? <p className="mb-2">Retried without AI</p>
+            : result.model && <p className="mb-2">Topics selected by {result.model}</p>}
           {!result.topicMatched && <p className="mb-2">That topic is unavailable. Here are the supported catalog facts.</p>}
           {!!result.comparisons?.length && <ul className="mb-3 space-y-1">
             {result.comparisons.map(comparison => <li key={comparison.field}>{explainComparison(comparison, result.items)}</li>)}
