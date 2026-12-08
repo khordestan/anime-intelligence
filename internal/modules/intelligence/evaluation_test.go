@@ -173,3 +173,26 @@ func TestEvaluatePersonalMatchReportsMissingJudgmentsAcrossRankings(t *testing.T
 		}
 	}
 }
+
+func TestEvaluatePersonalMatchIgnoresWithdrawnEvidenceWithAndWithoutCandidateBudget(t *testing.T) {
+	current := FeatureValue{Key: "feature", Value: 1, Confidence: 1}
+	withdrawn := FeatureValue{Key: "feature", Value: 0, Confidence: 1}
+	item := EvaluationCase{
+		ID: "withdrawn-evidence",
+		Rated: []RatedAnime{
+			{AnimeID: "training", Score: 5, Features: []FeatureValue{current}},
+			{AnimeID: "withdrawn-training", Score: 5, Features: []FeatureValue{withdrawn}},
+		},
+		Candidates: []Candidate{
+			{AnimeID: "a", Title: "A withdrawn match", Features: []FeatureValue{withdrawn}},
+			{AnimeID: "z", Title: "Z actual match", Features: []FeatureValue{current}},
+		},
+		Relevant: []string{"z"},
+	}
+	for _, cap := range []int{0, 1} {
+		r, err := EvaluatePersonalMatch(EvaluationSuite{Version: 1, CandidateLimit: cap, Cases: []EvaluationCase{item}}, 2)
+		if err != nil || r.PersonalMatch != (RankingMetrics{Recall: 1, ReciprocalRank: 1, NDCG: 1, FillRate: 0.5}) {
+			t.Fatalf("candidate cap %d: unexpected results %+v, %v", cap, r.PersonalMatch, err)
+		}
+	}
+}
