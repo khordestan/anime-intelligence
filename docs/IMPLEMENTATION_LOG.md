@@ -1220,3 +1220,12 @@ An offline editorial fixture connects publisher-supported dark fantasy, hidden i
 ## Persian episode total versus aired or remaining counts
 
 The deterministic catalog selector no longer answers explicit Persian aired or remaining episode-count questions with a title's catalog total. It can still return a separately recognized fact, and otherwise marks an unmatched response without the confusing total. Focused fixtures cover colloquial supported wording and preserve scoped confirmations and schedule predictions.
+
+## Split-installment schedule imports
+
+A reviewed Shoboi range can turn series episode 50 into local episode 1.
+Schedules-only imports now reject an exact TID mapping when either explicit
+installment number contradicts a known numeric season or part in the mapped
+catalog metadata. Preview uses the same transaction check. Missing installment
+fields retain the existing exact-mapping behavior. The disposable regression
+uses synthetic IDs and times with the [publisher numbering comparison](evidence/madb-1.2.22-episode-scope/README.md).
