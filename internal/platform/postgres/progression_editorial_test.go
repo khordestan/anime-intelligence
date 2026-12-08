@@ -1,6 +1,7 @@
 package postgres_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -26,6 +27,24 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 	const dir = "../../../docs/evidence/progression/"
 	const solo = "10000000-0000-4000-8000-000000000001"
 	const frontier = "47a42743-31f7-461d-bcc5-9b0af6cc8d56"
+	const bofuri = "66ac28af-3b0c-46c6-8193-cd21a24bcbd5"
+	const shield = "7a99a543-b460-4fd0-abb6-763df31e76a9"
+	const onePunch = "8baa0c8b-03b3-4f96-82d4-c08ed0259845"
+	const leveling = "power.leveling_system"
+	const outside = "power.leveling_outside_game"
+	const inGame = "power.leveling_in_game"
+	const overpowered = "protagonist.overpowered"
+	type editorialTitle struct {
+		id, external, name, premise string
+		features                    []string
+	}
+	titles := []editorialTitle{
+		{solo, "solo-leveling-s1", "Solo Leveling", "during dungeon hunts", []string{leveling, outside}},
+		{frontier, "shangri-la-frontier-s1", "Shangri-La Frontier", "within that game", []string{inGame, leveling}},
+		{bofuri, "bofuri-s1", "BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense.", "stat points into defense", []string{inGame, leveling}},
+		{shield, "shield-hero-s1", "The Rising of the Shield Hero", "gain levels and qualify for class upgrades", []string{outside, leveling}},
+		{onePunch, "one-punch-man-s1", "One-Punch Man", "ahead of his opponents", []string{overpowered}},
+	}
 	now := time.Now().UTC()
 	catalogFile, err := os.Open(dir + "catalog.json")
 	if err != nil {
@@ -36,10 +55,12 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Only the disposable catalog uses this local source and second title ID.
+	// Only the disposable catalog uses these local season-one mappings.
 	queueExec(t, owner, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url) VALUES($1,'Offline editorial sample',true,'https://example.test/local-sample')`, catalog.Provider)
-	queueExec(t, owner, `INSERT INTO anime(id,canonical_title) VALUES($1,'Shangri-La Frontier')`, frontier)
-	queueExec(t, owner, `INSERT INTO anime_external_ids(anime_id,provider,external_id) VALUES($1,$3,'solo-leveling-s1'),($2,$3,'shangri-la-frontier-s1')`, solo, frontier, catalog.Provider)
+	for _, title := range titles {
+		queueExec(t, owner, `INSERT INTO anime(id,canonical_title) VALUES($1,$2) ON CONFLICT(id) DO NOTHING`, title.id, title.name)
+		queueExec(t, owner, `INSERT INTO anime_external_ids(anime_id,provider,external_id) VALUES($1,$2,$3)`, title.id, catalog.Provider, title.external)
+	}
 	if _, err := catalogsync.Import(ctx, owner, catalog, now); err != nil {
 		t.Fatal(err)
 	}
@@ -52,47 +73,57 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, err := curation.Apply(ctx, owner, features, now); err != nil || result.Inserted != 4 {
+	if result, err := curation.Apply(ctx, owner, features, now); err != nil || result.Inserted != 9 {
 		t.Fatalf("feature import: %+v %v", result, err)
 	}
 
 	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
-	for _, title := range []struct{ id, name, context string }{{solo, "Solo Leveling", "during dungeon hunts"}, {frontier, "Shangri-La Frontier", "within that game"}} {
+	for _, title := range titles {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/anime/"+title.id+"/details", nil))
 		var detail store.CatalogDetails
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &detail) != nil || detail.Anime.ID != title.id || detail.Anime.Title != title.name || detail.SeasonNumber != 1 || !strings.Contains(detail.Anime.Synopsis, title.context) {
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &detail) != nil || detail.Anime.ID != title.id || detail.Anime.Title != title.name || detail.SeasonNumber != 1 || !strings.Contains(detail.Anime.Synopsis, title.premise) {
 			t.Fatalf("season details: %d %s", w.Code, w.Body)
 		}
 	}
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/analysis/catalog", strings.NewReader(`{"animeIds":["`+solo+`","`+frontier+`"],"topics":["curatedFeatures"]}`)))
-	var response struct {
-		Items []struct {
-			AnimeID  string
-			Evidence []struct {
-				Field           string
-				CuratedFeatures []store.CuratedCatalogFeature
+	// Probe the original pair and the contrast cases in comparison mode.
+	for _, pair := range [][2]editorialTitle{{titles[0], titles[1]}, {titles[2], titles[3]}, {titles[4], titles[3]}} {
+		w := httptest.NewRecorder()
+		payload, err := json.Marshal(map[string][]string{"animeIds": {pair[0].id, pair[1].id}, "topics": {"curatedFeatures"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/analysis/catalog", bytes.NewReader(payload)))
+		var response struct {
+			Items []struct {
+				AnimeID  string
+				Evidence []struct {
+					Field           string
+					CuratedFeatures []store.CuratedCatalogFeature
+				}
 			}
 		}
-	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &response) != nil || len(response.Items) != 2 {
-		t.Fatalf("comparison: %d %s", w.Code, w.Body)
-	}
-	contextKey := map[string]string{solo: "power.leveling_outside_game", frontier: "power.leveling_in_game"}
-	for _, item := range response.Items {
-		key, ok := contextKey[item.AnimeID]
-		if !ok || len(item.Evidence) != 1 || item.Evidence[0].Field != "curatedFeatures" {
-			t.Fatalf("unexpected evidence: %+v", item)
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &response) != nil || len(response.Items) != 2 {
+			t.Fatalf("comparison: %d %s", w.Code, w.Body)
 		}
-		var keys []string
-		for _, f := range item.Evidence[0].CuratedFeatures {
-			keys = append(keys, f.Key)
+		expected := map[string][]string{pair[0].id: pair[0].features, pair[1].id: pair[1].features}
+		for _, item := range response.Items {
+			want, ok := expected[item.AnimeID]
+			if !ok || len(item.Evidence) != 1 || item.Evidence[0].Field != "curatedFeatures" {
+				t.Fatalf("unexpected evidence: %+v", item)
+			}
+			var keys []string
+			for _, f := range item.Evidence[0].CuratedFeatures {
+				keys = append(keys, f.Key)
+			}
+			slices.Sort(keys)
+			want = slices.Clone(want)
+			slices.Sort(want)
+			if !slices.Equal(keys, want) {
+				t.Fatalf("unexpected features for %s: got %v want %v", item.AnimeID, keys, want)
+			}
+			delete(expected, item.AnimeID)
 		}
-		if len(keys) != 2 || !slices.Contains(keys, "power.leveling_system") || !slices.Contains(keys, key) {
-			t.Fatalf("unexpected features: %v", keys)
-		}
-		delete(contextKey, item.AnimeID)
 	}
 	session, err := db.Register(ctx, "progression-filter@example.test", "synthetic-progression-password")
 	if err != nil {
@@ -119,9 +150,10 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 		key string
 		ids []string
 	}{
-		{"power.leveling_outside_game", []string{solo}},
-		{"power.leveling_in_game", []string{frontier}},
-		{"power.leveling_system", []string{solo, frontier}},
+		{outside, []string{solo, shield}},
+		{inGame, []string{frontier, bofuri}},
+		{leveling, []string{solo, frontier, bofuri, shield}},
+		{overpowered, []string{onePunch}},
 	} {
 		req := httptest.NewRequest("GET", "/api/v1/recommendations/discovery?featureKey="+filter.key, nil)
 		req.Header.Set("Authorization", "Bearer "+session.Token)

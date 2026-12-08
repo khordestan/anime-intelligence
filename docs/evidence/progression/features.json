@@ -29,6 +29,41 @@
       "value": 1,
       "confidence": 1,
       "reference": "https://anime.shangrilafrontier.com/1st2nd/en/"
+    },
+    {
+      "animeId": "66ac28af-3b0c-46c6-8193-cd21a24bcbd5",
+      "featureKey": "power.leveling_system",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://bofuri.jp/season1/story/episode.html"
+    },
+    {
+      "animeId": "66ac28af-3b0c-46c6-8193-cd21a24bcbd5",
+      "featureKey": "power.leveling_in_game",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://bofuri.jp/season1/story/episode.html"
+    },
+    {
+      "animeId": "7a99a543-b460-4fd0-abb6-763df31e76a9",
+      "featureKey": "power.leveling_system",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://shieldhero-anime.jp/en/1st/"
+    },
+    {
+      "animeId": "7a99a543-b460-4fd0-abb6-763df31e76a9",
+      "featureKey": "power.leveling_outside_game",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://shieldhero-anime.jp/en/1st/"
+    },
+    {
+      "animeId": "8baa0c8b-03b3-4f96-82d4-c08ed0259845",
+      "featureKey": "protagonist.overpowered",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://www.viz.com/anime/tv-show/one-punch-man-video/video-unit/43"
     }
   ]
 }
