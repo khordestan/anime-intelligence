@@ -16,8 +16,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogidentity"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
@@ -95,6 +97,37 @@ func TestApprovedDateLifecycle(t *testing.T) {
 			t.Fatalf("analyst got %+v want %+v", dates, want)
 		}
 	}
+	var from, to pgtype.UUID
+	if err := from.Scan(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := to.Scan("10000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	checkImpact := func(eligible, served int64) {
+		t.Helper()
+		report, err := catalogidentity.InspectMergeImpact(ctx, owner, from, to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]int64{
+			"public.eligible_secondary_episode_dates (accepted)": eligible,
+			"public.served_secondary_episode_dates":              served,
+		}
+		for _, row := range report.References {
+			n, ok := want[row.Dependency]
+			if !ok {
+				continue
+			}
+			if row.Source != n || row.Target != 0 {
+				t.Fatalf("unexpected secondary date merge counts: %+v", row)
+			}
+			delete(want, row.Dependency)
+		}
+		if len(want) != 0 {
+			t.Fatalf("missing secondary date merge counts: %+v", want)
+		}
+	}
 	const day = "2022-09-13"
 	prepare := func(provider, date string) string {
 		t.Helper()
@@ -131,12 +164,15 @@ func TestApprovedDateLifecycle(t *testing.T) {
 		t.Fatal("duplicate pending receipt")
 	}
 	check("", "", "")
+	checkImpact(0, 0)
 	decide(a, false)
 	decide(a, false)
 	check(day, "secondary-a", "https://example.test/secondary-a")
+	checkImpact(1, 1)
 	b := prepare("secondary-b", "2022-09-14")
 	decide(b, false)
 	check("", "", "")
+	checkImpact(2, 0)
 	decide(b, true)
 	decide(b, true)
 	stale(b)
@@ -147,6 +183,7 @@ func TestApprovedDateLifecycle(t *testing.T) {
 	check("", "", "")
 	stale(a)
 	assertRejectedTransition(a, "accepted")
+	checkImpact(0, 0)
 	queueExec(t, owner, "UPDATE data_sources SET enabled=true WHERE provider_key='secondary-a'")
 	check("", "", "")
 	stale(a)
@@ -156,6 +193,7 @@ func TestApprovedDateLifecycle(t *testing.T) {
 	check(day, "secondary-a", "https://example.test/secondary-a")
 	queueExec(t, owner, "UPDATE anime_external_ids SET anime_id='10000000-0000-4000-8000-000000000001' WHERE provider='secondary-a'")
 	check("", "", "")
+	checkImpact(0, 0)
 	queueExec(t, owner, "UPDATE anime_external_ids SET anime_id=$1 WHERE provider='secondary-a'", id)
 	check("", "", "")
 	stale(a)
