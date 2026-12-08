@@ -56,3 +56,19 @@ go test -race -count=1 -v ./internal/platform/postgres -run '^TestReviewedSeason
 ```
 
 The test reads the imported details and analyst responses through the dashboard's restricted PostgreSQL API role. Discovery's **Leveling outside a game** filter lists Solo Leveling and The Rising of the Shield Hero. **In-game progression** lists Shangri-La Frontier and BOFURI. **Leveling system** lists all four; **Overpowered protagonist** lists One-Punch Man on this sample. These labels require positive title-specific reviews. Unreviewed features remain unknown. This is a five-title acceptance case, not an independent reviewer study or proof of recommendation quality or catalog coverage.
+
+## Three season-one protagonist premises
+
+Exceptional strength and a setting that relies on magic do not imply a leveling system. These positive-only judgments use the opening premise and official character material, without relying on finales or personal ratings.
+
+| First season | Selected observations | Official evidence |
+| --- | --- | --- |
+| Overlord | Overpowered protagonist, magic system, dark fantasy. The central character is an exceptionally powerful spellcaster in an explicitly dark fantasy setting. | [First-season introduction](https://overlord-anime.com/_season1/introduction.html) |
+| The Eminence in Shadow | Overpowered protagonist, magic system, hidden identity, comedy-forward. Cid deliberately passes for ordinary in public while hiding his capabilities. The first-season premise itself uses that disconnect for comedy. | [First-season introduction and opening episodes](https://shadow-garden.jp/1st/story/) |
+| Mashle: Magic and Muscles | Overpowered protagonist, magic system, hidden identity, comedy-forward. Here the secret is the inability to cast spells, not a powerful magic alter ego. The setting and conflicts still depend on magic; the protagonist instead uses exceptional physical strength. | [First-season premise](https://mashleanime.com/1st/) · [First-season protagonist profile](https://mashleanime.com/1st/character/) |
+
+The [three-title catalog fixture](evidence/protagonist-premises/catalog.json) and [11 positive observations](evidence/protagonist-premises/features.json) are for an isolated rehearsal, not a bundled corpus, ranking study, live source or production import. Omitted labels are unjudged. The test imports the observations twice with the actual restricted curator role and verifies exact public details and style filter sets. Two independent synthetic owners then declare dark fantasy and comedy preferences; on this fixture, the former receives Overlord, while the latter receives The Eminence in Shadow and Mashle. No catalog result contains source reference URLs from the curated observations.
+
+```sh
+go test -race -count=1 -v ./internal/platform/postgres -run '^TestReviewedSeasonOneProtagonistPremises$'
+```

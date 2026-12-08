@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "provider": "editorial-premise-s1",
+  "observedAt": "2026-12-08T22:10:00Z",
+  "titles": [
+    {
+      "externalId": "overlord-s1",
+      "title": "Overlord",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2015,
+      "seasonNumber": 1,
+      "synopsis": "A formidable undead spellcaster is at the center of a dark fantasy world."
+    },
+    {
+      "externalId": "eminence-in-shadow-s1",
+      "title": "The Eminence in Shadow",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2022,
+      "seasonNumber": 1,
+      "synopsis": "Cid seeks an ordinary public life while using his formidable power under another identity."
+    },
+    {
+      "externalId": "mashle-s1",
+      "title": "Mashle: Magic and Muscles",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2023,
+      "seasonNumber": 1,
+      "synopsis": "In a society organized around magic, Mash relies on exceptional physical strength and hides that he cannot cast spells."
+    }
+  ]
+}
