@@ -55,7 +55,7 @@ func run(args []string, dsn string, stdout io.Writer) error {
 		defer stop()
 		_ = conn.Close(cleanup)
 	}()
-	if catalogsync.CheckWriter(ctx, conn) != nil {
+	if catalogsync.CheckDiagnosticsReader(ctx, conn) != nil {
 		return catalogsync.ErrStatus
 	}
 	status, err := catalogsync.Inspect(ctx, conn, time.Now(), *stale)

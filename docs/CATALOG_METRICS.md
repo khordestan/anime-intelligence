@@ -39,3 +39,13 @@ go run ./cmd/catalog-check \
 ```
 
 Source: Media Arts Database dataset 1.2.22, provided by the Media Arts Database. Its metadata is freely reusable under the publisher's dataset notice. This project's editors selected factual fields, mapped the format and projected the year. MADB credits its underlying collection record to SRPDY2016. The review includes no source archive, artwork or descriptive text. The SHA-256 digests of the downloaded JSON archives matched the publisher's release assets: `metadata207_json.zip` (collection), `329af44cd6ae30650d5302a15a96cacc812ae55b3a3b63686066e37e054b8129`; `metadata201_json.zip` (program), `576756be10037a0ba10b7cb7c02815abaf0ebd4b2542cdd6d8683e8aebb54bff`. [Versioned reuse notice, §1.2](https://github.com/mediaarts-db/dataset/blob/1.2.22/README.md) · [Versioned release](https://github.com/mediaarts-db/dataset/releases/tag/1.2.22)
+
+## Reviewed style coverage
+
+Run `go run ./cmd/catalog-style-coverage` with `CATALOG_DATABASE_URL` set to the read-only diagnostics role provisioned by `deployments/catalog-reader-role.sql`. After the migration, reapply the diagnostics grants before using the command. It returns one JSON snapshot with the canonical total and three disjoint groups:
+
+- At least one currently visible positive reviewed style.
+- Only latest eligible zero observations, with no visible positive style.
+- No eligible review. This includes titles with only model, future, inactive, spoiler-sensitive or unreferenced observations.
+
+The latest eligible observation wins by time and then ID, matching catalog visibility. A zero withdraws earlier positive evidence. The view and command return counts and the snapshot time, with no title, feature, citation, user or provider keys. The reader needs no direct observation or private-table access. These counts measure public evidence presence, not the accuracy or completeness of a title's style coverage. The existing `catalog-status` output and collectors are unchanged.

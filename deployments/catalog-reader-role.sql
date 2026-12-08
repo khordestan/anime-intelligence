@@ -13,3 +13,6 @@ GRANT SELECT ON catalog_fetch_state TO anime_catalog_reader;
 
 -- Source-presence diagnostics use primary observations, not resolved choices.
 GRANT SELECT ON catalog_base_metadata TO anime_catalog_reader;
+
+-- Reviewed style evidence is visible only as fixed aggregate title counts.
+GRANT SELECT ON catalog_reviewed_style_coverage TO anime_catalog_reader;

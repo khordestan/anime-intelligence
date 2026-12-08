@@ -1204,3 +1204,7 @@ A bounded private PostgreSQL calculation reproduces the isolated impact report's
 ## Reviewed exact duplicate retirement with manual public styles
 
 A separate restricted operator path verifies the impact fingerprint under the catalog lock, accepts only compatible manual public style histories, and moves their original rows before invoking the unchanged canonical dependency check. Disposable PostgreSQL tests covered a concurrent stale digest, survivor overlap, spoiler and unreviewed evidence, private and unknown dependencies, exact replay and a latest zero still suppressed on both canonical and retired URLs. The default placeholder merge still rejects dependent style rows.
+
+## Aggregate reviewed style coverage
+
+An opt-in diagnostics command counts current visible positive styles, titles with eligible withdrawals only, and titles without an eligible review. The restricted reader sees a single aggregate view and no raw style or private records. PostgreSQL fixtures cover future observations, tie-breaking, unreviewed and spoiler rows, and distinct-title counts. No production collector or source was enabled.
