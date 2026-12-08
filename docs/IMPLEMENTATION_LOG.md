@@ -1192,3 +1192,7 @@ A separate command prepares a reviewed schedule snapshot for one title, channel 
 ## Duplicate titles with a withdrawn curated style
 
 A restricted placeholder review accepted the bare synthetic duplicate. After the curator added a positive observation and a later zero, preview and repeated apply rejected the retirement and preserved both full rows. The PostgreSQL 17 regression also checks contention on the catalog writer lock. The read-only merge impact report now identifies latest withdrawals, survivor overlap and opposing current presence without returning raw evidence. Retention across a merge still requires an explicit digest-bound write mode.
+
+## Read-only style history fingerprint
+
+The isolated duplicate impact review now fingerprints both titles, their external identity mappings, all style observations, referenced taxonomy and current reader eligibility. The PostgreSQL 17 regression exercises same-count citation edits, timestamp and UUID tie-break changes, survivor competition, source withdrawal, timezone stability and a future row becoming effective. This records a prerequisite for a separately reviewed transfer mode.
