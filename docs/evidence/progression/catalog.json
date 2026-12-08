@@ -18,6 +18,30 @@
       "mediaType": "TV",
       "status": "UNKNOWN",
       "synopsis": "Rakuro plays as Sunraku in a video game. His avatar takes on quests and challenges within that game."
+    },
+    {
+      "externalId": "bofuri-s1",
+      "title": "BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense.",
+      "seasonNumber": 1,
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "synopsis": "Maple puts her character's stat points into defense when she starts playing a virtual reality game."
+    },
+    {
+      "externalId": "shield-hero-s1",
+      "title": "The Rising of the Shield Hero",
+      "seasonNumber": 1,
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "synopsis": "A student is summoned into another world where his companions can gain levels and qualify for class upgrades."
+    },
+    {
+      "externalId": "one-punch-man-s1",
+      "title": "One-Punch Man",
+      "seasonNumber": 1,
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "synopsis": "Saitama starts the story so far ahead of his opponents that being a hero rarely challenges him."
     }
   ]
 }
