@@ -426,3 +426,29 @@ func TestAnalyzeDirectTopicsValidateBeforeProviderSelection(t *testing.T) {
 		t.Fatalf("unexpected direct evidence: %+v", facts)
 	}
 }
+
+func TestAnalysisSelectsExplicitRequestsInContext(t *testing.T) {
+	episode := 4
+	for _, test := range []struct {
+		question string
+		scope    analysisReleaseScope
+		topics   string
+	}{
+		{question: "Which kind of anime is this and what year did it start?", topics: "mediaType,releaseYear"},
+		{question: "Can you find the original language title of this film?", topics: "nativeTitle"},
+		{question: "What studio animated the movie?", topics: "studios"},
+		{question: "What format and studio are recorded?", topics: "mediaType,studios"},
+		{question: "In what season of the year did this premiere?", topics: "season"},
+		{question: "Which year and season of the year are recorded?", topics: "releaseYear,season"},
+		{question: "What date is confirmed for those episodes?", topics: "confirmedReleases"},
+		{question: "How many episodes are there and what date is confirmed?", topics: "episodeCount,confirmedReleases"},
+		{question: "When did this episode release?", scope: analysisReleaseScope{EpisodeNumber: &episode, Track: "SUB"}, topics: "confirmedReleases"},
+		{question: "What does this movie cost to rent?"},
+		{question: "Which episode has the best ending?"},
+	} {
+		got, matched := selectScopedAnalysisFields(test.question, test.scope, allowedAnalysisFields(test.scope))
+		if matched != (test.topics != "") || (matched && strings.Join(got, ",") != test.topics) {
+			t.Errorf("%q: got %v (matched %t), expected %q", test.question, got, matched, test.topics)
+		}
+	}
+}

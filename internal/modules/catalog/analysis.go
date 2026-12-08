@@ -338,9 +338,27 @@ func selectScopedAnalysisFields(question string, scope analysisReleaseScope, all
 
 func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) {
 	words := strings.FieldsFunc(strings.ToLower(question), func(r rune) bool { return !unicode.IsLetter(r) })
+	phrase := " " + strings.Join(words, " ") + " "
+	phrase = strings.ReplaceAll(phrase, " season of the year ", " quarter ")
 	tokens := make(map[string]bool, len(words))
-	for _, word := range words {
+	for _, word := range strings.Fields(phrase) {
 		tokens[word] = true
+	}
+	asksFormat := tokens["format"] || tokens["type"] || strings.Contains(phrase, " kind of anime ")
+	asksNativeTitle := strings.Contains(phrase, " original language title ")
+	asksQuarter := tokens["quarter"]
+	asksEpisodeCount := tokens["count"] || tokens["total"] || strings.Contains(phrase, " how many episodes ")
+	asksConfirmedDate := tokens["confirmed"] && tokens["date"]
+	asksPrice := tokens["price"] || tokens["pricing"] || (tokens["cost"] && tokens["rent"])
+	asksEndingPreference := tokens["best"] && tokens["ending"]
+	if asksFormat {
+		tokens["format"] = true
+	}
+	if asksNativeTitle {
+		tokens["native"] = true
+	}
+	if releaseScoped && tokens["release"] {
+		tokens["released"] = true
 	}
 	// Titles can have a premiere year without episode-level confirmations.
 	// Keep explicitly requested release evidence and scoped release questions.
@@ -349,8 +367,27 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 		!tokens["sub"] && !tokens["dub"] && !tokens["raw"] && !tokens["track"]
 	var selected []string
 	for _, field := range analysisFields {
-		if titleYear && field.key == "confirmedReleases" {
-			continue
+		switch field.key {
+		case "confirmedReleases":
+			if titleYear {
+				continue
+			}
+		case "mediaType":
+			if !asksFormat && (asksNativeTitle || tokens["studio"] || tokens["studios"] || asksPrice) {
+				continue
+			}
+		case "installment":
+			if asksQuarter && !tokens["installment"] && !tokens["part"] && !tokens["parts"] && !tokens["number"] {
+				continue
+			}
+		case "releaseYear":
+			if asksConfirmedDate && !tokens["year"] {
+				continue
+			}
+		case "episodeCount":
+			if (asksConfirmedDate || asksEndingPreference) && !asksEpisodeCount {
+				continue
+			}
 		}
 		for _, word := range field.words {
 			if tokens[word] {
