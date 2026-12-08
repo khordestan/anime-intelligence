@@ -18,7 +18,7 @@ type Details = {
   anime: { id: string; title: string; mediaType?: string; nativeTitle?: string; synopsis?: string; season?: string; releaseYear?: number; episodeCount?: number; episodeCountKnown: boolean };
   provider?: string; observedAt?: string; genres: string[]; tags: string[]; themes?: string[]; demographics?: string[]; studios: string[]; synonyms: string[];
   relations: { animeId: string; type: string; title?: string; mediaType?: string; status?: string }[];
-  confirmedEpisodeDates?: { number: number; date: string; reference: string }[];
+  confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[];
   episodes: { provider?: string; number: number; track: string; scheduledAt?: string; releasedAt?: string; revision: number }[];
 };
 export default function CatalogDetails({ client, id, title, onError, assistedAnalysis }: {
@@ -97,6 +97,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
             <ul className="space-y-2">
               {details.confirmedEpisodeDates.slice(0, dateLimit).map(item => <li key={item.number} className="text-xs text-slate-400">
                 Episode {item.number} · <time dateTime={item.date}>{item.date}</time> · Time and track unknown
+                {item.provider && <> · Secondary source: {item.provider === "tvmaze" ? <ProviderCredit provider="tvmaze" /> : item.provider}</>}
                 {item.reference.startsWith("https://") && <> · <a className="underline" href={item.reference} target="_blank" rel="noreferrer">Release source</a></>}
               </li>)}
             </ul>

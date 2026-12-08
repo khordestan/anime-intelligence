@@ -1979,6 +1979,7 @@ components:
               number: { type: integer, minimum: 1 }
               date: { type: string, format: date }
               reference: { type: string, format: uri }
+              provider: { type: string, description: Secondary source key when the date comes from an accepted secondary review. }
         episodeFacts:
           type: array
           maxItems: 20
@@ -2051,7 +2052,7 @@ components:
               status: { type: string }
         confirmedEpisodeDates:
           type: array
-          description: Date-only release evidence from the primary catalog observation. The source supplies a calendar date with unknown release time and track.
+          description: Primary calendar dates and eligible, explicitly accepted secondary dates for missing episodes. Release time, track and territory are unknown.
           maxItems: 1000
           items:
             type: object
@@ -2060,6 +2061,7 @@ components:
               number: { type: integer, minimum: 1 }
               date: { type: string, format: date }
               reference: { type: string, format: uri }
+              provider: { type: string, description: Secondary source key when the date comes from an accepted secondary review. }
         episodes:
           type: array
           items:

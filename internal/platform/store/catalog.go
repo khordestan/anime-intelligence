@@ -45,6 +45,7 @@ type CatalogRelation struct {
 	Type      string `json:"type"`
 }
 type CatalogConfirmedEpisodeDate struct {
+	Provider  string `json:"provider,omitempty"`
 	Number    int    `json:"number"`
 	Date      string `json:"date"`
 	Reference string `json:"reference"`

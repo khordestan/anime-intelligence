@@ -75,6 +75,23 @@ func (r *Repository) CatalogDetails(ctx context.Context, id string) (store.Catal
 		out.ConfirmedEpisodeDates = metadata.ConfirmedEpisodeDates
 		out.HasCharacterCredits = len(metadata.CharacterCredits) > 0
 	}
+	// Preserve the primary rows and their order, filling only remaining response capacity.
+	rows, err := tx.Query(ctx, `SELECT episode,to_char(day,'YYYY-MM-DD'),reference,provider FROM served_secondary_episode_dates WHERE anime_id=$1 ORDER BY episode LIMIT $2`, id, max(0, 1000-len(out.ConfirmedEpisodeDates)))
+	if err != nil {
+		return out, false, err
+	}
+	for rows.Next() {
+		var date store.CatalogConfirmedEpisodeDate
+		if err := rows.Scan(&date.Number, &date.Date, &date.Reference, &date.Provider); err != nil {
+			rows.Close()
+			return out, false, err
+		}
+		out.ConfirmedEpisodeDates = append(out.ConfirmedEpisodeDates, date)
+	}
+	rows.Close()
+	if rows.Err() != nil {
+		return out, false, rows.Err()
+	}
 	sources, err := tx.Query(ctx, `SELECT c.field,c.mode,c.revision,COALESCE(s.provider_key,''),c.observed_at
  FROM catalog_field_choices c LEFT JOIN data_sources s ON s.id=c.source_id WHERE c.anime_id=$1 ORDER BY c.field`, id)
 	if err != nil {
@@ -112,7 +129,7 @@ func (r *Repository) CatalogDetails(ctx context.Context, id string) (store.Catal
 	if err = identities.Err(); err != nil {
 		return out, false, err
 	}
-	rows, err := tx.Query(ctx, `WITH linked(anime_id,relation_type) AS (
+	rows, err = tx.Query(ctx, `WITH linked(anime_id,relation_type) AS (
 SELECT target_anime_id,relation_type FROM anime_relations WHERE source_anime_id=$1
 UNION
 SELECT source_anime_id,CASE relation_type WHEN 'PREQUEL' THEN 'SEQUEL' ELSE 'PREQUEL' END

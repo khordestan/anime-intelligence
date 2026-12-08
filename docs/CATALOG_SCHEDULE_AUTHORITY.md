@@ -50,6 +50,23 @@ go run ./cmd/catalog-date-review -input=/path/to/reviewed.json \
 
 Supply one strictly validated neutral title with 1–1,000 confirmed episode dates and no timed episode records. The command requires an exact provider/external ID mapping to the supplied canonical UUID, distinct existing primary metadata, and episode numbers within any known canonical total. The schedule-only Shoboi source remains ineligible. A mismatch in any prerequisite rejects the entire review.
 
-The JSON report identifies both providers and observation times and retains each side's date and reference. For each proposed episode it reports `agreement`, `conflict` or `missing_primary`. A conflict is a successful comparison requiring editorial judgment. The comparison uses the current served primary payload in a bounded read-only transaction. Repeating it against unchanged data returns the same report. No apply mode exists and there is no persisted state to roll back.
+The JSON report identifies both providers and observation times and retains each side's date and reference. For each proposed episode it reports `agreement`, `conflict` or `missing_primary`. A conflict is a successful comparison requiring editorial judgment. The comparison uses the current served primary payload in a bounded read-only transaction. Repeating it against unchanged data returns the same report. The default comparison creates no persisted state.
 
-Publishing secondary dates is still open. That path needs separately attributed durable observations, behavior when a primary date later changes or is withdrawn, and integration with identity correction and retirement. The review report grants no publication authority. Catalog details and analyst answers continue to expose the primary evidence.
+## Approve or withdraw one missing date
+
+Apply migration 000072 and reapply `deployments/runtime-role.sql` for the dashboard. The optional offline operator uses `deployments/date-reviewer-role.sql` and its own `CATALOG_DATABASE_URL`. Review the exact installment, episode, calendar date, citation and permission to display it before accepting. The ordinary read-only comparison continues to work with its existing login.
+
+```sh
+go run ./cmd/catalog-date-review -prepare -input="$SINGLE_DATE_FILE" \
+  -anime-id="$REVIEWED_CANONICAL_ID" -reference="$REVIEWED_REFERENCE"
+go run ./cmd/catalog-date-review -accept="$PREVIEW_RECEIPT"
+go run ./cmd/catalog-date-review -withdraw="$PREVIEW_RECEIPT"
+```
+
+Preparation requires exactly one proposed date missing from the current primary observation. It persists a pending receipt and prints the comparison. Acceptance rechecks eligibility. A repeat preparation of the same current proposal returns its receipt. Replaying acceptance or withdrawal preserves its state. To supersede a source’s citation or date, withdraw its previous receipt and prepare and accept the replacement. Restoration after withdrawal requires a new receipt. Withdrawal works even after the identity or source becomes ineligible.
+
+Catalog details and unscoped or episode-scoped analyst answers can show an accepted date with its secondary provider and citation. A track-specific request excludes day-only evidence. Only a single eligible accepted source per episode is shown. Multiple eligible sources suppress the secondary result, even if they agree. Disabling a source or changing its policy invalidates its prior receipt, including after re-enablement. The approved mapping ID, mapping generation, canonical title, primary source and primary observation time must still match. Moving a mapping and moving it back invalidates the old receipt. Deletion and recreation under the normal mapping path also requires a new review.
+
+Any primary refresh invalidates prior secondary approvals for that title, including a refresh that withdraws a primary date. A later primary correction takes precedence without reviving old secondary data. The operator may withdraw a stale receipt and review again against the new primary snapshot. Primary dates retain priority within the existing 1,000-row response bound.
+
+No tracked release, availability or schedule is written. The migration can be rolled back on a clean database. Downgrade stops when review history exists, including withdrawn receipts, to prevent accidental loss. Archive and explicitly retire those rows under operator control before a schema downgrade.
