@@ -337,6 +337,9 @@ func selectScopedAnalysisFields(question string, scope analysisReleaseScope, all
 }
 
 func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) {
+	if fields := selectPersianAnalysisFields(question, releaseScoped); len(fields) != 0 {
+		return fields, true
+	}
 	words := strings.FieldsFunc(strings.ToLower(question), func(r rune) bool { return !unicode.IsLetter(r) })
 	phrase := " " + strings.Join(words, " ") + " "
 	phrase = strings.ReplaceAll(phrase, " season of the year ", " quarter ")

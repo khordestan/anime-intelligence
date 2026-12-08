@@ -51,7 +51,7 @@ paths:
   /api/v1/analysis/catalog:
     post:
       summary: Select sourced catalog facts for one or two canonical titles
-      description: Uses a deterministic topic selector. No question is sent to an external service. Eligible fields are format, release year and quarter, episode count, status, native title, genres, studios, demographics, direct continuity, confirmed releases and upcoming unconfirmed schedules. An unrecognized topic returns the eligible fact list with topicMatched false.
+      description: Uses a deterministic topic selector with English terms and a limited set of Persian expressions. No question is sent to an external service. Eligible fields are format, release year and quarter, episode count, status, native title, genres, studios, demographics, direct continuity, confirmed releases and upcoming unconfirmed schedules. An unrecognized topic returns the eligible fact list with topicMatched false.
       requestBody:
         required: true
         content:
