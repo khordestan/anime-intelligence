@@ -215,7 +215,6 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	}
 	asOf := time.Now().UTC()
 	continuity, hasContinuity := h.data.(store.ContinuityCatalog)
-	curated, hasCurated := h.data.(store.CuratedFeatureCatalog)
 	evidenceCtx, cancelEvidence := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancelEvidence()
 	items := make([]catalogAnalysisTitle, 0, len(detailsList))
@@ -232,14 +231,6 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 				if found {
 					fact.ContinuityFacts, fact.Truncated = directAnalysisContinuity(graph)
 				}
-			}
-			if field == "curatedFeatures" && hasCurated {
-				features, truncated, err := curated.CuratedCatalogFeatures(evidenceCtx, details.Anime.ID)
-				if err != nil {
-					writeError(w, http.StatusInternalServerError, "catalog_read_failed", "Could not read curated catalog evidence")
-					return
-				}
-				fact.CuratedFeatures, fact.Truncated = features, truncated
 			}
 			item.Evidence = append(item.Evidence, fact)
 		}
@@ -490,6 +481,9 @@ func projectAnalysisFact(details store.CatalogDetails, field string, asOf time.T
 			fact.Installment = &analysisInstallment{SeasonNumber: details.SeasonNumber, PartNumber: details.PartNumber}
 			fact.Provider, fact.ObservedAt = details.Provider, details.ObservedAt
 		}
+		return fact
+	case "curatedFeatures":
+		fact.CuratedFeatures, fact.Truncated = details.CuratedFeatures, details.CuratedFeaturesTruncated
 		return fact
 	case "staffCredits":
 		if len(details.StaffCredits) > 0 {

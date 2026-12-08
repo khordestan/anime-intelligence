@@ -31,6 +31,8 @@ test("catalog search reaches imported aliases and details hide spoilers until re
     if (path === "/anime/" + id + "/details") return respond({
       anime: { id, title: "Beyond First Page", nativeTitle: "Synthetic Native Title", synopsis: "Synthetic spoiler synopsis", episodeCountKnown: false },
       seasonNumber: 2, partNumber: 1,
+      curatedFeatures: [{ key: "synthetic.reviewed", name: "Synthetic reviewed trait", confidence: 0.9, observedAt: "2026-01-01T00:00:00Z" }],
+      curatedFeaturesTruncated: true,
       staffCredits: [{ name: "Synthetic Director", role: "Director" }], hasCharacterCredits: true,
       externalIds: [{ provider: "synthetic", externalId: "work-99" }, { provider: "synthetic-secondary", externalId: "linked-99" }], provider: "synthetic", observedAt: "2026-01-01T00:00:00Z", synonyms: ["Hidden Alias"], genres: ["Adventure"], studios: ["Synthetic Studio"], tags: ["Synthetic spoiler tag"], themes: ["Synthetic spoiler theme"], demographics: ["Synthetic audience"], relations: [{ animeId: sideStory, type: "SIDE_STORY", title: "Synthetic Side Story", mediaType: "TV", status: "ANNOUNCED" }],
       confirmedEpisodeDates: [{ number: 3, date: "2025-12-31", provider: "synthetic-secondary-date", reference: "https://example.test/release" }],
@@ -56,6 +58,10 @@ test("catalog search reaches imported aliases and details hide spoilers until re
   const panel = page.getByRole("region", { name: "Catalog details Beyond First Page", exact: true });
   await expect(panel.getByText("Season 2 · Part 1", { exact: true })).toBeVisible();
   await expect(panel.getByText("Genres: Adventure", { exact: true })).toBeVisible();
+  const styles = panel.getByRole("region", { name: "Reviewed styles and traits", exact: true });
+  await expect(styles.getByText("Synthetic reviewed trait", { exact: true })).toBeVisible();
+  await expect(styles.getByText("Showing the 20 strongest reviewed traits.")).toBeVisible();
+  await expect(styles.getByText(/An unlisted trait may not have been reviewed/)).toBeVisible();
   await expect(panel.getByText("Demographics: Synthetic audience", { exact: true })).toBeVisible();
   await expect(panel.getByText("Studios: Synthetic Studio", { exact: true })).toBeVisible();
   await expect(panel.getByRole("region", { name: "Staff credits" }).getByText("Synthetic Director · Director")).toBeVisible();
@@ -91,6 +97,7 @@ test("catalog search reaches imported aliases and details hide spoilers until re
   await expect(panel.getByRole("heading", { name: "Synthetic Side Story", exact: true })).toBeVisible();
   const mergeNotice = panel.getByText("This link points to a merged title. Showing the current catalog record.");
   await expect(mergeNotice).toBeVisible();
+  await expect(styles).toHaveCount(0);
   expect(relatedRequests).toBe(2);
   await expect(panel.getByText("Season 2 · Part 1", { exact: true })).toHaveCount(0);
   await panel.getByRole("button", { name: "Back to Beyond First Page", exact: true }).click();

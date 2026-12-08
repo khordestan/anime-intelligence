@@ -1954,14 +1954,7 @@ components:
         curatedFeatures:
           type: array
           maxItems: 20
-          items:
-            type: object
-            required: [key, name, confidence, observedAt]
-            properties:
-              key: { type: string }
-              name: { type: string }
-              confidence: { type: number, exclusiveMinimum: 0, maximum: 1 }
-              observedAt: { type: string, format: date-time }
+          items: { $ref: '#/components/schemas/CuratedCatalogFeature' }
         installment:
           type: object
           required: [seasonNumber]
@@ -2010,10 +2003,24 @@ components:
       properties:
         name: { type: string, maxLength: 256 }
         role: { type: string, maxLength: 256 }
+    CuratedCatalogFeature:
+      type: object
+      required: [key, name, confidence, observedAt]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        confidence: { type: number, exclusiveMinimum: 0, maximum: 1 }
+        observedAt: { type: string, format: date-time }
     CatalogDetails:
       type: object
       required: [anime, externalIds, synonyms, genres, themes, demographics, tags, studios, relations, episodes]
       properties:
+        curatedFeatures:
+          type: array
+          description: Current positive non-spoiler reviewed traits. An omitted feature does not assert absence.
+          maxItems: 20
+          items: { $ref: '#/components/schemas/CuratedCatalogFeature' }
+        curatedFeaturesTruncated: { type: boolean, description: More than 20 eligible positive traits exist. }
         staffCredits:
           type: array
           maxItems: 128

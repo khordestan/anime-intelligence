@@ -22,6 +22,10 @@ After precision validation, permitted floating-point representation noise is nor
 
 The CLI rejects elevated/owner roles, inherited memberships and any private-table/column privileges using the same strict public-writer guard as the catalog worker. The curator role can SELECT public anime/taxonomy/observations and INSERT observations only. It cannot rewrite/delete observations, change taxonomy, enable sources or access accounts. Existing roles must be reviewed for extra grants; the provisioning script does not erase them. The low-level import library remains usable by trusted migration/test code, but the user-facing command requires the restricted role. SQL grants do not establish factual accuracy or replace editorial review.
 
+## Reviewed styles on catalog details
+
+A title's catalog details show its current positive, reviewed, non-spoiler traits separately from provider genres and spoiler-tagged themes. No AI request or account sign-in is required. The section is omitted when no eligible evidence is available. The response is capped at 20 traits with an explicit truncation marker. The database selects the latest eligible observation before rejecting zero values, so a withdrawn trait cannot fall back to its earlier positive observation. Raw review references and reviewer notes are not returned.
+
 ## Season-one progression sample
 
 Both reviewed installments support the existing `power.leveling_system` feature. Its definition includes quests and similar mechanics. The distinction a viewer may care about is where the gains apply.

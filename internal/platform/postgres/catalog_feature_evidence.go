@@ -3,12 +3,14 @@ package postgres
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
-func (r *Repository) CuratedCatalogFeatures(ctx context.Context, animeID string) ([]store.CuratedCatalogFeature, bool, error) {
+func readCuratedCatalogFeatures(ctx context.Context, tx pgx.Tx, animeID string) ([]store.CuratedCatalogFeature, bool, error) {
 	const limit = 20
-	rows, err := r.db.pool.Query(ctx, `WITH latest AS (
+	rows, err := tx.Query(ctx, `WITH latest AS (
 		SELECT DISTINCT ON(o.feature_id) f.feature_key,f.display_name,o.value,o.confidence,o.observed_at
 		FROM anime_feature_observations o JOIN anime_features f ON f.id=o.feature_id
 		WHERE o.anime_id=$1 AND `+eligibleRecommendationObservation+`
