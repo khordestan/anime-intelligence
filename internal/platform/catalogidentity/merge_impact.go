@@ -31,13 +31,14 @@ type MergeImpactReleaseEvent struct {
 }
 
 type MergeImpact struct {
-	StyleEvidence MergeStyleImpact          `json:"styleEvidence"`
-	ReleaseEvents []MergeImpactReleaseEvent `json:"releaseEvents"`
-	PublicFacts   []MergePublicFact         `json:"publicFacts"`
-	SourceID      pgtype.UUID               `json:"sourceId"`
-	TargetID      pgtype.UUID               `json:"targetId"`
-	References    []MergeImpactCount        `json:"references"`
-	Conflicts     []MergeImpactConflict     `json:"conflicts"`
+	StyleHistoryFingerprint string                    `json:"styleHistoryFingerprint"`
+	StyleEvidence           MergeStyleImpact          `json:"styleEvidence"`
+	ReleaseEvents           []MergeImpactReleaseEvent `json:"releaseEvents"`
+	PublicFacts             []MergePublicFact         `json:"publicFacts"`
+	SourceID                pgtype.UUID               `json:"sourceId"`
+	TargetID                pgtype.UUID               `json:"targetId"`
+	References              []MergeImpactCount        `json:"references"`
+	Conflicts               []MergeImpactConflict     `json:"conflicts"`
 }
 
 // InspectMergeImpact runs against an isolated review database using an operator
@@ -132,6 +133,10 @@ func InspectMergeImpact(ctx context.Context, conn *pgx.Conn, source, target pgty
 		result.Conflicts = append(result.Conflicts, count)
 	}
 	result.StyleEvidence, err = inspectMergeStyles(ctx, tx, source, target)
+	if err != nil {
+		return MergeImpact{}, err
+	}
+	result.StyleHistoryFingerprint, err = styleHistoryFingerprint(ctx, tx, source, target)
 	if err != nil {
 		return MergeImpact{}, err
 	}
