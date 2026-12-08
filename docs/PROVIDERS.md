@@ -130,3 +130,5 @@ After a separate source approval and [exact canonical mapping](CATALOG_IDENTITIE
 ```sh
 go run ./cmd/catalog-import -input=schedule.json -schedules-only -preview
 ```
+
+An approved, exactly mapped secondary source can now be compared against served primary dates with the [read-only citation review](CATALOG_SCHEDULE_AUTHORITY.md#read-only-review-of-a-secondary-calendar-date-citation). Keep the reviewed calendar facts separate from track, territory and timed availability.
