@@ -10,9 +10,9 @@ The dashboard displays the release scope used for each answer. Changing the epis
 
 ## Ask a supported catalog question in Persian
 
-The default selector can match specific Persian questions without AI. For example, `این انیمه چند قسمت داره؟` selects episode count, `اسم اصلی ژاپنی این اثر چیه؟` selects native title, and `قسمت بعدی کی پخش می‌شه؟` selects upcoming schedules. An explicit confirmed-date question selects confirmed releases instead. The values and source labels are the same catalog evidence as in English; the dashboard is not translated and arbitrary questions are not supported. Streaming locations, age suitability, character spoilers and viewing-order advice are not inferred. Episode and track scope still comes from the controls, not numbers or track words typed in the question.
+The default selector can match specific Persian questions without AI. For example, `این انیمه چند قسمت داره؟` selects episode count, `اسم اصلی این اثر چیه؟` selects native title, and `قسمت بعدی کی پخش می‌شه؟` selects upcoming schedules. An explicit confirmed-date question selects confirmed releases instead. The values and source labels are the same catalog evidence as in English; the dashboard is not translated and arbitrary questions are not supported. The native title is not language-tagged, so a request specifically for a Japanese title does not count as a recognized Persian topic. Streaming locations, age suitability, character spoilers and viewing-order advice are not inferred. Episode and track scope still comes from the controls, not numbers or track words typed in the question.
 
-A second [synthetic phrasing probe](../cmd/evaluate-catalog-selector/testdata/persian-phrasing-synthetic.json) matched 10 of 12 cases, including all five unsupported questions. It missed a more formal start-year wording and an upcoming start-time phrasing, which remain outside this limited matcher. UI labels still render in English.
+A second [synthetic phrasing probe](../cmd/evaluate-catalog-selector/testdata/persian-phrasing-synthetic.json) matched 9 of 12 frozen judgments, including all five unsupported questions. The unmatched cases cover a Japanese-title request that the fixture originally treated as native title, a more formal start-year wording and an upcoming start-time phrasing. UI labels still render in English.
 
 ## Evaluate topic selection offline
 
@@ -79,7 +79,7 @@ A frozen synthetic pilot used 34 handmade English and Persian questions and the 
 
 There were nine cases that both selectors matched, ten matched only by deterministic selection, and none matched only by the local model. Invalid local responses included duplicate field keys and token-limit or unparsable results, represented by an invalid marker instead of retaining arbitrary model text. The deterministic selector's documented scoped fallback returns release topics when it does not recognize a scoped question; the pilot judges unrelated questions as abstentions, so that design counts against the deterministic exact score. This is a local synthetic pilot, not representative quality evidence, production OpenAI performance or new Persian support. It does not justify switching the default to this model.
 
-The table records the baseline before Persian phrase support. Replaying the same frozen cases with the new matcher changes the eight unscoped Persian judgments from 2/8 to 8/8 (all other groups are unchanged). This small synthetic suite does not establish accuracy for general Persian questions.
+The table records the baseline before Persian phrase support. Replaying the same frozen cases with the new matcher changes the eight unscoped Persian judgments from 2/8 to 7/8 (all other groups are unchanged). The one unmatched case asks specifically for a Japanese title, which the frozen judgment treated as the untagged native title. This small synthetic suite does not establish accuracy for general Persian questions.
 
 Replay the captured output without model weights, provider access or API credentials:
 
