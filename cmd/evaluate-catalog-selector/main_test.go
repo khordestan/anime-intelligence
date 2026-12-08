@@ -64,3 +64,22 @@ func TestEvaluationReportsOnlyRecognizedTopicDifferences(t *testing.T) {
 		t.Fatalf("unexpected invalid case projection: %s", output.String())
 	}
 }
+
+func TestPersianEpisodeIntentsSyntheticExample(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/persian-episode-intents-synthetic.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := run(bytes.NewReader(fixture), &output); err != nil {
+		t.Fatal(err)
+	}
+	var report catalog.SelectorEvaluationReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Deterministic.Cases != 14 || report.Deterministic.Exact != 14 ||
+		report.Deterministic.CorrectAbstentions != 5 || report.Model != nil {
+		t.Fatalf("unexpected synthetic Persian case results: %s", output.String())
+	}
+}

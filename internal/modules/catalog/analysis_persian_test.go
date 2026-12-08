@@ -16,6 +16,20 @@ func TestPersianAnalysisSelectsOnlyExplicitCatalogTopics(t *testing.T) {
 	}{
 		{"تعداد کل قسمت‌های این انیمه چقدره؟", []string{"episodeCount"}},
 		{"کلاً چند اپیزود دارد؟", []string{"episodeCount"}},
+		{"این انیمه چندتا قسمت داره؟", []string{"episodeCount"}},
+		{"چند تا اپیزود داره و وضعیت پخشش چیه؟", []string{"episodeCount", "status"}},
+		{"این انیمه فیلمه یا سریاله؟", []string{"mediaType"}},
+		{"این انیمه مال کدوم ساله؟", []string{"releaseYear"}},
+		{"پخشش هنوز ادامه داره؟", []string{"status"}},
+		{"قسمت بعدی کی میاد؟", []string{"upcomingSchedule"}},
+		{"تا الان چند قسمت پخش شده؟", nil},
+		{"تعداد قسمت‌های منتشرشده چقدره؟", nil},
+		{"این فصل تا حالا چند اپیزود اومده؟", nil},
+		{"چند تا قسمت باقی مونده؟", nil},
+		{"تا امروز چندتا قسمت پخش شده؟", nil},
+		{"تا الان چند قسمت پخش شده و کدوم استودیو ساختش؟", []string{"studios"}},
+		{"این انیمه چه سالی پخش شد و چند قسمت داره؟", []string{"releaseYear", "episodeCount"}},
+		{"تعداد کل قسمت‌ها و برنامه پخش بعدی رو بگو.", []string{"episodeCount", "upcomingSchedule"}},
 		{"این انیمه چه سالی پخش شد و کدوم استودیو ساختش؟", []string{"releaseYear", "studios"}},
 		{"اسمِ اصلیِ اين اثر چيه؟", []string{"nativeTitle"}},
 		{"نام بومی انیمه چیه؟", []string{"nativeTitle"}},
@@ -95,5 +109,34 @@ func TestAnalyzePersianReleaseQuestionPreservesEpisodeAndTrack(t *testing.T) {
 			facts[0].EpisodeFacts[0].Provider != tt.provider {
 			t.Fatalf("unexpected scoped facts: %+v", facts)
 		}
+	}
+}
+
+func TestPersianAiredCountDoesNotPresentTitleTotal(t *testing.T) {
+	handler := NewHandler(analysisCatalog{})
+	for _, question := range []string{
+		"تا الان چند قسمت پخش شده؟",
+		"تعداد کل قسمت‌های منتشرشده چقدره؟",
+		"چند قسمت از این فصل باقی مونده؟",
+	} {
+		t.Run(question, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/analysis/catalog",
+				strings.NewReader(`{"question":"`+question+`","animeIds":["10000000-0000-4000-8000-000000000001"]}`))
+			response := httptest.NewRecorder()
+			handler.Analyze(response, req)
+			var payload struct {
+				TopicMatched bool
+				Items        []catalogAnalysisTitle
+			}
+			if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &payload) != nil ||
+				payload.TopicMatched || len(payload.Items) != 1 || len(payload.Items[0].Evidence) == 0 {
+				t.Fatalf("expected a safe unmatched response: %d %s", response.Code, response.Body)
+			}
+			for _, fact := range payload.Items[0].Evidence {
+				if fact.Field == "episodeCount" {
+					t.Fatalf("title-wide total could be read as an aired or remaining count: %+v", fact)
+				}
+			}
+		})
 	}
 }
