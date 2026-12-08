@@ -168,5 +168,10 @@ FROM linked l JOIN anime a ON a.id=l.anime_id ORDER BY l.relation_type,a.canonic
 	if err = rows.Err(); err != nil {
 		return out, false, err
 	}
+	// Use the same public snapshot and canonical ID as the rest of the details.
+	out.CuratedFeatures, out.CuratedFeaturesTruncated, err = readCuratedCatalogFeatures(ctx, tx, id)
+	if err != nil {
+		return out, false, err
+	}
 	return out, true, tx.Commit(ctx)
 }

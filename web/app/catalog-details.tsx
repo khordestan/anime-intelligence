@@ -15,6 +15,8 @@ type Details = {
   hasCharacterCredits?: boolean;
   fieldSources?: { field: string; mode: string; revision: number; provider: string; observedAt?: string }[];
   externalIds?: { provider: string; externalId: string }[];
+  curatedFeatures?: { key: string; name: string; confidence: number; observedAt: string }[];
+  curatedFeaturesTruncated?: boolean;
   anime: { id: string; title: string; mediaType?: string; nativeTitle?: string; synopsis?: string; season?: string; releaseYear?: number; episodeCount?: number; episodeCountKnown: boolean };
   provider?: string; observedAt?: string; genres: string[]; tags: string[]; themes?: string[]; demographics?: string[]; studios: string[]; synonyms: string[];
   relations: { animeId: string; type: string; title?: string; mediaType?: string; status?: string }[];
@@ -71,8 +73,16 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
           <p className="text-xs">Genres: {details.genres.join(", ") || "Not available"}</p>
           <p className="text-xs">Demographics: {details.demographics?.join(", ") || "Not available"}</p>
           <p className="text-xs">Studios: {details.studios.join(", ") || "Not available"}</p>
+          {!!details.curatedFeatures?.length && <section aria-label="Reviewed styles and traits" className="space-y-1">
+            <h5 className="text-xs font-semibold">Reviewed styles and traits</h5>
+            <ul className="flex flex-wrap gap-2">
+              {details.curatedFeatures.map(feature => <li key={feature.key} className="rounded-full bg-white/10 px-2 py-1 text-xs">{feature.name}</li>)}
+            </ul>
+            {details.curatedFeaturesTruncated && <p className="text-xs text-slate-400">Showing the 20 strongest reviewed traits.</p>}
+            <p className="text-xs text-slate-400">Review coverage varies. An unlisted trait may not have been reviewed.</p>
+          </section>}
           {!!details.synonyms.length && <p className="text-xs text-slate-400">Also known as: {details.synonyms.join(", ")}</p>}
-          <p className="text-xs text-slate-500">{details.provider ? `Source: ${details.provider}` : "Starter catalog; source enrichment unavailable"}{details.observedAt ? ` · Observed ${new Date(details.observedAt).toLocaleString()}` : ""}</p>
+          <p className="text-xs text-slate-500">{details.provider ? `Source: ${details.provider}` : "No primary provider metadata"}{details.observedAt ? ` · Observed ${new Date(details.observedAt).toLocaleString()}` : ""}</p>
           {(details.provider === "tvmaze" || details.episodes.some(episode => episode.provider === "tvmaze") || details.fieldSources?.some(source => source.provider === "tvmaze")) && <p className="text-xs text-slate-400"><ProviderCredit provider="tvmaze" /></p>}
           {!!details.fieldSources?.length && <ul aria-label="Field sources" className="text-xs text-slate-400">
             {details.fieldSources.map(source => <li key={source.field}>

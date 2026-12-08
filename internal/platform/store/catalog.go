@@ -7,24 +7,26 @@ import (
 
 // CatalogDetails contains public catalog facts only, never account progress.
 type CatalogDetails struct {
-	StaffCredits          []CatalogCredit               `json:"staffCredits,omitempty"`
-	HasCharacterCredits   bool                          `json:"hasCharacterCredits,omitempty"`
-	SeasonNumber          int32                         `json:"seasonNumber,omitempty"`
-	PartNumber            int32                         `json:"partNumber,omitempty"`
-	FieldSources          []CatalogFieldSource          `json:"fieldSources"`
-	ExternalIDs           []CatalogExternalID           `json:"externalIds"`
-	Anime                 Anime                         `json:"anime"`
-	Provider              string                        `json:"provider,omitempty"`
-	ObservedAt            *time.Time                    `json:"observedAt,omitempty"`
-	Synonyms              []string                      `json:"synonyms"`
-	Genres                []string                      `json:"genres"`
-	Tags                  []string                      `json:"tags"`
-	Themes                []string                      `json:"themes"`
-	Demographics          []string                      `json:"demographics"`
-	Studios               []string                      `json:"studios"`
-	Relations             []CatalogRelation             `json:"relations"`
-	ConfirmedEpisodeDates []CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
-	Episodes              []CatalogEpisode              `json:"episodes"`
+	CuratedFeatures          []CuratedCatalogFeature       `json:"curatedFeatures,omitempty"`
+	CuratedFeaturesTruncated bool                          `json:"curatedFeaturesTruncated,omitempty"`
+	StaffCredits             []CatalogCredit               `json:"staffCredits,omitempty"`
+	HasCharacterCredits      bool                          `json:"hasCharacterCredits,omitempty"`
+	SeasonNumber             int32                         `json:"seasonNumber,omitempty"`
+	PartNumber               int32                         `json:"partNumber,omitempty"`
+	FieldSources             []CatalogFieldSource          `json:"fieldSources"`
+	ExternalIDs              []CatalogExternalID           `json:"externalIds"`
+	Anime                    Anime                         `json:"anime"`
+	Provider                 string                        `json:"provider,omitempty"`
+	ObservedAt               *time.Time                    `json:"observedAt,omitempty"`
+	Synonyms                 []string                      `json:"synonyms"`
+	Genres                   []string                      `json:"genres"`
+	Tags                     []string                      `json:"tags"`
+	Themes                   []string                      `json:"themes"`
+	Demographics             []string                      `json:"demographics"`
+	Studios                  []string                      `json:"studios"`
+	Relations                []CatalogRelation             `json:"relations"`
+	ConfirmedEpisodeDates    []CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
+	Episodes                 []CatalogEpisode              `json:"episodes"`
 }
 type CatalogFieldSource struct {
 	Field      string     `json:"field"`

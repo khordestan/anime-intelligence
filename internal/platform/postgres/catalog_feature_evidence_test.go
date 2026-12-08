@@ -47,6 +47,23 @@ func TestCatalogAnalystCuratedFeatureEligibilityAndBound(t *testing.T) {
 		JOIN anime_features f ON f.feature_key=v.key`, anime, now)
 
 	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
+	details := httptest.NewRecorder()
+	h.ServeHTTP(details, httptest.NewRequest("GET", "/api/v1/anime/"+anime+"/details", nil))
+	var public struct {
+		CuratedFeatures          []store.CuratedCatalogFeature
+		CuratedFeaturesTruncated bool
+	}
+	if details.Code != 200 || json.Unmarshal(details.Body.Bytes(), &public) != nil ||
+		!public.CuratedFeaturesTruncated || len(public.CuratedFeatures) != 20 ||
+		public.CuratedFeatures[0].Key != "synthetic.reviewed" || public.CuratedFeatures[0].Confidence != 0.9 ||
+		!public.CuratedFeatures[0].ObservedAt.Equal(now) {
+		t.Fatalf("unexpected details evidence: %d %s", details.Code, details.Body.String())
+	}
+	for _, blocked := range []string{"Hidden", "secret-reference", "synthetic.retracted", "synthetic.unreferenced"} {
+		if strings.Contains(details.Body.String(), blocked) {
+			t.Fatalf("excluded feature or source details in public response: %q", blocked)
+		}
+	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/analysis/catalog",
 		strings.NewReader(`{"topics":["curatedFeatures"],"animeIds":["`+anime+`"]}`)))
