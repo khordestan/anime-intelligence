@@ -1174,3 +1174,7 @@ Bulk progress PR #64 merged after [CI](https://github.com/khordestan/anime-intel
 
 - Added a restricted PostgreSQL integration workload with eight synthetic owners, 1,000 catalog titles and 128 loopback HTTP requests across public searches, private library reads and competing progress updates. Each paired update commits once and conflicts once, and every library response contains only its owner's entry.
 - Three local race-detector runs passed. Individual request workloads finished in 0.44–0.56 seconds in the disposable environment. The test uses a bounded context to detect hangs.
+
+## Dorohedoro Season 2 premiere notification regression
+
+The March 22 advance screening and March 25 announcement of the April 1 three-episode premiere have different meanings ([screening](https://dorohedoro.net/news/news_20260308_03.html), [release plan](https://dorohedoro.net/news/news_20260325_01.html)). The offline normalized-feed regression excludes the screening from regular episodes. It exercises scheduled episodes, date-only records and synthetic timed confirmations through the importer and the dashboard notification endpoint. On disposable PostgreSQL 16 the older-season franchise follower received episodes 1–3 exactly once, the older-season-only follower received none, and a repeated observation created zero new notices. Raw source classification and live availability are outside this fixture.
