@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "provider": "madb-offline-review",
+  "observedAt": "2026-12-08T00:00:00Z",
+  "titles": [
+    {
+      "externalId": "C15944",
+      "title": "名探偵コナン エピソード“ONE” 小さくなった名探偵",
+      "mediaType": "SPECIAL",
+      "status": "UNKNOWN",
+      "releaseYear": 2016,
+      "episodeCount": 1,
+      "confirmedEpisodeDates": [
+        {
+          "number": 1,
+          "date": "2016-12-09",
+          "reference": "https://www.tms-e.co.jp/alltitles/conan/entry-087202.html"
+        }
+      ]
+    }
+  ]
+}

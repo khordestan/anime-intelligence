@@ -15,3 +15,27 @@ Run `catalog-check -input=candidate.json -reference=reviewed.json` to compare a 
 The `accuracy.fields` object counts correct, missing and conflicting values for each reviewed field. Omit unknown reference values to leave them unjudged. A missing candidate title contributes missing values for its judged fields. Known zero episode totals are evaluated. Genres, studios and themes compare as normalized whole-label sets. Supply `-coverage` separately to see presence across the entire candidate. Use a representative, licensed sample before setting field targets.
 
 Add `-review-discrepancies` to an offline comparison to locate individual missing or mismatched judgments. The optional `accuracyReview` lists the external title ID, field, outcome, and the episode and track for schedule fields. It lists up to 1,000 discrepancies in reference order and counts the rest in `omitted`. The aggregate accuracy report and quality thresholds still use all judgments. The review output excludes field values.
+
+### Historical cross-source check for Detective Conan Episode “ONE”
+
+The [MADB candidate](evidence/madb-1.2.22/candidate.json) and [producer-reviewed reference](evidence/madb-1.2.22/reference.json) cover one selected 2016 Japanese television special. Both files use the collection ID C15944 as the comparison key. Its program record M131417 explicitly links to C15944. The broader Conan work is C1849. The producer identifies the special by its full Japanese title and broadcast date. The shared ID is a reviewed crosswalk, so the CLI's one matched ID does not measure automatic identity resolution. [Collection](https://mediaarts-db.artmuseums.go.jp/id/C15944) · [Program](https://mediaarts-db.artmuseums.go.jp/id/M131417) · [TMS production catalog](https://www.tms-e.co.jp/alltitles/conan/entry-087202.html)
+
+| Field | MADB 1.2.22 observation | Independent TMS evidence | Offline result |
+| --- | --- | --- | --- |
+| Historical date | Collection publication and start dates both give 2016-12-09 | TMS records the broadcast on 2016-12-09 | Calendar dates agree on manual inspection. The CLI scores the projected release year as correct. |
+| Format | The collection class is `AnimationTVRegularSeries`, mapped to `TV` | TMS describes a standalone two-hour special | Format mismatch, retained for review |
+| Title | The label has an extra space before the opening quote around ONE | The TMS heading omits that space | Exact-string mismatch on the same work |
+| Episode total and dated episode | The collection has no explicit total. The linked program has no broadcast date or episode number. | TMS records one episode and the broadcast date | Both fields are missing in the candidate. The projection keeps collection dates at title scope. |
+
+The reference uses the [TMS production catalog](https://www.tms-e.co.jp/alltitles/conan/entry-087202.html) for the title, broadcast and total, and the [producer's December 2016 announcement](https://blog.tms-e.co.jp/archives/2016-12.html) for the special classification. Both are producer sources. The candidate uses only MADB. All other fields are unjudged, including runtime, status, tracks and current availability. The observation timestamps label this review batch. No release time was inferred.
+
+Run from the repository root:
+
+```sh
+go run ./cmd/catalog-check \
+  -input docs/evidence/madb-1.2.22/candidate.json \
+  -reference docs/evidence/madb-1.2.22/reference.json \
+  -coverage -review-discrepancies
+```
+
+Source: Media Arts Database dataset 1.2.22, provided by the Media Arts Database. Its metadata is freely reusable under the publisher's dataset notice. This project's editors selected factual fields, mapped the format and projected the year. MADB credits its underlying collection record to SRPDY2016. The review includes no source archive, artwork or descriptive text. The SHA-256 digests of the downloaded JSON archives matched the publisher's release assets: `metadata207_json.zip` (collection), `329af44cd6ae30650d5302a15a96cacc812ae55b3a3b63686066e37e054b8129`; `metadata201_json.zip` (program), `576756be10037a0ba10b7cb7c02815abaf0ebd4b2542cdd6d8683e8aebb54bff`. [Versioned reuse notice, §1.2](https://github.com/mediaarts-db/dataset/blob/1.2.22/README.md) · [Versioned release](https://github.com/mediaarts-db/dataset/releases/tag/1.2.22)
