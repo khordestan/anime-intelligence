@@ -33,6 +33,7 @@ type CatalogFilter struct {
 	Studio           string
 	Staff            string `json:",omitempty"`
 	Character        string `json:",omitempty"`
+	Style            string `json:",omitempty"`
 }
 type FilteredCatalog interface {
 	FilterCatalog(context.Context, CatalogFilter, int, int) ([]Anime, error)
@@ -91,10 +92,11 @@ func (f CatalogFilter) Normalize() (CatalogFilter, error) {
 	f.Studio = strings.TrimSpace(f.Studio)
 	f.Staff = strings.TrimSpace(f.Staff)
 	f.Character = strings.TrimSpace(f.Character)
+	f.Style = strings.TrimSpace(f.Style)
 	if !utf8.ValidString(f.Query) || strings.ContainsRune(f.Query, 0) || len(f.Query) > 2048 {
 		return f, ErrCatalogFilter
 	}
-	for _, v := range []string{f.Genre, f.Theme, f.Demographic, f.Studio, f.Staff, f.Character} {
+	for _, v := range []string{f.Genre, f.Theme, f.Demographic, f.Studio, f.Staff, f.Character, f.Style} {
 		if !utf8.ValidString(v) || strings.ContainsRune(v, 0) || len(v) > 256 {
 			return f, ErrCatalogFilter
 		}
@@ -140,7 +142,7 @@ func (f CatalogFilter) Normalize() (CatalogFilter, error) {
 	return f, nil
 }
 func (f CatalogFilter) HasMetadataFilters() bool {
-	return f.ConfirmedRelease || f.ConfirmedTrack != "" || f.MetadataProvider != "" || f.SeasonNumber != nil || f.PartNumber != nil || f.MinYear != nil || f.MaxYear != nil || f.Sort != "" || f.MinEpisodes != nil || f.MaxEpisodes != nil || f.MediaType != "" || f.Status != "" || f.ReleaseYear != 0 || f.Season != "" || f.Genre != "" || f.Theme != "" || f.Demographic != "" || f.Studio != "" || f.Staff != "" || f.Character != ""
+	return f.ConfirmedRelease || f.ConfirmedTrack != "" || f.MetadataProvider != "" || f.SeasonNumber != nil || f.PartNumber != nil || f.MinYear != nil || f.MaxYear != nil || f.Sort != "" || f.MinEpisodes != nil || f.MaxEpisodes != nil || f.MediaType != "" || f.Status != "" || f.ReleaseYear != 0 || f.Season != "" || f.Genre != "" || f.Theme != "" || f.Demographic != "" || f.Studio != "" || f.Staff != "" || f.Character != "" || f.Style != ""
 }
 
 // Local has no imported taxonomy. An active source-label filter has no matches.
@@ -167,7 +169,7 @@ func (s Local) filterCatalog(ctx context.Context, f CatalogFilter, limit, offset
 		return nil, err
 	}
 	out := []Anime{}
-	if f.ConfirmedRelease || f.ConfirmedTrack != "" || f.MetadataProvider != "" || f.SeasonNumber != nil || f.PartNumber != nil || f.Genre != "" || f.Theme != "" || f.Demographic != "" || f.Studio != "" || f.Staff != "" || f.Character != "" {
+	if f.ConfirmedRelease || f.ConfirmedTrack != "" || f.MetadataProvider != "" || f.SeasonNumber != nil || f.PartNumber != nil || f.Genre != "" || f.Theme != "" || f.Demographic != "" || f.Studio != "" || f.Staff != "" || f.Character != "" || f.Style != "" {
 		return out, nil
 	}
 	for _, a := range s.Store.Catalog(f.Query, 100000, 0) {

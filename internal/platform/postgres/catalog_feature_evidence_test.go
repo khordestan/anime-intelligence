@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -47,6 +48,20 @@ func TestCatalogAnalystCuratedFeatureEligibilityAndBound(t *testing.T) {
 		JOIN anime_features f ON f.feature_key=v.key`, anime, now)
 
 	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
+	for _, label := range []string{"Hidden model feature", "Hidden ending feature", "Hidden inactive feature", "Hidden removed feature", "Hidden unreferenced feature", "Hidden future feature"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/anime?style="+url.QueryEscape(label), nil))
+		var findings struct{ Items []store.Anime }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &findings) != nil || len(findings.Items) != 0 {
+			t.Fatalf("excluded style matched public search %q: %d %s", label, w.Code, w.Body)
+		}
+	}
+	facets := httptest.NewRecorder()
+	h.ServeHTTP(facets, httptest.NewRequest("GET", "/api/v1/anime/facets?field=styles&prefix=Hidden", nil))
+	var labels store.CatalogFacetPage
+	if facets.Code != 200 || json.Unmarshal(facets.Body.Bytes(), &labels) != nil || len(labels.Items) != 0 || labels.HasMore {
+		t.Fatalf("excluded style appeared in public suggestions: %d %s", facets.Code, facets.Body)
+	}
 	details := httptest.NewRecorder()
 	h.ServeHTTP(details, httptest.NewRequest("GET", "/api/v1/anime/"+anime+"/details", nil))
 	var public struct {

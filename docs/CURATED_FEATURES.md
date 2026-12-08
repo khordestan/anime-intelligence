@@ -26,6 +26,8 @@ The CLI rejects elevated/owner roles, inherited memberships and any private-tabl
 
 A title's catalog details show its current positive, reviewed, non-spoiler traits separately from provider genres and spoiler-tagged themes. No AI request or account sign-in is required. The section is omitted when no eligible evidence is available. The response is capped at 20 traits with an explicit truncation marker. The database selects the latest eligible observation before rejecting zero values, so a withdrawn trait cannot fall back to its earlier positive observation. Raw review references and reviewer notes are not returned.
 
+In **Catalog filters**, choose **Find reviewed styles** and apply a label. The public search matches the exact label, case-insensitively, and combines it with existing title, format and other filters. Suggestions include only labels with a current eligible positive observation in the catalog. Unknown, unsupported and withdrawn evidence does not match; the starter mode has no reviewed styles.
+
 ## Season-one progression sample
 
 Both reviewed installments support the existing `power.leveling_system` feature. Its definition includes quests and similar mechanics. The distinction a viewer may care about is where the gains apply.
