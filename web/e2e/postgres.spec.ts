@@ -421,3 +421,51 @@ test("real public catalog scalar and sparse-source filters work without authenti
   await expect(page.getByText("No matching anime outside your library.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "View catalog details Solo Leveling", exact: true })).toHaveCount(0);
 });
+
+test("real PostgreSQL imported completed titles require explicit linked-season release consent", async ({ page, request }) => {
+  const title = "Solo Leveling";
+  const animeId = "10000000-0000-4000-8000-000000000001";
+  const email = "import-release-" + randomUUID() + "@example.test";
+  const registered = await withAuthBudget(() => request.post(API + "/auth/register", { data: { email, password } }));
+  expect(registered.status()).toBe(201);
+  const session: Session = await registered.json();
+  const headers = { Authorization: "Bearer " + session.token };
+  expect((await withAuthBudget(() => request.post(API + "/auth/email-verification/request", { headers }))).status()).toBe(202);
+  const proof = await verificationToken(request, email);
+  expect((await withAuthBudget(() => request.post(API + "/auth/email-verification/confirm", { data: { token: proof } }))).status()).toBe(204);
+
+  async function follows() {
+    const response = await request.get(API + "/follows", { headers });
+    expect(response.status()).toBe(200);
+    return (await response.json()).items;
+  }
+  await page.goto("/");
+  await signInRespectingThrottle(page, email);
+  await page.getByRole("button", { name: "Import watch list", exact: true }).click();
+  await page.getByLabel("Anime Intelligence watch-list JSON").setInputFiles({
+    name: "synthetic-completed-list.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, entries: [{ animeId, watchStatus: "COMPLETED", episodesWatched: 12 }] })),
+  });
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByText("Would add 1. Would skip 0 already in your library.")).toBeVisible();
+  expect(await follows()).toEqual([]);
+  await page.getByRole("button", { name: "Import new titles" }).click();
+  await expect(page.getByText("Watch list imported. Added 1. Skipped 0 already in your library.")).toBeVisible();
+  const article = page.getByRole("article").filter({ hasText: title });
+  await expect(article).toContainText("12/12 episodes watched");
+  expect(await follows()).toEqual([]);
+
+  const alerts = page.getByRole("region", { name: "Release alerts", exact: true });
+  await alerts.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  const scope = alerts.getByLabel("Release scope " + title, { exact: true });
+  const track = alerts.getByLabel("Release track " + title, { exact: true });
+  await expect(scope).toHaveValue("ANIME");
+  await scope.selectOption("FRANCHISE");
+  await track.selectOption("SUB");
+  await expect(alerts.getByRole("checkbox", { name: "Schedule changes and cancellations " + title })).not.toBeChecked();
+  expect(await follows()).toEqual([]);
+  await alerts.getByRole("button", { name: "Follow releases " + title, exact: true }).click();
+  await expect(alerts.getByRole("button", { name: "Stop alerts " + title, exact: true })).toBeVisible();
+  expect(await follows()).toEqual([expect.objectContaining({ animeId, scope: "FRANCHISE", track: "SUB", scheduleNotices: false })]);
+});
