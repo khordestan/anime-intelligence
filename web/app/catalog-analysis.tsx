@@ -6,7 +6,7 @@ import ProviderCredit from "./provider-credit";
 
 type ComparisonTitle = { id: string; title: string; releaseYear?: number };
 type ContinuityFact = { animeId: string; title: string; relation: "PREQUEL" | "SEQUEL"; providers: string[] | null };
-type Fact = { field: string; values: string[]; provider?: string; observedAt?: string; truncated?: boolean; confirmedEpisodeDates?: { number: number; date: string; reference: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: { key: string; name: string; confidence: number; observedAt: string }[] };
+type Fact = { field: string; values: string[]; provider?: string; observedAt?: string; truncated?: boolean; confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: { key: string; name: string; confidence: number; observedAt: string }[] };
 type Comparison = { field: "episodeCount" | "releaseYear"; difference: number; animeIds: [string, string] };
 type ReleaseScope = { episodeNumber?: number; track?: string };
 type Analysis = { model?: string; comparisons?: Comparison[]; sharedEvidence?: { field: "genres" | "studios"; values: string[] }[]; topicMatched: boolean; items: { animeId: string; title: string; evidence: Fact[] }[] };
@@ -238,6 +238,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
                             {fact.confirmedEpisodeDates?.map(item => (
                               <li key={item.number + ":date"}>
                                 Episode {item.number} · <time dateTime={item.date}>{item.date}</time> · Time and track unknown
+                                {item.provider && <> · Secondary source: {item.provider === "tvmaze" ? <ProviderCredit provider="tvmaze" /> : item.provider}</>}
                                 {item.reference.startsWith("https://") && <> · <a className="underline" href={item.reference} target="_blank" rel="noreferrer">Release source</a></>}
                               </li>
                             ))}

@@ -30,6 +30,19 @@ type SecondaryDateReview struct {
 // ReviewSecondaryDates compares one independently identified installment and one
 // operator-reviewed reference against the currently served primary date evidence.
 func ReviewSecondaryDates(ctx context.Context, conn *pgx.Conn, s feed.Snapshot, now time.Time, animeID, reference string) (SecondaryDateReview, error) {
+	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return SecondaryDateReview{}, ErrImport
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = tx.Rollback(cleanup)
+	}()
+	return compareSecondaryDates(ctx, tx, s, now, animeID, reference)
+}
+
+func compareSecondaryDates(ctx context.Context, tx pgx.Tx, s feed.Snapshot, now time.Time, animeID, reference string) (SecondaryDateReview, error) {
 	var result SecondaryDateReview
 	if s.Validate(now) != nil || s.Provider == shoboi.Provider || len(s.Titles) != 1 || animeID == "" || reference == "" {
 		return result, feed.ErrInvalid
@@ -43,17 +56,8 @@ func ReviewSecondaryDates(ctx context.Context, conn *pgx.Conn, s feed.Snapshot, 
 			return result, feed.ErrInvalid
 		}
 	}
-	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return result, ErrImport
-	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = tx.Rollback(cleanup)
-	}()
 	var approved bool
-	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_sources WHERE provider_key=$1 AND enabled AND COALESCE(policy_url,'')<>'')`, s.Provider).Scan(&approved)
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_sources WHERE provider_key=$1 AND enabled AND COALESCE(policy_url,'')<>'')`, s.Provider).Scan(&approved)
 	if err != nil {
 		return result, ErrImport
 	}

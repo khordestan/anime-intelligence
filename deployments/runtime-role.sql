@@ -69,3 +69,5 @@ REVOKE ALL ON FUNCTION review_continuity_addition(uuid, uuid, text, text, boolea
 GRANT SELECT(retired_id,anime_id) ON anime_redirects TO anime_runtime;
 REVOKE ALL ON FUNCTION review_catalog_placeholder_merge(uuid, uuid, uuid[], text, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION guard_retired_anime_identity() FROM PUBLIC;
+
+GRANT SELECT ON served_secondary_episode_dates TO anime_runtime;
