@@ -227,6 +227,14 @@ var mergeIndirectQueries = []struct{ dependency, query string }{
 			CASE WHEN jsonb_typeof(m.payload->'relations')='array' THEN m.payload->'relations' ELSE '[]'::jsonb END
 		) AS claim(value)
 		WHERE i.anime_id IN ($1,$2) AND claim.value->>'externalId'=i.external_id`},
+	// Date reviews are pinned to an exact mapping and are not foreign keys.
+	// Report accepted evidence separately from episodes actually visible.
+	{"public.eligible_secondary_episode_dates (accepted)", `SELECT count(*) FILTER (WHERE anime_id=$1),
+		count(*) FILTER (WHERE anime_id=$2) FROM public.eligible_secondary_episode_dates
+		WHERE state='accepted' AND anime_id IN ($1,$2)`},
+	{"public.served_secondary_episode_dates", `SELECT count(*) FILTER (WHERE anime_id=$1),
+		count(*) FILTER (WHERE anime_id=$2) FROM public.served_secondary_episode_dates
+		WHERE anime_id IN ($1,$2)`},
 	{"public.source_records (provider identity)", `SELECT count(*) FILTER (WHERE i.anime_id=$1),
 		count(*) FILTER (WHERE i.anime_id=$2) FROM public.source_records r
 		JOIN public.data_sources s ON s.id=r.source_id
