@@ -340,6 +340,10 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 	words := strings.FieldsFunc(strings.ToLower(question), func(r rune) bool { return !unicode.IsLetter(r) })
 	phrase := " " + strings.Join(words, " ") + " "
 	phrase = strings.ReplaceAll(phrase, " season of the year ", " quarter ")
+	phrase = strings.ReplaceAll(phrase, " feature film ", " film ")
+	phrase = strings.ReplaceAll(phrase, " feature films ", " film ")
+	phrase = strings.ReplaceAll(phrase, " direct follow up ", " continuity ")
+	phrase = strings.ReplaceAll(phrase, " direct follow ups ", " continuity ")
 	tokens := make(map[string]bool, len(words))
 	for _, word := range strings.Fields(phrase) {
 		tokens[word] = true
