@@ -1,0 +1,1 @@
+DROP VIEW public.catalog_reviewed_style_coverage;

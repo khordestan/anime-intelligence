@@ -17,15 +17,15 @@ type Fetcher interface{Fetch(context.Context,[]string)(feed.Snapshot,error)}
 // access through views/foreign relations, other schemas and security definers.
 // This check reads privilege metadata, never private rows.
 func CheckWriter(ctx context.Context, conn *pgx.Conn) error {
-	return checkPublicRole(ctx, conn, false)
+	return checkPublicRole(ctx, conn, false, false)
 }
 
 // CheckDateReviewer also permits the dedicated review table and eligibility view.
 func CheckDateReviewer(ctx context.Context, conn *pgx.Conn) error {
-	return checkPublicRole(ctx, conn, true)
+	return checkPublicRole(ctx, conn, true, false)
 }
 
-func checkPublicRole(ctx context.Context, conn *pgx.Conn, dateReviewer bool) error {
+func checkPublicRole(ctx context.Context, conn *pgx.Conn, dateReviewer, styleDiagnostics bool) error {
 	var unsafe bool
 	err:=conn.QueryRow(ctx,`SELECT r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication
 OR EXISTS(SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid)
@@ -35,6 +35,7 @@ OR EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
 WHERE left(n.nspname::text,3)<>'pg_' AND n.nspname<>'information_schema'
 AND c.relkind IN ('r','p','v','m','f')
 AND NOT ($1 AND n.nspname='public' AND ((c.relkind='v' AND c.relname='eligible_secondary_episode_dates') OR (c.relkind='r' AND c.relname='secondary_episode_date_reviews')))
+AND NOT ($2 AND n.nspname='public' AND c.relkind='v' AND c.relname='catalog_reviewed_style_coverage')
 AND (n.nspname<>'public' OR c.relkind<>'r' OR c.relrowsecurity OR c.relforcerowsecurity
 OR c.relname NOT IN ('anime','anime_external_ids','data_sources','source_records',
 'catalog_identity_retractions','catalog_continuity_retractions','catalog_continuity_additions','catalog_base_metadata','catalog_field_choices','catalog_field_choice_audits','catalog_schedule_observations','catalog_sync_state','catalog_fetch_state','catalog_fetch_jobs','catalog_metadata','anime_relations',
@@ -51,7 +52,7 @@ OR EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid='public.anime_redirects'
 OR EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE left(n.nspname::text,3)<>'pg_' AND n.nspname<>'information_schema'
 AND p.prosecdef AND has_function_privilege(current_user,p.oid,'EXECUTE'))
-FROM pg_roles r WHERE r.rolname=current_user`, dateReviewer).Scan(&unsafe)
+FROM pg_roles r WHERE r.rolname=current_user`, dateReviewer, styleDiagnostics).Scan(&unsafe)
 	if err!=nil||unsafe{return ErrWorker}
 	return nil
 }
