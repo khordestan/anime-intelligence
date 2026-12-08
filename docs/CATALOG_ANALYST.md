@@ -1,12 +1,18 @@
 # Catalog evidence tool
 
-In catalog details, **Ask about catalog facts** selects evidence for a question about the displayed title. Open **Compare with another title** to search the catalog, select a second title and view the evidence side by side. It recognizes English terms related to format, release year or quarter, episode count, status, native title, genres, studios, demographics, reviewed staff credits, confirmed releases, upcoming schedules or direct prequel and sequel links, or sourced installment numbering. When the topic is outside this list, it shows the supported facts with an explicit fallback message.
+In catalog details, **Ask about catalog facts** selects evidence for a question about the displayed title. Open **Compare with another title** to search the catalog, select a second title and view the evidence side by side. It recognizes English terms and a limited set of Persian expressions related to format, release year or quarter, episode count, status, native title, genres, studios, demographics, reviewed staff credits, confirmed releases, upcoming schedules or direct prequel and sequel links, or sourced installment numbering. When the topic is outside this list, it shows the supported facts with an explicit fallback message.
 
 `POST /api/v1/analysis/catalog` also accepts two distinct canonical IDs for side-by-side evidence. The request takes `question` and `animeIds`. Evidence uses resolved catalog fields and their reviewed field provenance when present. Blank evidence represents an unknown value. A known episode total of zero is returned as zero. Some starter catalog values have no external source. Long genre and studio lists are capped and marked truncated. When both titles have a known episode count or release year, the API includes a numeric difference for that field. The dashboard describes the difference beside the underlying facts. Unknown values never participate in a comparison.
 
 The route reads public catalog data through the same repository used by catalog details. It exposes a fixed field list and omits prose, spoiler tags and all account records. The default engine uses deterministic word matching and does not contact a model provider.
 
 The dashboard displays the release scope used for each answer. Changing the episode or track inputs leaves that label tied to the answer until the next request.
+
+## Ask a supported catalog question in Persian
+
+The default selector can match specific Persian questions without AI. For example, `این انیمه چند قسمت داره؟` selects episode count, `اسم اصلی این اثر چیه؟` selects native title, and `قسمت بعدی کی پخش می‌شه؟` selects upcoming schedules. An explicit confirmed-date question selects confirmed releases instead. The values and source labels are the same catalog evidence as in English; the dashboard is not translated and arbitrary questions are not supported. The native title is not language-tagged, so a request specifically for a Japanese title does not count as a recognized Persian topic. Streaming locations, age suitability, character spoilers and viewing-order advice are not inferred. Episode and track scope still comes from the controls, not numbers or track words typed in the question.
+
+A second [synthetic phrasing probe](../cmd/evaluate-catalog-selector/testdata/persian-phrasing-synthetic.json) matched 9 of 12 frozen judgments, including all five unsupported questions. The unmatched cases cover a Japanese-title request that the fixture originally treated as native title, a more formal start-year wording and an upcoming start-time phrasing. UI labels still render in English.
 
 ## Evaluate topic selection offline
 
@@ -72,6 +78,8 @@ A frozen synthetic pilot used 34 handmade English and Persian questions and the 
 | All | 34 | 19 | 9 | 21 |
 
 There were nine cases that both selectors matched, ten matched only by deterministic selection, and none matched only by the local model. Invalid local responses included duplicate field keys and token-limit or unparsable results, represented by an invalid marker instead of retaining arbitrary model text. The deterministic selector's documented scoped fallback returns release topics when it does not recognize a scoped question; the pilot judges unrelated questions as abstentions, so that design counts against the deterministic exact score. This is a local synthetic pilot, not representative quality evidence, production OpenAI performance or new Persian support. It does not justify switching the default to this model.
+
+The table records the baseline before Persian phrase support. Replaying the same frozen cases with the new matcher changes the eight unscoped Persian judgments from 2/8 to 7/8 (all other groups are unchanged). The one unmatched case asks specifically for a Japanese title, which the frozen judgment treated as the untagged native title. This small synthetic suite does not establish accuracy for general Persian questions.
 
 Replay the captured output without model weights, provider access or API credentials:
 
