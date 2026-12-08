@@ -81,6 +81,8 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 - [ ] Comprehensive approved metadata and release-evidence adapters
 - [x] Display reviewed date-only episode release evidence with source links
 
+The Shoboi converter and manual bounded lookup prepare one reviewed UNKNOWN-track broadcast prediction set. It is not a licensed production activation, periodic sync or confirmed availability adapter.
+
 Regional streaming offers and the where-to-watch feature are deferred beyond pre-production. The Iran pilot research is retained for later. [Streaming availability evaluation](docs/AVAILABILITY_SOURCES.md#iran-pilot)
 
 - [x] Opt-in selected neutral metadata observations, full transactional import preview and bounded operator field-change history
