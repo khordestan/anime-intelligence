@@ -7,7 +7,7 @@ Initial review 2026-11-15; TVmaze review added 2026-11-17 against primary source
 | Reviewed neutral feed | Strict version-1 JSON | Rich structured title metadata | Typed canonical resolution | Revisioned by track | Explicit `releasedAt` or reviewed primary calendar dates | Administrator source registration required |
 | Wikidata CC0 | Explicit-item live Action API fetch | Selected supported anime-work labels/native names/aliases, genres, year and non-conflicting episode totals | Unsupported | Unsupported | Unsupported | No scheduled job or database source enabled |
 | TVmaze CC BY-SA 4.0 | Explicit reviewed show/season HTTPS fetch and opt-in durable jobs | Adapted season label and explicit premiere year; unknown totals/status | Unsupported | Regular season-local UNKNOWN-track airstamps | Unsupported; never inferred | Source approval, anime-season review flag and attribution required; idle by default |
-| Shoboi Calendar | Offline reviewed XML only | Not imported | Unsupported | Single reviewed Japanese channel and installment; UNKNOWN-track predictions | Unsupported; never inferred | Source approval and reviewed mapping required; no network client |
+| Shoboi Calendar | Offline reviewed XML or explicit one-shot lookup | Not imported | Unsupported | Single reviewed Japanese channel and installment; UNKNOWN-track predictions | Unsupported; never inferred | No scheduled worker or active source |
 | Jikan v4 | Offline full-anime and episode-page converters | Typed/localized and legacy names, aliases, synopsis, media/status/year/quarter, nullable totals, separate genres/themes/demographics plus legacy tags/studios | Anime-only supported relations; manga/adaptation edges excluded | Aired timestamps as UNKNOWN-track schedules | Unsupported; never inferred | Network collection disabled pending source-use approval |
 | AniList | None | Not ingested | Not ingested | Not ingested | Not ingested | Excluded under current tracker/collection restrictions |
 
@@ -114,7 +114,7 @@ TVmaze schedules can enrich an already mapped canonical title using the explicit
 
 ## Shoboi Calendar offline Japanese schedules
 
-The dedicated converter accepts a saved [ProgLookup XML response](https://docs.cal.syoboi.jp/spec/db.php/). There is no network client or worker. The source [permits copying and automated retrieval](https://docs.cal.syoboi.jp/about/) but describes manually entered scheduling data, warns about dates more than a week ahead, and [documents access limits](https://docs.cal.syoboi.jp/rule/bot/). This does not establish a right to ingest or distribute third-party prose, artwork or streaming availability; none is read into the neutral feed. A deployment still needs separate source approval, attribution and scope review.
+The dedicated converter accepts a saved [ProgLookup XML response](https://docs.cal.syoboi.jp/spec/db.php/). An optional command can prepare one bounded observation after explicit review; there is no scheduled worker. The source [permits copying and automated retrieval](https://docs.cal.syoboi.jp/about/) but describes manually entered scheduling data, warns about dates more than a week ahead, and [documents access limits](https://docs.cal.syoboi.jp/rule/bot/). This does not establish a right to ingest or distribute third-party prose, artwork or streaming availability; none is read into the neutral feed. A deployment still needs separate source approval, attribution and scope review.
 
 Review the exact Shoboi title, Japanese channel, canonical installment and source episode range before conversion. For example, [Frieren season two lists overall episodes 29–38](https://frieren-anime.jp/story/index.html), not season-local episodes 29–38. A bounded source check for its first Japanese broadcast returned the same episode number on several channels at two different local times, so the converter requires one reviewed channel and never chooses the earliest from the whole response. It handles date rollover as JST (UTC+09:00), uses the actual retrieval timestamp, and explicitly maps the first reviewed source episode to season-local episode one. The example below uses synthetic identifiers:
 
@@ -124,6 +124,22 @@ go run ./cmd/catalog-convert-shoboi -input=programs.xml -observed-at=2026-01-21T
 ```
 
 Ask for PID, TID, ChID, Count, Revision, Flag, Deleted, StTime and EdTime when saving a bounded XML response. The converter requires a successful internal Result code. It refuses capped responses and ambiguous same-episode timings. It ignores [reruns and special/unknown flags](https://docs.cal.syoboi.jp/spec/proginfo-flag/), deleted latest revisions, non-episode rows and forecasts more than seven days after the observation. It does not recreate a removed prediction, infer a delay or retract an earlier stored schedule when a row is absent. Cross-channel or part numbering is never guessed. The local timestamp remains an UNKNOWN-track prediction; a historical airstamp does not verify that a release actually occurred.
+
+### One-shot acquisition after review
+
+The separate operator command requires an affirmative review flag and one exact title, channel, episode window and inclusive-start/exclusive-end date window in Japan time. Dates are limited to 31 days per request and an end no more than seven days after the observed time; the requested installment interval is at most 100 episode numbers. The example uses synthetic IDs and is for illustration only:
+
+```sh
+go run ./cmd/catalog-fetch-shoboi -reviewed -tid=99000 -channel=900 \
+  -title='Reviewed installment title' -season=2 -first=29 -last=38 \
+  -from=2026-01-21 -until=2026-01-25 > schedule.json
+```
+
+It requests only the documented `https://cal.syoboi.jp/db.php` ProgLookup endpoint, with `TID`, `ChID`, `StTime` and the selected XML fields; it does not fetch HTML or filter by episode count upstream because that can omit deletion revisions. Redirects, capped or invalid responses, and out-of-window predictions produce no snapshot. The documented User-Agent identifies the project. No retry or scheduled refresh runs.
+
+Use one operator and one machine for this review. A lock and a persistent five-minute minimum pause apply across scopes in the application's OS cache directory; HTTP Retry-After can extend that pause. The normalized schedule is reused while fresh without changing its observation time. For responses without an explicit freshness policy, the command's fallback is 30 minutes. No-store, no-cache or unsupported Vary responses are not persisted. A failed request does not replace the last successful observation. Use the existing offline converter for saved XML; do not bypass the pacing cache or schedule the command. If the process was interrupted and leaves a lock, clear only the lock after verifying there is no running acquisition.
+
+The command does not touch the database, register a source, confirm availability or create events. The HTTP transport is verified with synthetic responses only. Deployment-specific approval, worker admission and periodic incremental refresh remain out of scope.
 
 After a separate source approval and [exact canonical mapping](CATALOG_IDENTITIES.md), the existing schedules-only preview can check a reviewed output file. Normal metadata imports, confirmed dates, releasedAt facts, known tracks and schedule-change event publication are refused for this source key. No source was enabled or imported into a real database.
 

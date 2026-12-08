@@ -1182,3 +1182,7 @@ The March 22 advance screening and March 25 announcement of the April 1 three-ep
 ## Secondary episode dates for missing primary evidence
 
 The date-review command can prepare, accept and withdraw one explicitly reviewed episode day. Restricted catalog details and analyst reads use a filtered view, with the secondary provider and citation attached to the individual date. A primary metadata refresh, a changed mapping or source approval, or multiple eligible secondary receipts prevents the old evidence from being presented. The existing timed release, schedule, availability and delivery paths are unchanged. The disposable PostgreSQL lifecycle regression covers replay, ambiguity, withdrawal, source re-enablement, mapping movement and return, and primary correction followed by removal.
+
+## One-shot Shoboi schedule acquisition
+
+A separate command prepares a reviewed schedule snapshot for one title, channel and bounded Japanese date range. It reuses fresh normalized observations and persists pacing and retry advice. Transport verification uses synthetic XML and a fake HTTP round tripper. The worker, source registration, catalog import and release delivery paths are unchanged.
