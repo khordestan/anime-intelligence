@@ -348,18 +348,23 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 	for _, word := range strings.Fields(phrase) {
 		tokens[word] = true
 	}
-	asksFormat := tokens["format"] || tokens["type"] || strings.Contains(phrase, " kind of anime ")
+	asksFormat := tokens["format"] || tokens["type"] || strings.Contains(phrase, " kind of anime ") ||
+		(tokens["classify"] && tokens["anime"] && !tokens["genre"] && !tokens["genres"])
 	asksNativeTitle := strings.Contains(phrase, " original language title ")
 	asksQuarter := tokens["quarter"]
 	asksEpisodeCount := tokens["count"] || tokens["total"] || strings.Contains(phrase, " how many episodes ")
-	asksConfirmedDate := tokens["confirmed"] && tokens["date"]
+	asksConfirmedDate := (tokens["confirmed"] && (tokens["date"] || tokens["day"])) ||
+		(tokens["day"] && (strings.Contains(phrase, " come out ") || strings.Contains(phrase, " came out ") || tokens["released"]))
 	asksPrice := tokens["price"] || tokens["pricing"] || (tokens["cost"] && tokens["rent"])
-	asksEndingPreference := tokens["best"] && tokens["ending"]
+	asksEpisodeOpinion := (tokens["best"] && tokens["ending"]) || strings.Contains(phrase, " most heartbreaking ")
 	if asksFormat {
 		tokens["format"] = true
 	}
 	if asksNativeTitle {
 		tokens["native"] = true
+	}
+	if asksConfirmedDate {
+		tokens["confirmed"] = true
 	}
 	if releaseScoped {
 		availability := strings.Contains(phrase, " become available ")
@@ -398,7 +403,7 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 				continue
 			}
 		case "episodeCount":
-			if (asksConfirmedDate || asksEndingPreference) && !asksEpisodeCount {
+			if (asksConfirmedDate || asksEpisodeOpinion) && !asksEpisodeCount {
 				continue
 			}
 		}
