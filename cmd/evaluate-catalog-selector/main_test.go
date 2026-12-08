@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog"
@@ -34,5 +35,32 @@ func TestSyntheticEvaluationExample(t *testing.T) {
 	}
 	if report.Coverage != wantCoverage {
 		t.Fatalf("coverage: got %+v, want %+v", report.Coverage, wantCoverage)
+	}
+}
+
+func TestEvaluationReportsOnlyRecognizedTopicDifferences(t *testing.T) {
+	fixture := `{"version":1,"cases":[
+		{"id":"different","question":"What year and format?","expectedFields":["mediaType","episodeCount"],"modelFields":["mediaType","genres"]},
+		{"id":"invalid","question":"What year?","expectedFields":["releaseYear"],"modelFields":["private invalid text"]}
+	]}`
+	var output bytes.Buffer
+	if err := run(bytes.NewBufferString(fixture), &output); err != nil {
+		t.Fatal(err)
+	}
+	var report catalog.SelectorEvaluationReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	got := report.Cases[0]
+	if got.DeterministicDifference == nil || got.ModelDifference == nil ||
+		!slices.Equal(got.DeterministicDifference.Missing, []string{"episodeCount"}) ||
+		!slices.Equal(got.DeterministicDifference.Unexpected, []string{"releaseYear"}) ||
+		!slices.Equal(got.ModelDifference.Missing, []string{"episodeCount"}) ||
+		!slices.Equal(got.ModelDifference.Unexpected, []string{"genres"}) {
+		t.Fatalf("unexpected topic differences: %s", output.String())
+	}
+	if invalid := report.Cases[1]; !invalid.InvalidModel || invalid.ModelDifference != nil ||
+		invalid.DeterministicDifference != nil || bytes.Contains(output.Bytes(), []byte("private invalid text")) {
+		t.Fatalf("unexpected invalid case projection: %s", output.String())
 	}
 }

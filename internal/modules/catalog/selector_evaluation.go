@@ -22,10 +22,33 @@ type SelectorJudgment struct {
 }
 
 type SelectorCaseResult struct {
-	ID            string `json:"id"`
-	Deterministic bool   `json:"deterministicExact"`
-	Model         *bool  `json:"modelExact,omitempty"`
-	InvalidModel  bool   `json:"invalidModel,omitempty"`
+	ID                      string                   `json:"id"`
+	Deterministic           bool                     `json:"deterministicExact"`
+	Model                   *bool                    `json:"modelExact,omitempty"`
+	InvalidModel            bool                     `json:"invalidModel,omitempty"`
+	DeterministicDifference *SelectorTopicDifference `json:"deterministicDifference,omitempty"`
+	ModelDifference         *SelectorTopicDifference `json:"modelDifference,omitempty"`
+}
+
+// SelectorTopicDifference contains only recognized topic identifiers.
+type SelectorTopicDifference struct {
+	Missing    []string `json:"missing,omitempty"`
+	Unexpected []string `json:"unexpected,omitempty"`
+}
+
+func selectorTopicDifference(expected, selected []string) *SelectorTopicDifference {
+	difference := &SelectorTopicDifference{}
+	for _, topic := range expected {
+		if !slices.Contains(selected, topic) {
+			difference.Missing = append(difference.Missing, topic)
+		}
+	}
+	for _, topic := range selected {
+		if !slices.Contains(expected, topic) {
+			difference.Unexpected = append(difference.Unexpected, topic)
+		}
+	}
+	return difference
 }
 
 type SelectorSummary struct {
@@ -132,6 +155,9 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 			deterministic = nil
 		}
 		result := SelectorCaseResult{ID: item.ID, Deterministic: report.Deterministic.add(expected, deterministic, true)}
+		if !result.Deterministic {
+			result.DeterministicDifference = selectorTopicDifference(expected, deterministic)
+		}
 		if item.ModelFields != nil {
 			if report.Model == nil {
 				report.Model = &SelectorSummary{}
@@ -146,6 +172,9 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 			exact := report.Model.add(expected, got, valid)
 			result.Model = &exact
 			result.InvalidModel = !valid
+			if valid && !exact {
+				result.ModelDifference = selectorTopicDifference(expected, got)
+			}
 			switch {
 			case result.Deterministic && exact:
 				report.PairedOutcomes.BothExact++

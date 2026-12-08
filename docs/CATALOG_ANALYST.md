@@ -53,3 +53,5 @@ The offline report includes coverage for unscoped, episode-only, track-only, and
 An unscoped question about a title's premiere year selects the catalog year. Explicit confirmation questions and scoped release questions can also select recorded episode release evidence. The deterministic selector recognizes phrasing for anime format, original-language title, and season of the year. It uses context to distinguish a film mentioned in a studio question from a request for its format, and calendar confirmation questions from episode-count questions.
 
 Confirmed release answers include up to 20 sourced calendar dates from the primary catalog observation, with the time and track shown as unknown. Episode-only filters apply to these dates. Questions scoped to a release track use only timed records for that track.
+
+For a topic mismatch, the evaluator lists missing and unexpected topic identifiers by case ID. Invalid model selections stay flagged and their raw values are omitted. The report does not include question text or catalog values.
