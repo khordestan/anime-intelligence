@@ -55,6 +55,41 @@ func runConcurrentDashboardWorkload(t *testing.T, owners, rounds, titles int) {
 	FROM generate_series(1,$1) n CROSS JOIN source`, titles); err != nil {
 		t.Fatal(err)
 	}
+	// A later zero withdraws most positive histories. A still newer model
+	// guess is not eligible and must not make those titles browsable again.
+	if _, err := admin.Exec(setup, `INSERT INTO anime_feature_observations
+	  (anime_id,feature_id,value,confidence,source_kind,evidence,observed_at)
+	  SELECT ('20000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
+	    f.id,r.value,1,r.kind,'{"reference":"https://example.test/workload-style"}',now()-r.age
+	  FROM generate_series(1,$1) n
+	  JOIN anime_features f ON f.feature_key='power.leveling_outside_game'
+	  CROSS JOIN (VALUES (1,'CURATED',interval '3 days'),(0,'CURATED',interval '2 days'),
+	    (1,'MODEL',interval '1 day')) r(value,kind,age)
+	  WHERE r.age=interval '3 days' OR n%3<>0`, titles); err != nil {
+		t.Fatal(err)
+	}
+	type filterMode struct {
+		query string
+		label string
+		staff bool
+		style bool
+	}
+	modes := []filterMode{
+		{},
+		{"&staff=Synthetic+Sample+Staff", " (staff filter)", true, false},
+		{"&style=Leveling+outside+a+game", " (reviewed style filter)", false, true},
+		{"&staff=Synthetic+Sample+Staff&style=Leveling+outside+a+game", " (staff and reviewed style filters)", true, true},
+	}
+	expectedPages := make([][]string, len(modes))
+	for i, mode := range modes {
+		for n := 1; n <= titles; n++ {
+			if (!mode.staff || n%2 == 0) && (!mode.style || n%3 == 0) {
+				expectedPages[i] = append(expectedPages[i], "Synthetic workload title "+strconv.Itoa(n))
+			}
+		}
+		slices.Sort(expectedPages[i])
+		expectedPages[i] = expectedPages[i][:12]
+	}
 	accounts := make([]account, owners)
 	for i := range accounts {
 		session, err := db.Register(setup, fmt.Sprintf("mixed-%d@example.test", i), "synthetic-mixed-workload-password")
@@ -92,8 +127,13 @@ func runConcurrentDashboardWorkload(t *testing.T, owners, rounds, titles int) {
 		defer func() {
 			elapsed := time.Since(started)
 			route, query, _ := strings.Cut(path, "?")
-			if strings.Contains(query, "&staff=") {
-				route += " (staff filter)"
+			switch staff, style := strings.Contains(query, "&staff="), strings.Contains(query, "&style="); {
+			case staff && style:
+				route += modes[3].label
+			case style:
+				route += modes[2].label
+			case staff:
+				route += modes[1].label
 			}
 			sampleMu.Lock()
 			samples[method+" "+route] = append(samples[method+" "+route], elapsed)
@@ -137,23 +177,19 @@ func runConcurrentDashboardWorkload(t *testing.T, owners, rounds, titles int) {
 						statuses[i] = status
 					})
 				}
-				search := "/api/v1/anime?q=Synthetic+workload+title&limit=12"
-				filtered := count%2 == 1
-				if filtered {
-					search += "&staff=Synthetic+Sample+Staff"
-				}
-				status, data, err := call(0, "GET", search, "", "")
+				index := count % len(modes)
+				search := "/api/v1/anime?q=Synthetic+workload+title&limit=12" + modes[index].query
+				status, data, err := call(count%len(servers), "GET", search, "", "")
 				var catalog struct{ Items []store.Anime }
-				if err != nil || status != 200 || json.Unmarshal(data, &catalog) != nil || len(catalog.Items) != 12 {
-					t.Errorf("catalog response status=%d items=%d error=%v", status, len(catalog.Items), err)
-				}
-				if filtered {
-					for _, item := range catalog.Items {
-						suffix := strings.TrimPrefix(item.Title, "Synthetic workload title ")
-						number, err := strconv.Atoi(suffix)
-						if err != nil || number%2 != 0 {
-							t.Errorf("staff filter returned a title outside the exact fixture: %s", item.Title)
-						}
+				if err != nil || status != http.StatusOK || json.Unmarshal(data, &catalog) != nil || len(catalog.Items) != 12 {
+					t.Errorf("catalog response%s status=%d items=%d error=%v", modes[index].label, status, len(catalog.Items), err)
+				} else {
+					got := make([]string, len(catalog.Items))
+					for i, item := range catalog.Items {
+						got[i] = item.Title
+					}
+					if !slices.Equal(got, expectedPages[index]) {
+						t.Errorf("catalog page%s differed: got %v, want %v", modes[index].label, got, expectedPages[index])
 					}
 				}
 				writes.Wait()
@@ -178,10 +214,15 @@ func runConcurrentDashboardWorkload(t *testing.T, owners, rounds, titles int) {
 		name  string
 		count int
 	}{
-		{"GET /api/v1/anime", owners * ((rounds + 1) / 2)},
-		{"GET /api/v1/anime (staff filter)", owners * (rounds / 2)},
 		{"GET /api/v1/tracker", owners * rounds},
 		{"PATCH /api/v1/tracker/bulk-progress", 2 * owners * rounds},
+	}
+	for i, mode := range modes {
+		n := owners * ((rounds + len(modes) - 1 - i) / len(modes))
+		routes = append(routes, struct {
+			name  string
+			count int
+		}{"GET /api/v1/anime" + mode.label, n})
 	}
 	for _, route := range routes {
 		durations := samples[route.name]
