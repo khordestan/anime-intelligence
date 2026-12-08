@@ -125,6 +125,10 @@ func TestReviewedReleaseRetractionPreservesHistoryAndFencesDelivery(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
+		if first == survivor && !slices.Contains(report.ReleaseEvents,
+			catalogidentity.MergeImpactReleaseEvent{Kind: "EPISODE_RELEASE_RETRACTED", SourceRetained: 1}) {
+			t.Fatalf("retraction explicitly kept by the merge was omitted or counted twice: %+v", report.ReleaseEvents)
+		}
 		for _, conflict := range report.Conflicts {
 			if conflict.Kind == "published_releases_with_revised_confirmation" {
 				if conflict.Count != want {
