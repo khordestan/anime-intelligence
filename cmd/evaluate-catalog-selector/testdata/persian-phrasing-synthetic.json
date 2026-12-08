@@ -1,0 +1,13 @@
+{"version":1,"cases":[
+{"id":"h01","question":"چند قسمت داره این مجموعه؟","expectedFields":["episodeCount"]},
+{"id":"h02","question":"استودیو سازنده و ژانرها رو می‌گی؟","expectedFields":["studios","genres"]},
+{"id":"h03","question":"عنوان ژاپنی این اثر چیه؟","expectedFields":["nativeTitle"]},
+{"id":"h04","question":"این مجموعه نخستین بار در کدوم سال پخش شد؟","expectedFields":["releaseYear"]},
+{"id":"h05","question":"پخش قسمت جدید چه زمانی شروع می‌شود؟","expectedFields":["upcomingSchedule"]},
+{"id":"h06","question":"نخست در کدام سال روی آنتن رفت؟","expectedFields":["releaseYear"]},
+{"id":"h07","question":"کی پخش شده قسمت چهارم؟","expectedFields":["confirmedReleases"]},
+{"id":"h08","question":"از نظر سن برای بچه‌ها مناسبه؟","expectedFields":[]},
+{"id":"h09","question":"اول کدوم رو باید تماشا کنم؟","expectedFields":[]},
+{"id":"h10","question":"این سریال رو از کجا می‌تونم قانونی ببینم؟","expectedFields":[]},
+{"id":"h11","question":"کدوم دوبلور صداپیشه شخصیت بود؟","expectedFields":[]},
+{"id":"h12","question":"قیمت بلیت پخش سینمایی چقدره؟","expectedFields":[]}]}
