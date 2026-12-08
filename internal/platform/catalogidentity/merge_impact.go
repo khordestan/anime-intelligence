@@ -146,12 +146,11 @@ func InspectMergeImpact(ctx context.Context, conn *pgx.Conn, source, target pgty
 }
 
 func inspectMergeReleaseEvents(ctx context.Context, tx pgx.Tx, source, target pgtype.UUID) ([]MergeImpactReleaseEvent, error) {
-	rows, err := tx.Query(ctx, `WITH events AS (
-		SELECT aggregate_id AS title_id, id, event_type, false AS retained
-		FROM public.domain_events
-		WHERE aggregate_type='ANIME' AND aggregate_id IN ($1,$2)
-		UNION
-		SELECT r.anime_id, e.id, e.event_type, true
+	// A correction reviewed after a merge stays under the retired title UUID.
+	// Attribute it through the audited original release, and deduplicate
+	// corrections already recorded explicitly by the original merge review.
+	rows, err := tx.Query(ctx, `WITH retained_events AS (
+		SELECT r.anime_id AS title_id, e.id, e.event_type, e.aggregate_id
 		FROM public.anime_redirects r
 		CROSS JOIN LATERAL unnest(
 			COALESCE(r.retained_release_event_ids, ARRAY[r.retained_release_event_id]) ||
@@ -159,6 +158,20 @@ func inspectMergeReleaseEvents(ctx context.Context, tx pgx.Tx, source, target pg
 		) event_ids(id)
 		JOIN public.domain_events e ON e.id=event_ids.id AND e.aggregate_type='ANIME' AND e.aggregate_id=r.retired_id
 		WHERE r.anime_id IN ($1,$2)
+	), events AS (
+		SELECT aggregate_id AS title_id, id, event_type, false AS retained
+		FROM public.domain_events
+		WHERE aggregate_type='ANIME' AND aggregate_id IN ($1,$2)
+		UNION
+		SELECT title_id, id, event_type, true FROM retained_events
+		UNION
+		SELECT original.title_id, correction.id, correction.event_type, true
+		FROM retained_events original
+		JOIN public.domain_events correction ON correction.event_key='episode-retracted:'||original.id
+			AND correction.aggregate_type='ANIME' AND correction.aggregate_id=original.aggregate_id
+			AND correction.event_type='EPISODE_RELEASE_RETRACTED'
+			AND correction.payload->>'originalEventId'=original.id::text
+		WHERE original.event_type='EPISODE_RELEASED'
 	), classified AS (
 		SELECT title_id, retained, CASE WHEN event_type IN (
 			'EPISODE_RELEASED','SEASON_ANNOUNCED','SCHEDULE_CHANGED','EPISODE_DELAY_REPORTED',

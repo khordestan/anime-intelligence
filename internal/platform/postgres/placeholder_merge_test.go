@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogidentity"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/internal/platform/releasepush"
@@ -759,6 +761,37 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 		t.Fatalf("retained episode was eligible for push replay: %v, %v", claim, err)
 	}
 
+	assertRetainedRetractions := func(want int64) {
+		t.Helper()
+		var source, target pgtype.UUID
+		if err := source.Scan("10000000-0000-4000-8000-000000000001"); err != nil {
+			t.Fatal(err)
+		}
+		if err := target.Scan(survivor); err != nil {
+			t.Fatal(err)
+		}
+		report, err := catalogidentity.InspectMergeImpact(ctx, owner, source, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var expected []catalogidentity.MergeImpactReleaseEvent
+		if want > 0 {
+			expected = []catalogidentity.MergeImpactReleaseEvent{
+				{Kind: "EPISODE_RELEASE_RETRACTED", TargetRetained: want},
+			}
+		}
+		var corrections []catalogidentity.MergeImpactReleaseEvent
+		for _, event := range report.ReleaseEvents {
+			if event.Kind == "EPISODE_RELEASE_RETRACTED" {
+				corrections = append(corrections, event)
+			}
+		}
+		if !slices.Equal(corrections, expected) {
+			t.Fatalf("merge impact corrections: got %+v, want %+v", corrections, expected)
+		}
+	}
+	assertRetainedRetractions(0)
+
 	revisedAt := recentRelease.Add(10 * time.Second)
 	var revision string
 	if err := owner.QueryRow(ctx, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,actual_released_at,schedule_status,source_id,revision)
@@ -795,6 +828,7 @@ func TestReviewedPublishedReleaseRetainsNoticeAndEvent(t *testing.T) {
 			t.Fatalf("retained retraction apply or replay: %q %v", got, err)
 		}
 	}
+	assertRetainedRetractions(1)
 	page, err = repo.NotificationHistory(ctx, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != notice || !page.Items[0].Retracted ||
 		page.Items[0].AnimeID != survivor || page.Items[0].RevisedReleaseAt == nil ||
