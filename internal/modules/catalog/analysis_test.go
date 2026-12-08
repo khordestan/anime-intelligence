@@ -443,6 +443,11 @@ func TestAnalysisSelectsExplicitRequestsInContext(t *testing.T) {
 		{question: "What date is confirmed for those episodes?", topics: "confirmedReleases"},
 		{question: "How many episodes are there and what date is confirmed?", topics: "episodeCount,confirmedReleases"},
 		{question: "When did this episode release?", scope: analysisReleaseScope{EpisodeNumber: &episode, Track: "SUB"}, topics: "confirmedReleases"},
+		{question: "What is the planned air date?", scope: analysisReleaseScope{Track: "DUB"}, topics: "upcomingSchedule"},
+		{question: "When did the episode become available?", scope: analysisReleaseScope{EpisodeNumber: &episode}, topics: "confirmedReleases"},
+		{question: "When will the episode become available?", scope: analysisReleaseScope{EpisodeNumber: &episode}, topics: "upcomingSchedule"},
+		{question: "When will the episode release?", scope: analysisReleaseScope{EpisodeNumber: &episode}, topics: "upcomingSchedule"},
+		{question: "When was it released and what air date was planned?", scope: analysisReleaseScope{Track: "SUB"}, topics: "confirmedReleases,upcomingSchedule"},
 		{question: "What does this movie cost to rent?"},
 		{question: "Which episode has the best ending?"},
 	} {

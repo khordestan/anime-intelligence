@@ -357,8 +357,17 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 	if asksNativeTitle {
 		tokens["native"] = true
 	}
-	if releaseScoped && tokens["release"] {
-		tokens["released"] = true
+	if releaseScoped {
+		availability := strings.Contains(phrase, " become available ")
+		future := tokens["will"] || tokens["planned"] || tokens["scheduled"] || tokens["upcoming"]
+		if strings.Contains(phrase, " became available ") || (tokens["did"] && (availability || tokens["release"])) ||
+			(tokens["release"] && !future) {
+			tokens["released"] = true
+		}
+		if strings.Contains(phrase, " air date ") || strings.Contains(phrase, " air dates ") ||
+			(future && (availability || tokens["release"])) {
+			tokens["airdate"] = true
+		}
 	}
 	// Titles can have a premiere year without episode-level confirmations.
 	// Keep explicitly requested release evidence and scoped release questions.
