@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-08T22:10:00Z",
+  "records": [
+    {
+      "animeId": "30000000-0000-4000-8000-000000000681",
+      "featureKey": "protagonist.overpowered",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://overlord-anime.com/_season1/introduction.html"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000681",
+      "featureKey": "power.magic",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://overlord-anime.com/_season1/introduction.html"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000681",
+      "featureKey": "world.dark_fantasy",
+      "value": 1,
+      "confidence": 0.95,
+      "reference": "https://overlord-anime.com/_season1/introduction.html"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000682",
+      "featureKey": "protagonist.overpowered",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://shadow-garden.jp/1st/story/"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000682",
+      "featureKey": "power.magic",
+      "value": 1,
+      "confidence": 0.95,
+      "reference": "https://shadow-garden.jp/1st/story/"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000682",
+      "featureKey": "protagonist.hidden_identity",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://shadow-garden.jp/1st/story/"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000682",
+      "featureKey": "tone.comedic",
+      "value": 1,
+      "confidence": 0.95,
+      "reference": "https://shadow-garden.jp/1st/story/"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000683",
+      "featureKey": "protagonist.overpowered",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://mashleanime.com/1st/character/"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000683",
+      "featureKey": "power.magic",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://mashleanime.com/1st/"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000683",
+      "featureKey": "protagonist.hidden_identity",
+      "value": 1,
+      "confidence": 0.95,
+      "reference": "https://mashleanime.com/1st/"
+    },
+    {
+      "animeId": "30000000-0000-4000-8000-000000000683",
+      "featureKey": "tone.comedic",
+      "value": 1,
+      "confidence": 0.95,
+      "reference": "https://mashleanime.com/1st/"
+    }
+  ]
+}

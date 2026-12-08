@@ -1212,3 +1212,7 @@ An opt-in diagnostics command counts current visible positive styles, titles wit
 ## Pinned MADB offline review projection
 
 A separate command verifies one official regular-series metadata ZIP before decoding and projects only reviewed exact collection IDs, their title labels and compatible years into an offline evaluator candidate. It deliberately omits archive format and totals after the Conan and Attack on Titan discrepancy reviews, and cannot produce release dates or events. The disposable check used the published archive, not a modified local copy.
+
+## Three reviewed season-one protagonist premises
+
+An offline editorial fixture connects publisher-supported dark fantasy, hidden identity, magic, and comedy judgments to three exact first-season titles. The restricted PostgreSQL rehearsal verifies idempotent curator import, signed-out catalog filtering and separate recommendation results for two synthetic preferences. It does not assert leveling where unjudged or measure representative recommendation quality.
