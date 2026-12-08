@@ -1196,3 +1196,7 @@ A restricted placeholder review accepted the bare synthetic duplicate. After the
 ## Read-only style history fingerprint
 
 The isolated duplicate impact review now fingerprints both titles, their external identity mappings, all style observations, referenced taxonomy and current reader eligibility. The PostgreSQL 17 regression exercises same-count citation edits, timestamp and UUID tie-break changes, survivor competition, source withdrawal, timezone stability and a future row becoming effective. This records a prerequisite for a separately reviewed transfer mode.
+
+## Database-only style fingerprint parity
+
+A bounded private PostgreSQL calculation reproduces the isolated impact report's version 1 digest and can take an explicit eligibility cutoff. No role, CLI, existing merge preview or mutation path calls it. Both inputs and results are synthetic in the parity and permission tests.
