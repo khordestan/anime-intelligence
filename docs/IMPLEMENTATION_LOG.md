@@ -1229,3 +1229,10 @@ installment number contradicts a known numeric season or part in the mapped
 catalog metadata. Preview uses the same transaction check. Missing installment
 fields retain the existing exact-mapping behavior. The disposable regression
 uses synthetic IDs and times with the [publisher numbering comparison](evidence/madb-1.2.22-episode-scope/README.md).
+
+## Secondary date review for a split installment
+
+Review and receipt preparation compare an explicitly supplied season or part
+against the known numeric fields on the same mapped primary metadata row as
+the episode dates. A contradiction ends the comparison before receipt lookup.
+Omitted numbering retains the existing exact mapping and citation requirements.

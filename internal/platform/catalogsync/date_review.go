@@ -69,7 +69,13 @@ func compareSecondaryDates(ctx context.Context, tx pgx.Tx, s feed.Snapshot, now 
 	err = tx.QueryRow(ctx, `SELECT a.episode_count,p.provider_key,m.observed_at,COALESCE(m.payload->'confirmedEpisodeDates','[]'::jsonb)
  FROM anime_external_ids x JOIN anime a ON a.id=x.anime_id JOIN catalog_metadata m ON m.anime_id=a.id
  JOIN data_sources p ON p.id=m.source_id
- WHERE x.provider=$1 AND x.external_id=$2 AND a.id::text=$3 AND p.provider_key<>$1`, s.Provider, title.ExternalID, animeID).Scan(&total, &result.PrimaryProvider, &result.PrimaryObservedAt, &primaryJSON)
+ WHERE x.provider=$1 AND x.external_id=$2 AND a.id::text=$3 AND p.provider_key<>$1
+ AND NOT EXISTS (
+   SELECT FROM (VALUES (m.payload->'seasonNumber', $4::integer),
+                       (m.payload->'partNumber', $5::integer)) AS v(retained, incoming)
+   WHERE incoming>0 AND jsonb_typeof(retained)='number' AND retained>'0'::jsonb
+     AND retained<>to_jsonb(incoming)
+ )`, s.Provider, title.ExternalID, animeID, title.SeasonNumber, title.PartNumber).Scan(&total, &result.PrimaryProvider, &result.PrimaryObservedAt, &primaryJSON)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SecondaryDateReview{}, ErrConflict
 	}
