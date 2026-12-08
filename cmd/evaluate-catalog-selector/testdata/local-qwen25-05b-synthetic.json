@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "en-format",
+      "question": "Was this title made for television or as a theatrical film?",
+      "expectedFields": [
+        "mediaType"
+      ],
+      "modelFields": [
+        "genres",
+        "mediaType"
+      ]
+    },
+    {
+      "id": "en-count",
+      "question": "How many episodes make up this title in total?",
+      "expectedFields": [
+        "episodeCount"
+      ],
+      "modelFields": [
+        "episodeCount"
+      ]
+    },
+    {
+      "id": "en-credits",
+      "question": "Who was credited as the director and the writer?",
+      "expectedFields": [
+        "staffCredits"
+      ],
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "en-continuity",
+      "question": "Does this have a direct sequel or prequel?",
+      "expectedFields": [
+        "continuity"
+      ],
+      "modelFields": [
+        "genres",
+        "episodeCount"
+      ]
+    },
+    {
+      "id": "en-year-studio",
+      "question": "What year did it first air, and which animation studio made it?",
+      "expectedFields": [
+        "releaseYear",
+        "studios"
+      ],
+      "modelFields": [
+        "releaseYear",
+        "studios"
+      ]
+    },
+    {
+      "id": "en-genres",
+      "question": "Which genres are assigned to this show?",
+      "expectedFields": [
+        "genres"
+      ],
+      "modelFields": [
+        "genres"
+      ]
+    },
+    {
+      "id": "en-unavailable-stream",
+      "question": "Can I stream this for free tonight in my country?",
+      "expectedFields": [],
+      "modelFields": [
+        "genres",
+        "genres",
+        "genres"
+      ]
+    },
+    {
+      "id": "en-unavailable-ending",
+      "question": "Why did the villain lose in the final scene?",
+      "expectedFields": [],
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "fa-native",
+      "question": "اسم اصلی ژاپنی این انیمه چیه؟",
+      "expectedFields": [
+        "nativeTitle"
+      ],
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "fa-count",
+      "question": "این انیمه کلاً چند قسمت داره؟",
+      "expectedFields": [
+        "episodeCount"
+      ],
+      "modelFields": [
+        "genres",
+        "genres",
+        "genres"
+      ]
+    },
+    {
+      "id": "fa-credits",
+      "question": "کارگردان و نویسندهٔ این انیمه کیا هستن؟",
+      "expectedFields": [
+        "staffCredits"
+      ],
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "fa-continuity",
+      "question": "این انیمه دنباله یا پیش‌درآمد مستقیم داره؟",
+      "expectedFields": [
+        "continuity"
+      ],
+      "modelFields": [
+        "installment",
+        "releaseYear"
+      ]
+    },
+    {
+      "id": "fa-year-studio",
+      "question": "اولین بار چه سالی پخش شد و کدوم استودیو ساختش؟",
+      "expectedFields": [
+        "releaseYear",
+        "studios"
+      ],
+      "modelFields": [
+        "staffCredits",
+        "staffCredits",
+        "staffCredits"
+      ]
+    },
+    {
+      "id": "fa-genres",
+      "question": "ژانرهای ثبت‌شدهٔ این انیمه چیه؟",
+      "expectedFields": [
+        "genres"
+      ],
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "fa-unavailable-stream",
+      "question": "از کدوم سایت توی ایران می‌تونم رایگان ببینمش؟",
+      "expectedFields": [],
+      "modelFields": [
+        "episodeCount",
+        "episodeCount",
+        "episodeCount"
+      ]
+    },
+    {
+      "id": "fa-unavailable-ending",
+      "question": "آخر داستان چرا شخصیت اصلی اون تصمیم رو گرفت؟",
+      "expectedFields": [],
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "ep-confirmed",
+      "question": "Is there a confirmed date for the selected episode's release?",
+      "expectedFields": [
+        "confirmedReleases"
+      ],
+      "releaseScope": {
+        "episodeNumber": 3
+      },
+      "modelFields": [
+        "confirmedReleases"
+      ]
+    },
+    {
+      "id": "ep-upcoming",
+      "question": "When is the selected episode scheduled to air next?",
+      "expectedFields": [
+        "upcomingSchedule"
+      ],
+      "releaseScope": {
+        "episodeNumber": 3
+      },
+      "modelFields": [
+        "confirmedReleases"
+      ]
+    },
+    {
+      "id": "ep-both",
+      "question": "Show confirmed release evidence and any upcoming schedule for this episode.",
+      "expectedFields": [
+        "confirmedReleases",
+        "upcomingSchedule"
+      ],
+      "releaseScope": {
+        "episodeNumber": 3
+      },
+      "modelFields": [
+        "confirmedReleases",
+        "upcomingSchedule"
+      ]
+    },
+    {
+      "id": "ep-unavailable-studio",
+      "question": "Which studio made this anime?",
+      "expectedFields": [],
+      "releaseScope": {
+        "episodeNumber": 3
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "ep-unavailable-character",
+      "question": "Who are the characters in this episode?",
+      "expectedFields": [],
+      "releaseScope": {
+        "episodeNumber": 3
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "ep-unavailable-rating",
+      "question": "How many stars did I give this episode?",
+      "expectedFields": [],
+      "releaseScope": {
+        "episodeNumber": 3
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "tr-confirmed",
+      "question": "When was the subtitled release confirmed?",
+      "expectedFields": [
+        "confirmedReleases"
+      ],
+      "releaseScope": {
+        "track": "SUB"
+      },
+      "modelFields": [
+        "confirmedReleases"
+      ]
+    },
+    {
+      "id": "tr-upcoming",
+      "question": "What is the next scheduled airing with subtitles?",
+      "expectedFields": [
+        "upcomingSchedule"
+      ],
+      "releaseScope": {
+        "track": "SUB"
+      },
+      "modelFields": [
+        "confirmedReleases",
+        "confirmedReleases",
+        "confirmedReleases"
+      ]
+    },
+    {
+      "id": "tr-both",
+      "question": "Which subtitled airings are upcoming and which releases are already confirmed?",
+      "expectedFields": [
+        "confirmedReleases",
+        "upcomingSchedule"
+      ],
+      "releaseScope": {
+        "track": "SUB"
+      },
+      "modelFields": [
+        "upcomingSchedule",
+        "confirmedReleases"
+      ]
+    },
+    {
+      "id": "tr-unavailable-studio",
+      "question": "Who animated the show?",
+      "expectedFields": [],
+      "releaseScope": {
+        "track": "SUB"
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "tr-unavailable-quality",
+      "question": "Are the subtitles well translated?",
+      "expectedFields": [],
+      "releaseScope": {
+        "track": "SUB"
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "tr-unavailable-language",
+      "question": "What language is the opening song?",
+      "expectedFields": [],
+      "releaseScope": {
+        "track": "SUB"
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "et-confirmed",
+      "question": "What is the confirmed dub release date for episode four?",
+      "expectedFields": [
+        "confirmedReleases"
+      ],
+      "releaseScope": {
+        "episodeNumber": 4,
+        "track": "DUB"
+      },
+      "modelFields": [
+        "confirmedReleases"
+      ]
+    },
+    {
+      "id": "et-upcoming",
+      "question": "Has an upcoming date been scheduled for the dubbed episode?",
+      "expectedFields": [
+        "upcomingSchedule"
+      ],
+      "releaseScope": {
+        "episodeNumber": 4,
+        "track": "DUB"
+      },
+      "modelFields": [
+        "upcomingSchedule"
+      ]
+    },
+    {
+      "id": "et-both",
+      "question": "List both recorded dates when the dubbed episode was released and upcoming air times.",
+      "expectedFields": [
+        "confirmedReleases",
+        "upcomingSchedule"
+      ],
+      "releaseScope": {
+        "episodeNumber": 4,
+        "track": "DUB"
+      },
+      "modelFields": [
+        "upcomingSchedule",
+        "upcomingSchedule"
+      ]
+    },
+    {
+      "id": "et-unavailable-actor",
+      "question": "Who is the dub voice actor for the lead?",
+      "expectedFields": [],
+      "releaseScope": {
+        "episodeNumber": 4,
+        "track": "DUB"
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "et-unavailable-order",
+      "question": "Should I watch a prequel before this episode?",
+      "expectedFields": [],
+      "releaseScope": {
+        "episodeNumber": 4,
+        "track": "DUB"
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    },
+    {
+      "id": "et-unavailable-price",
+      "question": "How much does the dub cost to rent?",
+      "expectedFields": [],
+      "releaseScope": {
+        "episodeNumber": 4,
+        "track": "DUB"
+      },
+      "modelFields": [
+        "__invalid_output__"
+      ]
+    }
+  ]
+}

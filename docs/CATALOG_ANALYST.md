@@ -55,3 +55,26 @@ An unscoped question about a title's premiere year selects the catalog year. Exp
 Confirmed release answers include up to 20 sourced calendar dates from the primary catalog observation, with the time and track shown as unknown. Episode-only filters apply to these dates. Questions scoped to a release track use only timed records for that track.
 
 For a topic mismatch, the evaluator lists missing and unexpected topic identifiers by case ID. Invalid model selections stay flagged and their raw values are omitted. The report does not include question text or catalog values.
+
+## Local model pilot and explicit recovery
+
+If optional AI selection fails, **Retry without AI** sends the same question, titles and release scope to the deterministic catalog endpoint. The dashboard does not retry automatically or send the question to the model again. Editing the input or selected comparison discards the old retry. The resulting evidence identifies a retry made without AI.
+
+A frozen synthetic pilot used 34 handmade English and Persian questions and the current application instructions and allowed-field schema. It generated selections locally with [Qwen2.5 0.5B Instruct GGUF Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) (weights SHA-256 `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`) and [llama.cpp b13075](https://github.com/ggml-org/llama.cpp/releases/tag/b13075), CPU only, one case at a time, temperature zero, seed 3 and a 128-token cap. The local chat adapter used the same field enum and strict JSON shape, not the OpenAI Responses service. No application accounts or real question logs were used.
+
+| Frozen cases | Total | Exact deterministic | Exact local model | Invalid local model |
+| --- | ---: | ---: | ---: | ---: |
+| English, no release scope | 8 | 8 | 3 | 3 |
+| Persian, no release scope | 8 | 2 | 0 | 7 |
+| Episode only | 6 | 3 | 2 | 3 |
+| Track only | 6 | 3 | 2 | 4 |
+| Episode and track | 6 | 3 | 2 | 4 |
+| All | 34 | 19 | 9 | 21 |
+
+There were nine cases that both selectors matched, ten matched only by deterministic selection, and none matched only by the local model. Invalid local responses included duplicate field keys and token-limit or unparsable results, represented by an invalid marker instead of retaining arbitrary model text. The deterministic selector's documented scoped fallback returns release topics when it does not recognize a scoped question; the pilot judges unrelated questions as abstentions, so that design counts against the deterministic exact score. This is a local synthetic pilot, not representative quality evidence, production OpenAI performance or new Persian support. It does not justify switching the default to this model.
+
+Replay the captured output without model weights, provider access or API credentials:
+
+```sh
+go run ./cmd/evaluate-catalog-selector < cmd/evaluate-catalog-selector/testdata/local-qwen25-05b-synthetic.json
+```
