@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-08T00:00:00Z",
+  "records": [
+    {
+      "animeId": "10000000-0000-4000-8000-000000000001",
+      "featureKey": "power.leveling_system",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://sololeveling-anime.net/1st/character/"
+    },
+    {
+      "animeId": "47a42743-31f7-461d-bcc5-9b0af6cc8d56",
+      "featureKey": "power.leveling_system",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://anime.shangrilafrontier.com/1st2nd/en/"
+    }
+  ]
+}

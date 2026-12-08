@@ -21,3 +21,24 @@ Personal Match uses only qualifying referenced non-spoiler curated observations.
 After precision validation, permitted floating-point representation noise is normalized to the database's four-decimal representation before comparison/insertion. Input records are copied rather than mutated; repeated identical snapshots retain replay identity.
 
 The CLI rejects elevated/owner roles, inherited memberships and any private-table/column privileges using the same strict public-writer guard as the catalog worker. The curator role can SELECT public anime/taxonomy/observations and INSERT observations only. It cannot rewrite/delete observations, change taxonomy, enable sources or access accounts. Existing roles must be reviewed for extra grants; the provisioning script does not erase them. The low-level import library remains usable by trusted migration/test code, but the user-facing command requires the restricted role. SQL grants do not establish factual accuracy or replace editorial review.
+
+## Season-one progression sample
+
+Both reviewed installments support the existing `power.leveling_system` feature. Its definition includes quests and similar mechanics. The distinction a viewer may care about is where the gains apply.
+
+| Installment | Editorial interpretation | Official evidence |
+| --- | --- | --- |
+| Solo Leveling, season 1 | Missions appear to a hunter through a private interface. Their rewards increase his abilities on dungeon hunts in his world. | [Season-one protagonist profile](https://sololeveling-anime.net/1st/character/?chara=shun). The [query-free character page](https://sololeveling-anime.net/1st/character/) opens the same profile and supplies the import reference. |
+| Shangri-La Frontier, season 1 | Rakuro takes on quests as Sunraku, his player character. The challenges belong to the game he chooses to play. | [Official anime introduction and character profiles](https://anime.shangrilafrontier.com/1st2nd/en/). Only the starting premise and the existence of in-game quests were used from this multi-season site. |
+
+The [two title descriptions](evidence/progression/catalog.json) are original editorial summaries. The [two feature observations](evidence/progression/features.json) use 1 for presence and full editorial confidence in the narrow feature assignment. These numbers express no judgment about audience preference. Both observations use the existing series-level import format and point to individual season-one catalog identities. No franchise-wide or later-season judgments were made.
+
+The files are paired inputs for the disposable acceptance test. It reuses the starter Solo Leveling ID and provisions a local Shangri-La Frontier ID. The sparse catalog input is a complete observation for that rehearsal only. In another catalog, resolve the exact installment IDs and review existing metadata before using any observations.
+
+With the repository's disposable PostgreSQL administrator connection in `TEST_DATABASE_URL`, run:
+
+```sh
+go test -race -count=1 -v ./internal/platform/postgres -run '^TestReviewedSeasonOneProgression$'
+```
+
+The test imports both files and reads the results through the dashboard's PostgreSQL API role. Catalog details return each installment number and its distinct premise. The two-title analyst request for `curatedFeatures` returns the leveling-system key on each title. The dashboard places the premise behind its existing synopsis disclosure. The two observations establish feature presence only. Comparative recommendation quality and viewer satisfaction remain unjudged.
