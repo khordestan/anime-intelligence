@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SessionManager from "./session-manager";
 import ProviderCredit from "./provider-credit";
-import ReleaseAlerts from "./release-alerts";
+import ReleaseAlerts, { type ReleaseAlertsHandle } from "./release-alerts";
 import ReleaseCalendar from "./release-calendar";
 import EpisodeEditor from "./episode-editor";
 import RewatchManager from "./rewatch-manager";
@@ -106,6 +106,7 @@ export default function Home() {
   const [register, setRegister] = useState(false),
     [authBusy, setAuthBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const releaseAlerts = useRef<ReleaseAlertsHandle>(null);
   const [watchListPreview, setWatchListPreview] = useState<{ added: number; skipped: number } | null>(null);
   const [watchListFile, setWatchListFile] = useState<File | null>(null);
   const [showWatchListImport, setShowWatchListImport] = useState(false);
@@ -664,7 +665,7 @@ export default function Home() {
         </section>
       )}
       {mode === "postgres" && session?.user.emailVerified && (
-        <ReleaseAlerts key={`release-alerts:${session.user.id}`} client={client} library={library} onError={handleError} />
+        <ReleaseAlerts key={`release-alerts:${session.user.id}`} ref={releaseAlerts} client={client} library={library} onError={handleError} />
       )}
       {mode === "postgres" && session?.user.emailVerified && <ReleaseCalendar key={`calendar:${session.user.id}`} client={client} onError={handleError} assistedAnalysis={assistedAnalysisAvailable} />}
       {essentialsAvailable && <GlobalEssentials baseURL={API} />}
@@ -738,6 +739,11 @@ export default function Home() {
               setWatchListPreview(null);
             }} className="text-sm text-violet-200 underline disabled:opacity-50">
               {showWatchListImport ? "Cancel watch-list import" : "Import watch list"}
+            </button>
+          )}
+          {mode === "postgres" && session?.user.emailVerified && library.length > 0 && (
+            <button type="button" onClick={() => releaseAlerts.current?.openSettings()} className="text-sm text-violet-200 underline">
+              Open release alert settings
             </button>
           )}
           <button
