@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -468,5 +469,64 @@ func TestAnalysisSelectsExplicitRequestsInContext(t *testing.T) {
 		if matched != (test.topics != "") || (matched && strings.Join(got, ",") != test.topics) {
 			t.Errorf("%q: got %v (matched %t), expected %q", test.question, got, matched, test.topics)
 		}
+	}
+}
+
+func TestAiredEpisodeQuantityDoesNotSubstituteTheTotal(t *testing.T) {
+	handler := NewHandler(scopedReleaseCatalog{})
+	const episode7Sub = `,"releaseScope":{"episodeNumber":7,"track":"SUB"}`
+	for _, tc := range []struct {
+		question string
+		scope    string
+		match    bool
+		exact    []string
+	}{
+		{question: "How many episodes have aired so far?"},
+		{question: "How many episodes have been released?"},
+		{question: "How many episodes are left this season?"},
+		{question: "How many episodes are still to air?"},
+		{question: "The number of unaired episodes?"},
+		{question: "The number of aired episodes?", scope: episode7Sub, exact: []string{"confirmedReleases", "upcomingSchedule"}},
+		{question: "تا الان چند قسمت پخش شده؟", scope: episode7Sub, exact: []string{"confirmedReleases", "upcomingSchedule"}},
+		{question: "How many episodes have aired and when did this episode release?", scope: episode7Sub, match: true, exact: []string{"confirmedReleases"}},
+		{question: "Which studio made it and how many episodes have been released?", match: true, exact: []string{"studios"}},
+		{question: "How many episodes have aired, and what is the overall episode count?", match: true, exact: []string{"episodeCount"}},
+		{question: "How many episodes does it have?", match: true, exact: []string{"episodeCount"}},
+	} {
+		t.Run(tc.question, func(t *testing.T) {
+			body, err := json.Marshal(tc.question)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/analysis/catalog", strings.NewReader(`{"question":`+string(body)+`,"animeIds":["10000000-0000-4000-8000-000000000001"]`+tc.scope+`}`))
+			rec := httptest.NewRecorder()
+			handler.Analyze(rec, req)
+			var result struct {
+				TopicMatched bool
+				Items        []catalogAnalysisTitle
+			}
+			if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &result) != nil || result.TopicMatched != tc.match || len(result.Items) != 1 {
+				t.Fatalf("want matched=%v, got %d %s", tc.match, rec.Code, rec.Body.String())
+			}
+			var fields []string
+			for _, fact := range result.Items[0].Evidence {
+				fields = append(fields, fact.Field)
+			}
+			if tc.scope != "" {
+				facts := result.Items[0].Evidence
+				if len(facts) == 0 || len(facts[0].EpisodeFacts) != 1 || facts[0].EpisodeFacts[0].Number != 7 ||
+					facts[0].EpisodeFacts[0].Provider != "synthetic-confirmed" ||
+					(len(facts) > 1 && len(facts[1].EpisodeFacts) != 0) {
+					t.Fatalf("release fallback escaped the exact episode/SUB scope: %+v", facts)
+				}
+			}
+			if tc.exact != nil {
+				if !slices.Equal(fields, tc.exact) {
+					t.Fatalf("expected %v, got %v", tc.exact, fields)
+				}
+			} else if len(fields) == 0 || slices.Contains(fields, "episodeCount") {
+				t.Fatalf("count confused with total: %v", fields)
+			}
+		})
 	}
 }

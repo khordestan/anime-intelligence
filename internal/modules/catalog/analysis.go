@@ -321,8 +321,10 @@ func selectScopedAnalysisFields(question string, scope analysisReleaseScope, all
 		return fields, matched
 	}
 	fields = slices.DeleteFunc(fields, func(field string) bool { return !slices.Contains(allowed, field) })
-	if len(fields) == 0 {
-		fields = allowed
+	if !matched || len(fields) == 0 {
+		_, unsupportedPersianCount := selectPersianAnalysisFields(question, true)
+		_, unsupportedEnglishCount := removeUnsupportedEnglishEpisodeCount(question)
+		return allowed, !unsupportedPersianCount && !unsupportedEnglishCount
 	}
 	return fields, true
 }
@@ -331,10 +333,50 @@ func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) 
 	if fields, unsupportedCount := selectPersianAnalysisFields(question, releaseScoped); len(fields) != 0 {
 		return fields, true
 	} else if unsupportedCount {
-		// Avoid showing a catalog total as the answer to an unmatched
-		// question about how many episodes have aired or remain.
-		return slices.DeleteFunc(allAnalysisFields(), func(field string) bool { return field == "episodeCount" }), false
+		return analysisFallbackWithoutEpisodeTotal(), false
 	}
+	if remaining, unsupportedCount := removeUnsupportedEnglishEpisodeCount(question); unsupportedCount {
+		// Select only independently supported clauses. A release-progress
+		// qualifier must not turn into a date, schedule or catalog total.
+		if len(remaining) != 0 {
+			if fields, matched := selectEnglishAnalysisFields(remaining, releaseScoped); matched {
+				return fields, true
+			}
+		}
+		return analysisFallbackWithoutEpisodeTotal(), false
+	}
+	return selectEnglishAnalysisFields(question, releaseScoped)
+}
+
+func analysisFallbackWithoutEpisodeTotal() []string {
+	return slices.DeleteFunc(allAnalysisFields(), func(field string) bool { return field == "episodeCount" })
+}
+
+func removeUnsupportedEnglishEpisodeCount(question string) (string, bool) {
+	normalized := strings.Join(strings.FieldsFunc(strings.ToLower(question), func(r rune) bool {
+		return !unicode.IsLetter(r)
+	}), " ")
+	containsAny := func(s string, phrases ...string) bool {
+		return slices.ContainsFunc(phrases, func(phrase string) bool { return strings.Contains(s, " "+phrase+" ") })
+	}
+	clauses := strings.Split(normalized, " and ")
+	remaining := slices.DeleteFunc(clauses, func(clause string) bool {
+		q := " " + clause + " "
+		if !containsAny(q, "episode", "episodes") ||
+			!containsAny(q, "how many", "number of", "episode count", "episodes count", "count of") {
+			return false
+		}
+		return containsAny(q, "have aired", "has aired", "were aired", "aired episodes",
+			"been aired", "are airing", "have come out", "already out",
+			"been released", "were released", "released episodes", "already released",
+			"so far", "to date", "as of now", "already aired", "still to air",
+			"left to air", "are left", "episodes left", "remaining", "remain",
+			"unreleased episodes", "unaired episodes", "already available")
+	})
+	return strings.Join(remaining, " and "), len(remaining) != len(clauses)
+}
+
+func selectEnglishAnalysisFields(question string, releaseScoped bool) ([]string, bool) {
 	words := strings.FieldsFunc(strings.ToLower(question), func(r rune) bool { return !unicode.IsLetter(r) })
 	phrase := " " + strings.Join(words, " ") + " "
 	phrase = strings.ReplaceAll(phrase, " season of the year ", " quarter ")

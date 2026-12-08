@@ -14,6 +14,8 @@ The default selector can match specific Persian questions without AI. For exampl
 
 `تا الان چند قسمت پخش شده؟` and `چند قسمت باقی مونده؟` ask for aggregates the catalog does not establish from partial release evidence. When those are the only requested topics, the deterministic response is marked unmatched and does not display the catalog total as a substitute. Explicit total questions such as `این انیمه چندتا قسمت داره؟` still show the sourced total when it is known. The default selector also recognizes bounded colloquial format, premiere-year, status and next-episode questions such as `قسمت بعدی کی میاد؟`; a recognized schedule question does not confirm availability.
 
+The same deterministic distinction applies to common English questions such as "How many episodes have aired so far?" and "How many episodes are left?" A separate supported question in the same request can still select its own evidence. If only an unsupported count was requested with an episode or track selected, the response remains unmatched and shows only related release evidence within that exact scope. This is not a count of availability, and model-assisted selection has not changed.
+
 A second [synthetic phrasing probe](../cmd/evaluate-catalog-selector/testdata/persian-phrasing-synthetic.json) matched 9 of 12 frozen judgments, including all five unsupported questions. The unmatched cases cover a Japanese-title request that the fixture originally treated as native title, a more formal start-year wording and an upcoming start-time phrasing. UI labels still render in English.
 
 ## Evaluate topic selection offline
