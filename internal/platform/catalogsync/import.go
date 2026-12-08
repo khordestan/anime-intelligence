@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
+	"github.com/khordestan/anime-intelligence/internal/providers/shoboi"
 )
 
 var (
@@ -52,6 +53,9 @@ func Import(ctx context.Context, conn *pgx.Conn, s feed.Snapshot, now time.Time)
 }
 func ImportWithOptions(ctx context.Context,conn *pgx.Conn,s feed.Snapshot,now time.Time,options ImportOptions)(Result,error){
 	if (options.SchedulesOnly&&(options.Archive||options.CancellationEvents||options.CancellationCorrectionEvents))||s.Validate(now) != nil { return Result{},feed.ErrInvalid }
+	if s.Provider == shoboi.Provider && (!options.SchedulesOnly || options.ScheduleChangeEvents || !shoboi.ScheduleOnly(s)) {
+		return Result{}, feed.ErrInvalid
+	}
 	s.ObservedAt = s.ObservedAt.UTC().Truncate(time.Microsecond)
 	result,err := apply(ctx,conn,s,options)
 	if err != nil {

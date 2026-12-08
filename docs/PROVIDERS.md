@@ -7,6 +7,7 @@ Initial review 2026-11-15; TVmaze review added 2026-11-17 against primary source
 | Reviewed neutral feed | Strict version-1 JSON | Rich structured title metadata | Typed canonical resolution | Revisioned by track | Explicit `releasedAt` or reviewed primary calendar dates | Administrator source registration required |
 | Wikidata CC0 | Explicit-item live Action API fetch | Selected supported anime-work labels/native names/aliases, genres, year and non-conflicting episode totals | Unsupported | Unsupported | Unsupported | No scheduled job or database source enabled |
 | TVmaze CC BY-SA 4.0 | Explicit reviewed show/season HTTPS fetch and opt-in durable jobs | Adapted season label and explicit premiere year; unknown totals/status | Unsupported | Regular season-local UNKNOWN-track airstamps | Unsupported; never inferred | Source approval, anime-season review flag and attribution required; idle by default |
+| Shoboi Calendar | Offline reviewed XML only | Not imported | Unsupported | Single reviewed Japanese channel and installment; UNKNOWN-track predictions | Unsupported; never inferred | Source approval and reviewed mapping required; no network client |
 | Jikan v4 | Offline full-anime and episode-page converters | Typed/localized and legacy names, aliases, synopsis, media/status/year/quarter, nullable totals, separate genres/themes/demographics plus legacy tags/studios | Anime-only supported relations; manga/adaptation edges excluded | Aired timestamps as UNKNOWN-track schedules | Unsupported; never inferred | Network collection disabled pending source-use approval |
 | AniList | None | Not ingested | Not ingested | Not ingested | Not ingested | Excluded under current tracker/collection restrictions |
 
@@ -110,3 +111,22 @@ The bounded adapter and provider-isolated durable worker support are implemented
 ## Reviewed secondary episode projection
 
 TVmaze schedules can enrich an already mapped canonical title using the explicit [schedules-only import/worker scope](CATALOG_SCHEDULE_AUTHORITY.md). The metadata source remains authoritative, existing episode authority is not transferred, and per-episode provider labels/TVmaze attribution remain visible. Source approval and exact season review remain required; no general metadata arbitration or availability inference is added.
+
+## Shoboi Calendar offline Japanese schedules
+
+The dedicated converter accepts a saved [ProgLookup XML response](https://docs.cal.syoboi.jp/spec/db.php/). There is no network client or worker. The source [permits copying and automated retrieval](https://docs.cal.syoboi.jp/about/) but describes manually entered scheduling data, warns about dates more than a week ahead, and [documents access limits](https://docs.cal.syoboi.jp/rule/bot/). This does not establish a right to ingest or distribute third-party prose, artwork or streaming availability; none is read into the neutral feed. A deployment still needs separate source approval, attribution and scope review.
+
+Review the exact Shoboi title, Japanese channel, canonical installment and source episode range before conversion. For example, [Frieren season two lists overall episodes 29–38](https://frieren-anime.jp/story/index.html), not season-local episodes 29–38. A bounded source check for its first Japanese broadcast returned the same episode number on several channels at two different local times, so the converter requires one reviewed channel and never chooses the earliest from the whole response. It handles date rollover as JST (UTC+09:00), uses the actual retrieval timestamp, and explicitly maps the first reviewed source episode to season-local episode one. The example below uses synthetic identifiers:
+
+```sh
+go run ./cmd/catalog-convert-shoboi -input=programs.xml -observed-at=2026-01-21T00:00:00Z \
+  -tid=99000 -channel=900 -title='Reviewed installment title' -season=2 -first=29 -last=38 > schedule.json
+```
+
+Ask for PID, TID, ChID, Count, Revision, Flag, Deleted, StTime and EdTime when saving a bounded XML response. The converter requires a successful internal Result code. It refuses capped responses and ambiguous same-episode timings. It ignores [reruns and special/unknown flags](https://docs.cal.syoboi.jp/spec/proginfo-flag/), deleted latest revisions, non-episode rows and forecasts more than seven days after the observation. It does not recreate a removed prediction, infer a delay or retract an earlier stored schedule when a row is absent. Cross-channel or part numbering is never guessed. The local timestamp remains an UNKNOWN-track prediction; a historical airstamp does not verify that a release actually occurred.
+
+After a separate source approval and [exact canonical mapping](CATALOG_IDENTITIES.md), the existing schedules-only preview can check a reviewed output file. Normal metadata imports, confirmed dates, releasedAt facts, known tracks and schedule-change event publication are refused for this source key. No source was enabled or imported into a real database.
+
+```sh
+go run ./cmd/catalog-import -input=schedule.json -schedules-only -preview
+```
