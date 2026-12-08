@@ -32,6 +32,8 @@ The default workload uses eight verified synthetic owners and 1,000 titles. The 
 
 The concurrent dashboard rehearsal exercises title search, exact staff, reviewed style, and their combined filter against two API instances while owner-scoped progress updates race. Every browse route checks the exact sorted page, not just HTTP success. The synthetic style histories include a later withdrawal and a still newer ineligible model row, so neither mistaken resurrection nor leaking a decoy may pass. The test logs p50 and p95 by route; the local fixture timings are not production SLOs.
 
+The reviewed-style filter first applies the other catalog filters. It uses an indexed probe for up to 64 remaining titles and a grouped query for wider sets. Both select the newest eligible observation before testing for a positive value, and keep each matching title once. In one sequential local PostgreSQL 17 before/after comparison with the same extended fixture, style-only p95 was about 1.04 s before and 0.38 s after, and combined staff/style p95 was 0.45 s before and 0.27 s after. A separate narrow-query check rose from about 5 ms to 10 ms p95. These synthetic timings do not establish production latency.
+
 The PostgreSQL reliability test `TestDashboardProgressRetryAfterReplicaResponseLoss` drops an HTTP response after the first replica commits, then takes that replica offline. The second replica remains ready, rejects the stale retry and accepts the next update after the dashboard rereads progress.
 
 ## Plan a controlled rollout

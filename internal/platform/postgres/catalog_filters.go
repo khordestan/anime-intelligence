@@ -44,7 +44,8 @@ func (r *Repository) filterCatalog(ctx context.Context, f store.CatalogFilter, l
 	if _, err = tx.Exec(ctx, "SET LOCAL statement_timeout='2s'"); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT `+animeColumns+` FROM anime WHERE
+	args := []any{f.Query, limit, offset, f.MediaType, f.Status, f.ReleaseYear, f.Season, f.Genre, f.Theme, f.Demographic, f.Studio, f.MinEpisodes, f.MaxEpisodes, f.Sort, f.MinYear, f.MaxYear, yearKey, title, id, f.ConfirmedRelease, f.MetadataProvider, f.ConfirmedTrack, f.SeasonNumber, f.PartNumber, f.Staff, f.Character}
+	filters := ` WHERE
  ($1='' OR strpos(lower(canonical_title),lower($1))>0 OR strpos(lower(COALESCE(native_title,'')),lower($1))>0
  OR EXISTS(SELECT 1 FROM catalog_metadata m WHERE m.anime_id=anime.id AND EXISTS(SELECT 1 FROM jsonb_array_elements_text(COALESCE(m.payload->'synonyms','[]'::jsonb)) alias(value) WHERE strpos(lower(value),lower($1))>0)))
  AND ($4='' OR media_type=$4) AND ($5='' OR status=$5)
@@ -81,21 +82,47 @@ func (r *Repository) filterCatalog(ctx context.Context, f store.CatalogFilter, l
    WHERE m.anime_id=anime.id AND d.provider_key=$21
  ))
  AND (($23::int IS NULL AND $24::int IS NULL) OR EXISTS (
-   SELECT 1 FROM catalog_metadata cm WHERE cm.anime_id=anime.id AND (`+catalogHasSeasonNumber+`)
+   SELECT 1 FROM catalog_metadata cm WHERE cm.anime_id=anime.id AND (` + catalogHasSeasonNumber + `)
      AND ($23::int IS NULL OR cm.payload->'seasonNumber' = to_jsonb($23::int))
      AND ($24::int IS NULL OR cm.payload->'partNumber' = to_jsonb($24::int))
  ))
- AND ($27='' OR EXISTS (
-   SELECT 1 FROM anime_features f
-   WHERE lower(btrim(f.display_name))=lower($27)
-   AND (
-     SELECT o.value FROM anime_feature_observations o
-     WHERE o.anime_id=anime.id AND o.feature_id=f.id AND `+eligibleRecommendationObservation+`
-     ORDER BY o.observed_at DESC,o.id DESC LIMIT 1
-   ) > 0
- ))
- AND ($17::bigint IS NULL OR ((`+sortYear+`),canonical_title,id) > ($17,$18,NULLIF($19,'')::uuid))
- ORDER BY (`+sortYear+`),canonical_title,id LIMIT $2 OFFSET $3`, f.Query, limit, offset, f.MediaType, f.Status, f.ReleaseYear, f.Season, f.Genre, f.Theme, f.Demographic, f.Studio, f.MinEpisodes, f.MaxEpisodes, f.Sort, f.MinYear, f.MaxYear, yearKey, title, id, f.ConfirmedRelease, f.MetadataProvider, f.ConfirmedTrack, f.SeasonNumber, f.PartNumber, f.Staff, f.Character, f.Style)
+ AND ($17::bigint IS NULL OR ((` + sortYear + `),canonical_title,id) > ($17,$18,NULLIF($19,'')::uuid))
+`
+	query := `SELECT ` + animeColumns + ` FROM anime` + filters
+	if f.Style != "" {
+		// Select eligibility and the newest row before considering its value.
+		// Use a small indexed probe for a narrow candidate set and group the
+		// broader case so evidence is not re-sorted once for each title.
+		query = `WITH candidate_titles AS MATERIALIZED (
+   SELECT id FROM anime` + filters + `
+ ), matching_features AS MATERIALIZED (
+   SELECT id,active,spoiler_sensitive FROM anime_features
+   WHERE lower(btrim(display_name))=lower($27)
+ ), review_scope AS (
+   SELECT count(*)>64 AS wide FROM (SELECT id FROM candidate_titles LIMIT 65) bounded
+ )
+ SELECT ` + animeColumns + ` FROM anime JOIN (
+   SELECT c.id AS matched_anime_id FROM candidate_titles c
+   WHERE NOT (SELECT wide FROM review_scope) AND EXISTS (
+     SELECT 1 FROM matching_features f
+     WHERE (SELECT o.value FROM anime_feature_observations o
+       WHERE o.anime_id=c.id AND o.feature_id=f.id AND ` + eligibleRecommendationObservation + `
+       ORDER BY o.observed_at DESC,o.id DESC LIMIT 1)>0
+   )
+   UNION ALL
+   SELECT anime_id FROM (
+     SELECT DISTINCT ON(o.anime_id,o.feature_id) o.anime_id,o.value
+     FROM candidate_titles c
+     JOIN anime_feature_observations o ON o.anime_id=c.id
+     JOIN matching_features f ON f.id=o.feature_id
+     WHERE (SELECT wide FROM review_scope) AND ` + eligibleRecommendationObservation + `
+     ORDER BY o.anime_id,o.feature_id,o.observed_at DESC,o.id DESC
+   ) latest WHERE value>0 GROUP BY anime_id
+ ) reviewed_style ON reviewed_style.matched_anime_id=anime.id`
+		args = append(args, f.Style)
+	}
+	query += ` ORDER BY (` + sortYear + `),canonical_title,id LIMIT $2 OFFSET $3`
+	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
