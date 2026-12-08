@@ -180,3 +180,16 @@ Version 1 binds the two canonical UUIDs and their public catalog fields (title, 
 The database hashes explicitly ordered JSON arrays into SHA-256 leaves. Timestamp encoding uses PostgreSQL binary timestamp bytes. The operator command hashes the version, ordered source and target UUID bytes and the fixed-size leaf hashes sorted by record kind and UUID. Evidence and leaf hashes are never printed. Version 1 targets the PostgreSQL 17 representation. Row creation/update bookkeeping on the title and mapping, unrelated taxonomy, provider approval or remote citation content, rights, identity adjudication, other catalog dependencies, and private records are outside this fingerprint. The existing merge receipt and dependency checks remain separate. A future write mode still needs an under-lock recheck and a durable replay audit.
 
 A private, read-only database calculation can now reproduce version 1 for at most 512 combined title, mapping, observation and referenced taxonomy records. It uses an explicit finite eligibility cutoff. This is a prerequisite for a future transaction, not a second review command or write authority. It is not granted to the API runtime or merge reviewer. Any future write path must take the catalog locks before choosing a cutoff and comparing covered state, and still enforce the complete dependency and replay rules.
+
+### Retire exact duplicates with compatible manual style history
+
+Keep the default placeholder path for titles with no dependent records. There is a separate opt-in operator procedure for a reviewed exact duplicate whose sole movable dependency is a compatible manual public style history. Review `catalog-merge-impact` on the isolated database, confirm the ordered pair is an exact duplicate and the cited material is public, and record the full v1 fingerprint and exact source mapping IDs. The fingerprint does not verify rights or read a citation. In a read-committed transaction, the dedicated merge-reviewer role can pass the two IDs, mapping array, reviewed fingerprint and identity reference to:
+
+```sql
+SELECT public.apply_catalog_curated_style_merge(
+  :'retired'::uuid, :'survivor'::uuid, :'mapping_ids'::uuid[],
+  :'style_history_fingerprint', :'identity_reference'
+);
+```
+
+The operation refuses non-manual, future, inactive, spoiler-sensitive or unreferenced source rows, extra evidence fields, references outside a narrow HTTPS format, survivor history for any moved feature, and private foreign-key dependencies, other unknown foreign keys on the retired title and known indirect dependencies. Source observations are bounded at 100 and the reviewed pair at 512 fingerprint leaves. It updates only the owning title on each accepted observation, runs the unchanged default dependency and mapping checks, and records the result atomically. Observation IDs, citations, values, timestamps and later zero withdrawals stay intact. The durable receipt returns the same IDs only for the same reviewed request and is not a copy of the full observation history. A rejected operation leaves both titles and records unchanged.

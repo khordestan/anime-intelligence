@@ -63,3 +63,5 @@ GRANT EXECUTE ON FUNCTION list_episode_release_retraction_candidates(uuid, uuid)
   TO anime_catalog_merge_reviewer;
 GRANT EXECUTE ON FUNCTION review_catalog_retracted_release_merge(uuid, uuid, uuid[], text, text, boolean, boolean)
   TO anime_catalog_merge_reviewer;
+GRANT EXECUTE ON FUNCTION apply_catalog_curated_style_merge(uuid, uuid, uuid[], text, text)
+  TO anime_catalog_merge_reviewer;
