@@ -1,11 +1,11 @@
 # Product Feature Taxonomy
 
-This is an internal product taxonomy, not a copy of any provider's tags. The canonical keys are seeded by migration `000003_feature_taxonomy`.
+This is an internal product taxonomy, not a copy of any provider's tags. Migration `000003_feature_taxonomy` seeds the original keys. Migration `000071_leveling_context` adds two optional progression settings in the existing power-system category.
 
 ## Categories
 
 - **PROTAGONIST**: overpowered, underdog, antihero, genius, hidden identity, morally ambiguous.
-- **POWER_SYSTEM**: progression, leveling system, skill tree, magic, supernatural abilities.
+- **POWER_SYSTEM**: progression, leveling system, leveling outside a game, in-game progression, skill tree, magic, supernatural abilities.
 - **COMBAT**: strategic combat, escalating conflict.
 - **NARRATIVE**: mystery, plot twists, conspiracy, psychological drama, political intrigue.
 - **THEME**: survival, revenge, war.
