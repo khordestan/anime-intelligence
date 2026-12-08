@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/curation"
+	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -50,7 +52,7 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, err := curation.Apply(ctx, owner, features, now); err != nil || result.Inserted != 2 {
+	if result, err := curation.Apply(ctx, owner, features, now); err != nil || result.Inserted != 4 {
 		t.Fatalf("feature import: %+v %v", result, err)
 	}
 
@@ -77,11 +79,65 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &response) != nil || len(response.Items) != 2 {
 		t.Fatalf("comparison: %d %s", w.Code, w.Body)
 	}
-	want := map[string]bool{solo: true, frontier: true}
+	contextKey := map[string]string{solo: "power.leveling_outside_game", frontier: "power.leveling_in_game"}
 	for _, item := range response.Items {
-		if !want[item.AnimeID] || len(item.Evidence) != 1 || item.Evidence[0].Field != "curatedFeatures" || len(item.Evidence[0].CuratedFeatures) != 1 || item.Evidence[0].CuratedFeatures[0].Key != "power.leveling_system" {
+		key, ok := contextKey[item.AnimeID]
+		if !ok || len(item.Evidence) != 1 || item.Evidence[0].Field != "curatedFeatures" {
 			t.Fatalf("unexpected evidence: %+v", item)
 		}
-		delete(want, item.AnimeID)
+		var keys []string
+		for _, f := range item.Evidence[0].CuratedFeatures {
+			keys = append(keys, f.Key)
+		}
+		if len(keys) != 2 || !slices.Contains(keys, "power.leveling_system") || !slices.Contains(keys, key) {
+			t.Fatalf("unexpected features: %v", keys)
+		}
+		delete(contextKey, item.AnimeID)
+	}
+	session, err := db.Register(ctx, "progression-filter@example.test", "synthetic-progression-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifyAccount(t, db, session.Token)
+	// Discovery populates its filter dropdown from the verified owner's preferences endpoint.
+	req := httptest.NewRequest("GET", "/api/v1/preferences", nil)
+	req.Header.Set("Authorization", "Bearer "+session.Token)
+	options := httptest.NewRecorder()
+	h.ServeHTTP(options, req)
+	var preferences struct{ Items []postgres.FeaturePreference }
+	if options.Code != 200 || json.Unmarshal(options.Body.Bytes(), &preferences) != nil {
+		t.Fatalf("filter options: %d %s", options.Code, options.Body)
+	}
+	labels := map[string]string{}
+	for _, p := range preferences.Items {
+		labels[p.Key] = p.Name
+	}
+	if labels["power.leveling_outside_game"] != "Leveling outside a game" || labels["power.leveling_in_game"] != "In-game progression" || labels["power.leveling_system"] != "Leveling system" {
+		t.Fatalf("missing progression filter options: %v", labels)
+	}
+	for _, filter := range []struct {
+		key string
+		ids []string
+	}{
+		{"power.leveling_outside_game", []string{solo}},
+		{"power.leveling_in_game", []string{frontier}},
+		{"power.leveling_system", []string{solo, frontier}},
+	} {
+		req := httptest.NewRequest("GET", "/api/v1/recommendations/discovery?featureKey="+filter.key, nil)
+		req.Header.Set("Authorization", "Bearer "+session.Token)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		var page postgres.DiscoveryPage
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil || page.NextCursor != nil {
+			t.Fatalf("discovery %s: %d %s", filter.key, w.Code, w.Body)
+		}
+		var ids []string
+		for _, item := range page.Items {
+			ids = append(ids, item.AnimeID)
+		}
+		slices.Sort(ids)
+		if !slices.Equal(ids, filter.ids) {
+			t.Fatalf("discovery %s: got %v, want %v", filter.key, ids, filter.ids)
+		}
 	}
 }
