@@ -95,7 +95,7 @@ func BuildTasteProfile(rated []RatedAnime, explicit map[string]Preference) Taste
 		}
 		for _, feature := range item.Features {
 			key := strings.TrimSpace(feature.Key)
-			if key == "" || !validUnit(feature.Value) || !validUnit(feature.Confidence) || feature.Confidence == 0 {
+			if key == "" || !hasPositiveFeatureEvidence(feature) {
 				continue
 			}
 			current := acc[key]
@@ -126,6 +126,13 @@ func BuildTasteProfile(rated []RatedAnime, explicit map[string]Preference) Taste
 	return profile
 }
 
+// A zero-strength review can supersede an earlier observation. It is not
+// evidence for the trait and must not affect weights or explanations.
+func hasPositiveFeatureEvidence(feature FeatureValue) bool {
+	return validUnit(feature.Value) && feature.Value > 0 &&
+		validUnit(feature.Confidence) && feature.Confidence > 0
+}
+
 func RankPersonalMatches(profile TasteProfile, candidates []Candidate, excluded map[string]struct{}, options Options) []Recommendation {
 	if options.Limit <= 0 {
 		options.Limit = 20
@@ -154,7 +161,7 @@ func RankPersonalMatches(profile TasteProfile, candidates []Candidate, excluded 
 		evidence := make([]MatchEvidence, 0)
 		for _, feature := range candidate.Features {
 			key := strings.TrimSpace(feature.Key)
-			if key == "" || !validUnit(feature.Value) || !validUnit(feature.Confidence) || feature.Confidence == 0 {
+			if key == "" || !hasPositiveFeatureEvidence(feature) {
 				continue
 			}
 			preference, ok := combinedPreference(profile, key, options)
