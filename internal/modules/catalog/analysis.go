@@ -328,8 +328,12 @@ func selectScopedAnalysisFields(question string, scope analysisReleaseScope, all
 }
 
 func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) {
-	if fields := selectPersianAnalysisFields(question, releaseScoped); len(fields) != 0 {
+	if fields, unsupportedCount := selectPersianAnalysisFields(question, releaseScoped); len(fields) != 0 {
 		return fields, true
+	} else if unsupportedCount {
+		// Avoid showing a catalog total as the answer to an unmatched
+		// question about how many episodes have aired or remain.
+		return slices.DeleteFunc(allAnalysisFields(), func(field string) bool { return field == "episodeCount" }), false
 	}
 	words := strings.FieldsFunc(strings.ToLower(question), func(r rune) bool { return !unicode.IsLetter(r) })
 	phrase := " " + strings.Join(words, " ") + " "

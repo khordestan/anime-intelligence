@@ -1216,3 +1216,7 @@ A separate command verifies one official regular-series metadata ZIP before deco
 ## Three reviewed season-one protagonist premises
 
 An offline editorial fixture connects publisher-supported dark fantasy, hidden identity, magic, and comedy judgments to three exact first-season titles. The restricted PostgreSQL rehearsal verifies idempotent curator import, signed-out catalog filtering and separate recommendation results for two synthetic preferences. It does not assert leveling where unjudged or measure representative recommendation quality.
+
+## Persian episode total versus aired or remaining counts
+
+The deterministic catalog selector no longer answers explicit Persian aired or remaining episode-count questions with a title's catalog total. It can still return a separately recognized fact, and otherwise marks an unmatched response without the confusing total. Focused fixtures cover colloquial supported wording and preserve scoped confirmations and schedule predictions.

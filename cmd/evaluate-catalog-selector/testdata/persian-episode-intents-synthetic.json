@@ -1,0 +1,16 @@
+{"version":1,"cases":[
+{"id":"ec01","question":"چندتا قسمت داره این فصل؟","expectedFields":["episodeCount"]},
+{"id":"ec02","question":"آمار تعداد قسمت‌های پخش‌شده تا الان رو بده.","expectedFields":[]},
+{"id":"ec03","question":"از این فصل تا حالا چند قسمت بیرون اومده؟","expectedFields":[]},
+{"id":"ec04","question":"می‌خوام بدونم چند اپیزود مونده.","expectedFields":[]},
+{"id":"ec05","question":"این انیمه چه سالی پخش شد و چند قسمت داره؟","expectedFields":["releaseYear","episodeCount"]},
+{"id":"ec06","question":"فیلمه یا سریاله این یکی؟","expectedFields":["mediaType"]},
+{"id":"ec07","question":"این انیمه مال کدوم ساله؟","expectedFields":["releaseYear"]},
+{"id":"ec08","question":"پخشش هنوز ادامه داره؟","expectedFields":["status"]},
+{"id":"ec09","question":"اپیزود بعدی چه موقع میاد؟","expectedFields":["upcomingSchedule"]},
+{"id":"ec10","question":"از کجا دوبله رو رایگان ببینم؟","expectedFields":[]},
+{"id":"ec11","question":"اسم اصلی ژاپنی این اثر چیه؟","expectedFields":[]},
+{"id":"ec12","question":"قسمت انتخاب‌شده کی منتشر شد؟","releaseScope":{"episodeNumber":7,"track":"SUB"},"expectedFields":["confirmedReleases"]},
+{"id":"ec13","question":"قسمت انتخاب شده چه زمانی پخش می‌شود؟","releaseScope":{"episodeNumber":7,"track":"DUB"},"expectedFields":["upcomingSchedule"]},
+{"id":"ec14","question":"کدوم استودیو ساختش و تعداد قسمت‌های منتشر شده چقدره؟","expectedFields":["studios"]}
+]}

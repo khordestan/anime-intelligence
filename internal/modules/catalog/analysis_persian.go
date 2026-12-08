@@ -7,9 +7,10 @@ import (
 
 // Persian catalog questions use bounded phrase matching. These rules select
 // established public evidence fields, not content, advice or availability.
-func selectPersianAnalysisFields(question string, releaseScoped bool) []string {
+// The boolean identifies a count that must not fall back to the title total.
+func selectPersianAnalysisFields(question string, releaseScoped bool) ([]string, bool) {
 	if strings.IndexFunc(question, func(r rune) bool { return unicode.Is(unicode.Arabic, r) && unicode.IsLetter(r) }) < 0 {
-		return nil
+		return nil, false
 	}
 	q := " " + strings.Join(strings.Fields(strings.Map(func(r rune) rune {
 		switch r {
@@ -31,33 +32,45 @@ func selectPersianAnalysisFields(question string, releaseScoped bool) []string {
 		return ' '
 	}, question)), " ") + " "
 	has := func(phrases ...string) bool {
-		for _, phrase := range phrases {
-			if strings.Contains(q, " "+phrase+" ") {
-				return true
-			}
-		}
-		return false
+		return hasPersianPhrase(q, phrases...)
 	}
 
 	asksEpisode := has("قسمت", "اپیزود")
 	asksTime := has("کی", "چه موقع", "چه زمانی", "چه روزی")
 	airsNext := has("برنامه پخش", "پخش بعدی", "تاریخ پخش بعدی") || asksTime &&
-		has("پخش می شه", "پخش میشه", "پخش می شود", "منتشر می شه", "منتشر میشه", "منتشر می شود")
-	titleYear := !releaseScoped && has("چه سالی", "کدوم سال", "سال شروع پخش", "سال انتشار")
+		(has("پخش می شه", "پخش میشه", "پخش می شود", "منتشر می شه", "منتشر میشه", "منتشر می شود") ||
+			has("قسمت بعدی", "اپیزود بعدی") && has("میاد", "می اد", "می آید", "میاید"))
+	titleYear := !releaseScoped && has("چه سالی", "کدوم سال", "سال شروع پخش", "سال انتشار", "مال کدوم ساله")
 	confirmedDay := has("تاریخ قطعی انتشار", "تاریخ تایید شده انتشار", "تاریخ تاییدشده انتشار",
 		"تاریخ انتشار تایید شده", "تاریخ انتشار تاییدشده", "تاریخ قطعی پخش") ||
 		!titleYear && (asksEpisode || releaseScoped) && asksTime &&
 			has("منتشر شد", "پخش شد", "منتشر شده", "پخش شده")
 
-	total := has("تعداد قسمت", "تعداد اپیزود", "تعداد کل قسمت", "تعداد کل اپیزود", "چند قسمته", "چند اپیزوده") ||
-		!airsNext && !confirmedDay && has("چند قسمت", "چند اپیزود")
+	// The catalog total is a property of the installment. The number
+	// already aired or still remaining is a different, unsupported
+	// aggregate: partial release evidence cannot establish it.
+	unsupportedCount := false
+	for _, clause := range strings.Split(strings.TrimSpace(q), " و ") {
+		clause = " " + strings.TrimSpace(clause) + " "
+		if hasPersianEpisodeQuantity(clause) && hasPersianPhrase(clause,
+			"تا الان", "تا حالا", "تا امروز", "تاکنون", "تا کنون",
+			"پخش شده", "پخششده", "پخش شدن", "پخش شد",
+			"منتشر شده", "منتشرشده", "منتشر شدن", "منتشر شد", "اومده", "آمده",
+			"باقی مونده", "باقی مانده", "مونده", "مانده", "قراره پخش", "قراره چند", "قرار است پخش") {
+			unsupportedCount = true
+			break
+		}
+	}
+	explicitTotal := hasPersianExplicitEpisodeQuantity(q)
+	total := !unsupportedCount && (explicitTotal || !airsNext && !confirmedDay && hasPersianEpisodeQuantity(q))
+
 	continuity := has("پیش درآمد", "پیشدرآمد", "دنباله", "ادامه مستقیم") &&
 		!has("تماشا کنم", "ببینم", "لو می دهد", "لو می ده", "لو میده", "آخر داستان", "پایان داستان")
-	fields := map[string]bool{
-		"mediaType":    has("فیلمه یا سریال", "فیلم یا سریال", "سینماییه یا سریال", "فرمت انتشار", "قالب انتشار"),
+	topics := map[string]bool{
+		"mediaType":    has("فیلمه یا سریال", "فیلمه یا سریاله", "فیلم یا سریال", "فیلم یا سریاله", "سینماییه یا سریال", "فرمت انتشار", "قالب انتشار"),
 		"releaseYear":  titleYear,
 		"episodeCount": total,
-		"status":       has("وضعیت پخش", "وضعیت فعلی پخشش", "پخشش تموم شده", "پخش هنوز ادامه"),
+		"status":       has("وضعیت پخش", "وضعیت پخشش", "وضعیت فعلی پخشش", "پخشش تموم شده", "پخش هنوز ادامه", "پخشش هنوز ادامه"),
 		"genres":       has("ژانر", "ژانرش", "ژانرها", "ژانرهای"),
 		"studios": has("استودیو", "استودیوی", "استودیوهای") &&
 			!has("استودیو دوبله", "استودیوی دوبله", "استودیوی صداگذاری"),
@@ -76,9 +89,29 @@ func selectPersianAnalysisFields(question string, releaseScoped bool) []string {
 	}
 	var selected []string
 	for _, field := range analysisFields {
-		if fields[field.key] {
+		if topics[field.key] {
 			selected = append(selected, field.key)
 		}
 	}
-	return selected
+	return selected, unsupportedCount
+}
+
+func hasPersianExplicitEpisodeQuantity(padded string) bool {
+	return hasPersianPhrase(padded, "تعداد قسمت", "تعداد اپیزود", "تعداد کل قسمت", "تعداد کل اپیزود",
+		"تعداد قسمتهای", "تعداد اپیزودهای", "تعداد کل قسمتهای", "تعداد کل اپیزودهای",
+		"چند قسمته", "چند اپیزوده")
+}
+
+func hasPersianEpisodeQuantity(padded string) bool {
+	return hasPersianExplicitEpisodeQuantity(padded) ||
+		hasPersianPhrase(padded, "چند قسمت", "چند اپیزود", "چند تا قسمت", "چند تا اپیزود", "چندتا قسمت", "چندتا اپیزود")
+}
+
+func hasPersianPhrase(padded string, phrases ...string) bool {
+	for _, phrase := range phrases {
+		if strings.Contains(padded, " "+phrase+" ") {
+			return true
+		}
+	}
+	return false
 }
