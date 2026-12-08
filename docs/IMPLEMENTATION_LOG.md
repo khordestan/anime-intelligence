@@ -1200,3 +1200,7 @@ The isolated duplicate impact review now fingerprints both titles, their externa
 ## Database-only style fingerprint parity
 
 A bounded private PostgreSQL calculation reproduces the isolated impact report's version 1 digest and can take an explicit eligibility cutoff. No role, CLI, existing merge preview or mutation path calls it. Both inputs and results are synthetic in the parity and permission tests.
+
+## Reviewed exact duplicate retirement with manual public styles
+
+A separate restricted operator path verifies the impact fingerprint under the catalog lock, accepts only compatible manual public style histories, and moves their original rows before invoking the unchanged canonical dependency check. Disposable PostgreSQL tests covered a concurrent stale digest, survivor overlap, spoiler and unreviewed evidence, private and unknown dependencies, exact replay and a latest zero still suppressed on both canonical and retired URLs. The default placeholder merge still rejects dependent style rows.
