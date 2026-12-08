@@ -38,3 +38,18 @@ The details API keeps provider as the metadata source and adds optional provider
 catalog_schedule_observations contains only public source/title IDs and observation times, without account data or raw content. API credentials cannot read it. Catalog writers cannot delete its baselines. Schema downgrade refuses while scoped jobs or observations remain, requiring explicit operational review/archive rather than discarding state.
 
 This change enables reviewed secondary schedules on an existing catalog. Metadata field arbitration, entity merging/correction, comprehensive approved feeds and confirmed availability providers remain unfinished. No source activation, real catalog import, host process or public deployment was performed.
+
+## Read-only review of a secondary calendar-date citation
+
+Use this comparison when a second source supplies a calendar date for an exact installment. Independently check the source, reuse conditions, citation and episode scope. The command checks the existing source approval gate and requires the reviewed citation to match every proposed row. It does not fetch or authenticate a document. Use a dedicated public catalog writer connection in `CATALOG_DATABASE_URL`.
+
+```sh
+go run ./cmd/catalog-date-review -input=/path/to/reviewed.json \
+  -anime-id="$REVIEWED_CANONICAL_ID" -reference="$REVIEWED_REFERENCE"
+```
+
+Supply one strictly validated neutral title with 1–1,000 confirmed episode dates and no timed episode records. The command requires an exact provider/external ID mapping to the supplied canonical UUID, distinct existing primary metadata, and episode numbers within any known canonical total. The schedule-only Shoboi source remains ineligible. A mismatch in any prerequisite rejects the entire review.
+
+The JSON report identifies both providers and observation times and retains each side's date and reference. For each proposed episode it reports `agreement`, `conflict` or `missing_primary`. A conflict is a successful comparison requiring editorial judgment. The comparison uses the current served primary payload in a bounded read-only transaction. Repeating it against unchanged data returns the same report. No apply mode exists and there is no persisted state to roll back.
+
+Publishing secondary dates is still open. That path needs separately attributed durable observations, behavior when a primary date later changes or is withdrawn, and integration with identity correction and retirement. The review report grants no publication authority. Catalog details and analyst answers continue to expose the primary evidence.
