@@ -457,7 +457,21 @@ test("real PostgreSQL imported completed titles require explicit linked-season r
   expect(await follows()).toEqual([]);
 
   const alerts = page.getByRole("region", { name: "Release alerts", exact: true });
-  await alerts.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  const library = page.getByRole("region", { name: "My Library", exact: true });
+  const settings = library.getByRole("button", { name: "Open release alert settings", exact: true });
+  const heading = alerts.getByRole("heading", { name: "Release alerts", exact: true });
+  expect(await heading.count()).toBe(0);
+  await settings.focus();
+  await page.keyboard.press("Enter");
+  await expect(heading).toBeFocused();
+  expect(await follows()).toEqual([]);
+  // Reopening, and opening while already open, both leave it open and move focus.
+  await alerts.getByRole("button", { name: "Hide release alerts", exact: true }).click();
+  await settings.click();
+  await expect(heading).toBeFocused();
+  await settings.click();
+  await expect(heading).toBeFocused();
+  expect(await follows()).toEqual([]);
   const scope = alerts.getByLabel("Release scope " + title, { exact: true });
   const track = alerts.getByLabel("Release track " + title, { exact: true });
   await expect(scope).toHaveValue("ANIME");

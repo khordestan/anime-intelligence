@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ApiClient, ApiError } from "../lib/api";
 import FollowRelink from "./follow-relink";
 import CatalogDetails from "./catalog-details";
@@ -28,12 +28,26 @@ async function followForTitle(client: ApiClient, id: string, signal?: AbortSigna
   }
 }
 
-export default function ReleaseAlerts({ client, library, onError }: {
+export type ReleaseAlertsHandle = { openSettings: () => void };
+
+export default function ReleaseAlerts({ client, library, onError, ref }: {
   client: ApiClient;
   library: { animeId: string; title: string }[];
   onError: (error: unknown) => void;
+  ref?: Ref<ReleaseAlertsHandle>;
 }) {
   const [open, setOpen] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [settingsVisit, setSettingsVisit] = useState(0);
+  useImperativeHandle(ref, () => ({
+    openSettings() {
+      setOpen(true);
+      setSettingsVisit(visit => visit + 1);
+    },
+  }), []);
+  useEffect(() => {
+    if (settingsVisit > 0) heading.current?.focus();
+  }, [settingsVisit]);
   const [follows, setFollows] = useState<Follow[]>([]);
   const [followCursor, setFollowCursor] = useState("");
   const followPageCursor = useRef("");
@@ -222,7 +236,7 @@ export default function ReleaseAlerts({ client, library, onError }: {
         <span role="status" className="ml-3 text-xs text-violet-200">Unread alerts: {unreadCount}</span>
       )}
       {open && <div id="release-alert-panel" className="mt-4">
-        <h2 className="font-semibold">Release alerts</h2>
+        <h2 ref={heading} tabIndex={-1} className="font-semibold">Release alerts</h2>
         <p className="mt-2 text-sm text-slate-400">Checks every minute while this dashboard tab is visible and you are on the latest page. Episode notices require confirmed releases; linked-season follows also include new announcements. Scheduled times can change.</p>
         <button disabled={busy} onClick={() => void refresh()} className="mt-3 text-sm underline disabled:opacity-50">{cursor ? "Back to latest alerts" : "Refresh alerts"}</button>
         <p role="status" className="mt-2 text-sm text-slate-400">{busy ? "Loading release alerts…" : message}</p>
