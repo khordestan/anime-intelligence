@@ -16,7 +16,7 @@ type DateDecision struct {
 }
 
 func dateDecisionTx(ctx context.Context, conn *pgx.Conn, work func(pgx.Tx) (DateDecision, error)) (DateDecision, error) {
-	tx, err := conn.Begin(ctx)
+	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return DateDecision{}, ErrImport
 	}
@@ -50,8 +50,8 @@ func PrepareSecondaryDate(ctx context.Context, conn *pgx.Conn, s feed.Snapshot, 
 			return DateDecision{}, ErrConflict
 		}
 		row := review.Comparisons[0].Proposed
-		// The insert also checks the pins after comparison. Concurrent mapping or
-		// primary changes after insertion are independently fenced by the read view.
+		// Comparison and insertion share the same snapshot, including the mapping
+		// and source bindings. The read view independently fences later changes.
 		var result DateDecision
 		err = tx.QueryRow(ctx, `INSERT INTO secondary_episode_date_reviews
    (anime_id,mapping_id,binding,external_id,source_id,source_binding,provider,policy_url,primary_source_id,primary_observed_at,episode,day,reference,observed_at)

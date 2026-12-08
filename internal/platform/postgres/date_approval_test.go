@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
@@ -117,6 +118,14 @@ func TestApprovedDateLifecycle(t *testing.T) {
 			t.Fatal("accepted stale receipt", err)
 		}
 	}
+	assertRejectedTransition := func(receipt, state string) {
+		t.Helper()
+		_, err := reviewer.Exec(ctx, "UPDATE secondary_episode_date_reviews SET state=$2 WHERE receipt=$1", receipt, state)
+		var constraint *pgconn.PgError
+		if !errors.As(err, &constraint) || constraint.Code != "23514" {
+			t.Fatalf("invalid review transition to %s was not rejected by the database: %v", state, err)
+		}
+	}
 	a := prepare("secondary-a", day)
 	if prepare("secondary-a", day) != a {
 		t.Fatal("duplicate pending receipt")
@@ -131,10 +140,13 @@ func TestApprovedDateLifecycle(t *testing.T) {
 	decide(b, true)
 	decide(b, true)
 	stale(b)
+	assertRejectedTransition(b, "pending")
+	assertRejectedTransition(b, "accepted")
 	check(day, "secondary-a", "https://example.test/secondary-a")
 	queueExec(t, owner, "UPDATE data_sources SET enabled=false WHERE provider_key='secondary-a'")
 	check("", "", "")
 	stale(a)
+	assertRejectedTransition(a, "accepted")
 	queueExec(t, owner, "UPDATE data_sources SET enabled=true WHERE provider_key='secondary-a'")
 	check("", "", "")
 	stale(a)

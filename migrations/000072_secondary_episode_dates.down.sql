@@ -3,6 +3,8 @@ DO $$ BEGIN
     RAISE EXCEPTION 'Archive and explicitly retire date reviews before downgrade';
   END IF;
 END $$;
+DROP TRIGGER guard_secondary_episode_date_decision ON secondary_episode_date_reviews;
+DROP FUNCTION guard_secondary_episode_date_decision();
 DROP VIEW served_secondary_episode_dates;
 DROP VIEW eligible_secondary_episode_dates;
 DROP TABLE secondary_episode_date_reviews;

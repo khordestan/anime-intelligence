@@ -28,6 +28,8 @@ CREATE TABLE secondary_episode_date_reviews (
   primary_source_id uuid NOT NULL, primary_observed_at timestamptz NOT NULL,
   episode integer NOT NULL CHECK (episode BETWEEN 1 AND 100000), day date NOT NULL,
   reference text NOT NULL, observed_at timestamptz NOT NULL,
+  CHECK (provider <> 'shoboi'),
+  CHECK (day >= DATE '1900-01-01' AND day <= (observed_at AT TIME ZONE 'UTC')::date),
   state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','accepted','withdrawn'))
 );
 CREATE UNIQUE INDEX secondary_episode_date_open ON secondary_episode_date_reviews(binding,episode)
@@ -54,3 +56,23 @@ CREATE VIEW served_secondary_episode_dates AS
 SELECT anime_id,episode,min(day) AS day,min(reference) AS reference,min(provider) AS provider
 FROM eligible_secondary_episode_dates WHERE state='accepted'
 GROUP BY anime_id,episode HAVING count(*)=1;
+
+-- Enforce the decision lifecycle even when the offline reviewer updates state
+-- directly. The reviewer can neither change a proposal nor revive a withdrawal.
+CREATE FUNCTION guard_secondary_episode_date_decision() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF (OLD.state = 'withdrawn' AND NEW.state <> 'withdrawn')
+     OR (OLD.state = 'accepted' AND NEW.state = 'pending') THEN
+    RAISE EXCEPTION 'Invalid secondary episode date decision transition' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.state = 'accepted' AND NOT EXISTS (
+    SELECT 1 FROM public.eligible_secondary_episode_dates e WHERE e.receipt = OLD.receipt
+  ) THEN
+    RAISE EXCEPTION 'Secondary episode date is no longer eligible' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER guard_secondary_episode_date_decision BEFORE UPDATE OF state ON secondary_episode_date_reviews
+FOR EACH ROW EXECUTE FUNCTION guard_secondary_episode_date_decision();
+REVOKE ALL ON FUNCTION guard_secondary_episode_date_decision() FROM PUBLIC;
