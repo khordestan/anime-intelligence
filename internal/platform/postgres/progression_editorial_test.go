@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -84,6 +85,60 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 		var detail store.CatalogDetails
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &detail) != nil || detail.Anime.ID != title.id || detail.Anime.Title != title.name || detail.SeasonNumber != 1 || !strings.Contains(detail.Anime.Synopsis, title.premise) {
 			t.Fatalf("season details: %d %s", w.Code, w.Body)
+		}
+	}
+	// Public browsing composes an actual reviewed style with other catalog filters.
+	publicSearch := func(query string, want ...string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/anime?"+query, nil))
+		var page struct{ Items []store.Anime }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil {
+			t.Fatalf("public style search: %d %s", w.Code, w.Body)
+		}
+		var ids []string
+		for _, anime := range page.Items {
+			ids = append(ids, anime.ID)
+		}
+		slices.Sort(ids)
+		if !slices.Equal(ids, want) {
+			t.Fatalf("public style search %s: got %v, want %v", query, ids, want)
+		}
+	}
+	publicSearch("style=leveling+outside+a+game", solo, shield)
+	publicSearch("style=In-game+progression", frontier, bofuri)
+	publicSearch("style=Leveling+system", solo, frontier, bofuri, shield)
+	publicSearch("style=Overpowered+protagonist", onePunch)
+	publicSearch("style=Leveling+system&q=solo&mediaType=TV", solo)
+	publicSearch("style=Leveling+system&mediaType=MOVIE")
+	publicSearch("style=Leveling+system&q=one-punch")
+	facets := httptest.NewRecorder()
+	h.ServeHTTP(facets, httptest.NewRequest("GET", "/api/v1/anime/facets?field=styles&prefix=Leveling", nil))
+	var labelsPage store.CatalogFacetPage
+	if facets.Code != 200 || json.Unmarshal(facets.Body.Bytes(), &labelsPage) != nil ||
+		!slices.Equal(labelsPage.Items, []string{"Leveling outside a game", "Leveling system"}) {
+		t.Fatalf("public style labels: %d %s", facets.Code, facets.Body)
+	}
+	firstPage := httptest.NewRecorder()
+	h.ServeHTTP(firstPage, httptest.NewRequest("GET", "/api/v1/anime?style=Leveling+system&cursor=start&limit=1", nil))
+	var first struct {
+		Items      []store.Anime
+		NextCursor string
+	}
+	if firstPage.Code != 200 || json.Unmarshal(firstPage.Body.Bytes(), &first) != nil ||
+		len(first.Items) != 1 || first.Items[0].ID != bofuri || first.NextCursor == "" {
+		t.Fatalf("public style cursor: %d %s", firstPage.Code, firstPage.Body)
+	}
+	publicSearch("style=Leveling+system&limit=1&cursor="+url.QueryEscape(first.NextCursor), frontier)
+	for _, query := range []string{
+		"style=Overpowered+protagonist&limit=1&cursor=" + url.QueryEscape(first.NextCursor),
+		"style=Leveling+system&style=In-game+progression",
+		"style=%00", "style=+" + strings.Repeat("x", 257),
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/anime?"+query, nil))
+		if w.Code != 400 {
+			t.Fatalf("invalid or mismatched style query: %d %s", w.Code, w.Body)
 		}
 	}
 	// Probe the original pair and the contrast cases in comparison mode.

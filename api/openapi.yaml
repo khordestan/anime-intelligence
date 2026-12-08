@@ -208,6 +208,10 @@ paths:
           description: Require a latest confirmed release on this track at or before the query time.
           schema: { type: string, enum: [RAW, SUB, DUB, UNKNOWN] }
         - in: query
+          name: style
+          description: Exact case-insensitive reviewed style label with a current positive non-spoiler observation, up to 256 UTF-8 bytes.
+          schema: { type: string, minLength: 1, maxLength: 256 }
+        - in: query
           name: character
           description: Exact case-insensitive character name from retained primary credits. The requested name can contain spoilers.
           schema: { type: string, minLength: 1, maxLength: 256 }
@@ -274,7 +278,7 @@ paths:
         - in: query
           name: field
           required: true
-          schema: { type: string, enum: [genres, themes, demographics, studios, providers, staff, characters] }
+          schema: { type: string, enum: [genres, themes, demographics, studios, providers, staff, characters, styles] }
         - in: query
           name: prefix
           description: Required and nonblank for character suggestions. Returned character names may contain spoilers.
@@ -283,7 +287,7 @@ paths:
           name: limit
           schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
       responses:
-        "200": { description: Items and hasMore flag. Provider suggestions include keys with retained primary catalog metadata. }
+        "200": { description: Items and hasMore flag. Provider suggestions include keys with retained primary catalog metadata. Style suggestions require current reviewed non-spoiler evidence. }
         "400": { description: Invalid facet query }
   /api/v1/anime/{id}:
     get:

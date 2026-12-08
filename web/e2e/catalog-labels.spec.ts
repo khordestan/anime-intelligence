@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 test("source labels load explicitly and selection only changes filter drafts",async({page})=>{
  const calls:string[]=[];
+ const searches:string[]=[];
  const headers={"Access-Control-Allow-Origin":"http://127.0.0.1:3000","Access-Control-Allow-Headers":"Authorization, Content-Type"};
  await page.route("http://localhost:8080/api/v1**",async route=>{
   const u=new URL(route.request().url()),path=u.pathname.replace("/api/v1","");
@@ -8,8 +9,8 @@ test("source labels load explicitly and selection only changes filter drafts",as
   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
   if(path==="")return respond({authenticationRequired:false});
   if(path==="/tracker")return respond({items:[]});
-  if(path==="/anime")return respond({items:[]});
-  if(path==="/anime/facets"){calls.push(u.searchParams.get("field")??"");return respond({items:u.searchParams.get("field")==="themes"?["Synthetic theme"]:u.searchParams.get("field")==="providers"?["synthetic-primary"]:["Action"],hasMore:true});}
+  if(path==="/anime"){const style=u.searchParams.get("style");if(style!==null)searches.push(style);return respond({items:[]});}
+  if(path==="/anime/facets"){calls.push(u.searchParams.get("field")??"");return respond({items:u.searchParams.get("field")==="themes"?["Synthetic theme"]:u.searchParams.get("field")==="providers"?["synthetic-primary"]:u.searchParams.get("field")==="styles"?["Leveling outside a game"]:["Action"],hasMore:true});}
   return respond({});
  });
  await page.goto("/");
@@ -37,4 +38,10 @@ test("source labels load explicitly and selection only changes filter drafts",as
  await form.getByRole("button",{name:"Clear catalog filters",exact:true}).click();
  await expect(form.getByRole("button",{name:"Synthetic theme",exact:true})).toHaveCount(0);
  await expect(form.getByLabel("Metadata provider",{exact:true})).toHaveValue("");
+ await form.getByRole("button",{name:"Find reviewed styles",exact:true}).click();
+ await form.getByRole("button",{name:"Leveling outside a game",exact:true}).click();
+ await expect(form.getByLabel("Reviewed style",{exact:true})).toHaveValue("Leveling outside a game");
+ expect(searches).toEqual([]);
+ await form.getByRole("button",{name:"Apply catalog filters",exact:true}).click();
+ await expect.poll(()=>searches).toEqual(["Leveling outside a game"]);
 });

@@ -85,8 +85,17 @@ func (r *Repository) filterCatalog(ctx context.Context, f store.CatalogFilter, l
      AND ($23::int IS NULL OR cm.payload->'seasonNumber' = to_jsonb($23::int))
      AND ($24::int IS NULL OR cm.payload->'partNumber' = to_jsonb($24::int))
  ))
+ AND ($27='' OR EXISTS (
+   SELECT 1 FROM anime_features f
+   WHERE lower(btrim(f.display_name))=lower($27)
+   AND (
+     SELECT o.value FROM anime_feature_observations o
+     WHERE o.anime_id=anime.id AND o.feature_id=f.id AND `+eligibleRecommendationObservation+`
+     ORDER BY o.observed_at DESC,o.id DESC LIMIT 1
+   ) > 0
+ ))
  AND ($17::bigint IS NULL OR ((`+sortYear+`),canonical_title,id) > ($17,$18,NULLIF($19,'')::uuid))
- ORDER BY (`+sortYear+`),canonical_title,id LIMIT $2 OFFSET $3`, f.Query, limit, offset, f.MediaType, f.Status, f.ReleaseYear, f.Season, f.Genre, f.Theme, f.Demographic, f.Studio, f.MinEpisodes, f.MaxEpisodes, f.Sort, f.MinYear, f.MaxYear, yearKey, title, id, f.ConfirmedRelease, f.MetadataProvider, f.ConfirmedTrack, f.SeasonNumber, f.PartNumber, f.Staff, f.Character)
+ ORDER BY (`+sortYear+`),canonical_title,id LIMIT $2 OFFSET $3`, f.Query, limit, offset, f.MediaType, f.Status, f.ReleaseYear, f.Season, f.Genre, f.Theme, f.Demographic, f.Studio, f.MinEpisodes, f.MaxEpisodes, f.Sort, f.MinYear, f.MaxYear, yearKey, title, id, f.ConfirmedRelease, f.MetadataProvider, f.ConfirmedTrack, f.SeasonNumber, f.PartNumber, f.Staff, f.Character, f.Style)
 	if err != nil {
 		return nil, err
 	}
