@@ -1208,3 +1208,7 @@ A separate restricted operator path verifies the impact fingerprint under the ca
 ## Aggregate reviewed style coverage
 
 An opt-in diagnostics command counts current visible positive styles, titles with eligible withdrawals only, and titles without an eligible review. The restricted reader sees a single aggregate view and no raw style or private records. PostgreSQL fixtures cover future observations, tie-breaking, unreviewed and spoiler rows, and distinct-title counts. No production collector or source was enabled.
+
+## Pinned MADB offline review projection
+
+A separate command verifies one official regular-series metadata ZIP before decoding and projects only reviewed exact collection IDs, their title labels and compatible years into an offline evaluator candidate. It deliberately omits archive format and totals after the Conan and Attack on Titan discrepancy reviews, and cannot produce release dates or events. The disposable check used the published archive, not a modified local copy.
