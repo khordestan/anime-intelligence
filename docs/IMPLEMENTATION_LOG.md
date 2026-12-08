@@ -1188,3 +1188,7 @@ The date-review command can prepare, accept and withdraw one explicitly reviewed
 ## One-shot Shoboi schedule acquisition
 
 A separate command prepares a reviewed schedule snapshot for one title, channel and bounded Japanese date range. It reuses fresh normalized observations and persists pacing and retry advice. Transport verification uses synthetic XML and a fake HTTP round tripper. The worker, source registration, catalog import and release delivery paths are unchanged.
+
+## Duplicate titles with a withdrawn curated style
+
+A restricted placeholder review accepted the bare synthetic duplicate. After the curator added a positive observation and a later zero, preview and repeated apply rejected the retirement and preserved both full rows. The PostgreSQL 17 regression also checks contention on the catalog writer lock. The read-only merge impact report now identifies latest withdrawals, survivor overlap and opposing current presence without returning raw evidence. Retention across a merge still requires an explicit digest-bound write mode.

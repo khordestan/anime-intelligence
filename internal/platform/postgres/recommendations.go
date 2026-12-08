@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/khordestan/anime-intelligence/internal/modules/intelligence"
+	"github.com/khordestan/anime-intelligence/internal/platform/curation"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -250,9 +251,7 @@ WHERE r.user_id=$1 AND r.scope='SERIES' AND r.season_key IS NULL ORDER BY r.rate
 	return out, tx.Commit(ctx)
 }
 
-const eligibleRecommendationObservation = `f.active AND NOT f.spoiler_sensitive AND o.source_kind='CURATED'
-	AND o.scope='SERIES' AND o.spoiler_level='NONE' AND o.observed_at<=now() AND o.confidence>0
-	AND jsonb_typeof(o.evidence->'reference')='string' AND length(btrim(o.evidence->>'reference')) BETWEEN 1 AND 2048`
+const eligibleRecommendationObservation = curation.EligibleObservationSQL
 
 func recommendationCandidates(ctx context.Context, tx pgx.Tx, ownerID string, keys []string, limit int) ([]intelligence.Candidate, error) {
 	// Choose the latest eligible observation before testing value. Filtering

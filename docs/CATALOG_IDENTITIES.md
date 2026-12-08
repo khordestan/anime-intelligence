@@ -166,3 +166,9 @@ A verified account can correct its own library entry in any watch status by sele
 The impact report counts differing known predictions and differing known confirmed release timestamps separately. Each count compares the latest revision on both titles for the exact same episode and track. Each conflict requires two known timestamps.
 
 The report also flags an indirect prequel or sequel path in either direction that would become a cycle if the two titles were combined. Each affected direction contributes one count. Direct links are reported separately as self-references.
+
+### Reviewed styles in the merge impact report
+
+Run `catalog-merge-impact` on the isolated review database before reconciling duplicate titles. Its `styleEvidence` section counts eligible source history rows, other source rows, features whose latest eligible source value is zero, eligible source features with any survivor history, and overlapping features whose current eligible values disagree on presence. The latest observation uses the same timestamp and ID ordering as catalog details. Earlier positive rows still count as history after a withdrawal. An inactive, spoiler-sensitive or unreviewed row can still block retirement even though it supplies no public style.
+
+These counts help identify histories requiring review. They omit labels, citations and notes. The existing placeholder merge checks exact mappings and rejects dependent observations on preview and apply. Its expected mapping list cannot attest observation IDs, values, references, timestamp ordering or changes on the survivor. The read-only report authorizes no transfer. A write path would need to bind both histories to an explicit review digest, recheck identity, taxonomy and competing evidence under the catalog lock, preserve zero observations and retain an audit record sufficient for replay.
