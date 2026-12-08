@@ -255,13 +255,17 @@ const eligibleRecommendationObservation = `f.active AND NOT f.spoiler_sensitive 
 	AND jsonb_typeof(o.evidence->'reference')='string' AND length(btrim(o.evidence->>'reference')) BETWEEN 1 AND 2048`
 
 func recommendationCandidates(ctx context.Context, tx pgx.Tx, ownerID string, keys []string, limit int) ([]intelligence.Candidate, error) {
-	rows, err := tx.Query(ctx, `WITH supported AS (
-		SELECT o.anime_id, count(DISTINCT o.feature_id) AS overlap
+	// Choose the latest eligible observation before testing value. Filtering
+	// positive values first would bring a superseded assertion back to life.
+	rows, err := tx.Query(ctx, `WITH latest AS (
+		SELECT DISTINCT ON(o.anime_id,o.feature_id) o.anime_id,o.feature_id,o.value
 		FROM anime_feature_observations o JOIN anime_features f ON f.id=o.feature_id
 		WHERE f.feature_key=ANY($2::text[]) AND `+eligibleRecommendationObservation+`
 		AND NOT EXISTS (SELECT 1 FROM user_anime ua WHERE ua.user_id=$1 AND ua.anime_id=o.anime_id)
 		AND NOT EXISTS (SELECT 1 FROM personal_match_dismissals d WHERE d.user_id=$1 AND d.anime_id=o.anime_id)
-		GROUP BY o.anime_id
+		ORDER BY o.anime_id,o.feature_id,o.observed_at DESC,o.id DESC
+	), supported AS (
+		SELECT anime_id,count(*) AS overlap FROM latest WHERE value>0 GROUP BY anime_id
 	)
 	SELECT a.id::text,a.canonical_title FROM supported JOIN anime a ON a.id=supported.anime_id
 	ORDER BY supported.overlap DESC,a.id LIMIT $3`, ownerID, keys, limit)

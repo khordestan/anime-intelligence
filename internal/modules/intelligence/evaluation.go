@@ -385,7 +385,7 @@ func retrieveEvaluationCandidates(profile TasteProfile, eligible []Candidate, li
 	for _, candidate := range eligible {
 		seen := make(map[string]bool)
 		for _, feature := range candidate.Features {
-			if keys[feature.Key] && validUnit(feature.Value) && validUnit(feature.Confidence) && feature.Confidence > 0 {
+			if keys[feature.Key] && hasPositiveFeatureEvidence(feature) {
 				seen[feature.Key] = true
 			}
 		}
