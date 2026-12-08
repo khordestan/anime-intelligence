@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "provider": "madb-offline-review",
+  "observedAt": "2026-12-08T00:00:00Z",
+  "titles": [
+    {
+      "externalId": "C16209",
+      "title": "進撃の巨人 Season 2",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2017,
+      "episodeCount": 12
+    },
+    {
+      "externalId": "C440816",
+      "title": "進撃の巨人 Season 3",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2018,
+      "episodeCount": 22
+    }
+  ]
+}

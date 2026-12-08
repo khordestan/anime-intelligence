@@ -40,6 +40,10 @@ go run ./cmd/catalog-check \
 
 Source: Media Arts Database dataset 1.2.22, provided by the Media Arts Database. Its metadata is freely reusable under the publisher's dataset notice. This project's editors selected factual fields, mapped the format and projected the year. MADB credits its underlying collection record to SRPDY2016. The review includes no source archive, artwork or descriptive text. The SHA-256 digests of the downloaded JSON archives matched the publisher's release assets: `metadata207_json.zip` (collection), `329af44cd6ae30650d5302a15a96cacc812ae55b3a3b63686066e37e054b8129`; `metadata201_json.zip` (program), `576756be10037a0ba10b7cb7c02815abaf0ebd4b2542cdd6d8683e8aebb54bff`. [Versioned reuse notice, §1.2](https://github.com/mediaarts-db/dataset/blob/1.2.22/README.md) · [Versioned release](https://github.com/mediaarts-db/dataset/releases/tag/1.2.22)
 
+### Historical episode-scope and broadcast-midnight review
+
+A [second MADB 1.2.22 comparison](evidence/madb-1.2.22-episode-scope/README.md) checks two exact Attack on Titan season collections. One explicit archive total includes a separately labelled program outside the main episode count; the other collection omits its total even though it links episodes for both parts. Dorohedoro's partial program rows are not a season crosswalk. The same review found examples where archived dates paired with a late-night Japanese `24:xx` broadcast notation cannot be blindly advanced to the next day. No release timestamp or availability event is imported by this sample.
+
 ## Reviewed style coverage
 
 Run `go run ./cmd/catalog-style-coverage` with `CATALOG_DATABASE_URL` set to the read-only diagnostics role provisioned by `deployments/catalog-reader-role.sql`. After the migration, reapply the diagnostics grants before using the command. It returns one JSON snapshot with the canonical total and three disjoint groups:
