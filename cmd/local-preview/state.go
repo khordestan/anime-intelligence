@@ -28,6 +28,10 @@ type rehearsalState struct {
 }
 
 func openRehearsal(scratch, requested string) (rehearsalState, error) {
+	return openRehearsalState(scratch, requested, false)
+}
+
+func openRehearsalState(scratch, requested string, existingOnly bool) (rehearsalState, error) {
 	s := rehearsalState{root: scratch, fresh: true, keys: rehearsalKeys{
 		Admin: randomToken(), Runtime: randomToken(), Curator: randomToken(), First: randomToken(), Second: randomToken(),
 	}}
@@ -62,9 +66,19 @@ func openRehearsal(scratch, requested string) (rehearsalState, error) {
 		return rehearsalState{}, errors.New("select a rehearsal state directory outside the source checkout")
 	}
 	s.keep = true
-	err = os.Mkdir(s.root, 0700)
-	s.fresh = err == nil
-	if (!s.fresh && !os.IsExist(err)) || !privatePath(s.root, true) {
+	if !existingOnly {
+		err = os.Mkdir(s.root, 0700)
+		s.fresh = err == nil
+		if !s.fresh && !os.IsExist(err) {
+			return rehearsalState{}, errState
+		}
+	} else {
+		s.fresh = false
+		if !privatePath(s.root, true) {
+			return rehearsalState{}, errors.New("select an existing private local rehearsal for this catalog update")
+		}
+	}
+	if !privatePath(s.root, true) {
 		return rehearsalState{}, errState
 	}
 	marker := filepath.Join(s.root, rehearsalReady)

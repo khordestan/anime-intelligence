@@ -46,26 +46,33 @@ func bindNewPreviewTitles(ctx context.Context, tx pgx.Tx, provider string, title
 func seedNewPreviewSnapshot(ctx context.Context, admin *pgx.Conn, snapshot feed.Snapshot, now time.Time,
 	display, review string, dates int) error {
 	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
-			VALUES($1,$2,true,$3)`, snapshot.Provider, display, review); err != nil {
-			return err
-		}
-		if err := bindNewPreviewTitles(ctx, tx, snapshot.Provider, snapshot.Titles); err != nil {
-			return err
-		}
-		result, err := catalogsync.ImportInTransaction(ctx, tx, snapshot, now)
-		if err != nil {
-			return err
-		}
-		if result.Titles != len(snapshot.Titles) || result.ConfirmedEpisodeDateRows != dates ||
-			result.SkippedConfirmedEpisodeDateRows != 0 || result.UnresolvedRelations != 0 ||
-			result.ScheduleRevisions != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
-			return errors.New("unexpected local snapshot result")
-		}
-		return nil
+		return installNewPreviewSnapshot(ctx, tx, snapshot, now, display, review, dates)
 	})
 	if err != nil {
 		return errors.New("could not load the reviewed local preview snapshot")
+	}
+	return nil
+}
+
+// installNewPreviewSnapshot is also used by an explicitly selected retained
+// upgrade, after the caller validates that the source and identities are new.
+func installNewPreviewSnapshot(ctx context.Context, tx pgx.Tx, snapshot feed.Snapshot, now time.Time,
+	display, review string, dates int) error {
+	if _, err := tx.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+		VALUES($1,$2,true,$3)`, snapshot.Provider, display, review); err != nil {
+		return err
+	}
+	if err := bindNewPreviewTitles(ctx, tx, snapshot.Provider, snapshot.Titles); err != nil {
+		return err
+	}
+	result, err := catalogsync.ImportInTransaction(ctx, tx, snapshot, now)
+	if err != nil {
+		return err
+	}
+	if result.Titles != len(snapshot.Titles) || result.ConfirmedEpisodeDateRows != dates ||
+		result.SkippedConfirmedEpisodeDateRows != 0 || result.UnresolvedRelations != 0 ||
+		result.ScheduleRevisions != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
+		return errors.New("unexpected local snapshot result")
 	}
 	return nil
 }

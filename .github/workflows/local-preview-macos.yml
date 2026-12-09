@@ -71,7 +71,7 @@ jobs:
       - name: Verify reviewed catalog on fresh and retained PostgreSQL
         env:
           LOCAL_PREVIEW_INTEGRATION: "1"
-        run: go test -count=1 -v -run 'TestReviewedFilm|TestFreshPreviewReviewedFilm|TestFreshPreviewFinalesKeepBroadcastScope|TestFreshPreviewFrierenScopesSeasonsAndBroadcasts|TestFreshPreviewReviewsOnlyExactContinuationStyles' ./cmd/local-preview
+        run: go test -count=1 -v -run 'TestReviewedFilm|TestFreshPreviewReviewedFilm|TestFreshPreviewFinalesKeepBroadcastScope|TestFreshPreviewFrierenScopesSeasonsAndBroadcasts|TestFreshPreviewReviewsOnlyExactContinuationStyles|TestRetainedBroadcastCatalog' ./cmd/local-preview
       - name: Install pinned dashboard and browser dependencies
         working-directory: web
         run: |
