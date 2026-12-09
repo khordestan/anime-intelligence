@@ -1374,6 +1374,44 @@ paths:
         "401": { description: Missing or invalid session }
         "403": { description: Email verification required }
         "500": { description: Export failed }
+  /api/v1/tracker/import/preview:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Preview adding titles from a watch list
+      description: Validates one version-1 JSON file against the current catalog and counts projected additions and skips without writing tracker entries. Reviewed canonical redirects are resolved by exact ID; no title-name matching. Unknown IDs, duplicates after resolution, and invalid exact progress reject the entire list.
+      requestBody:
+        $ref: "#/components/requestBodies/WatchListImport"
+      responses:
+        "200":
+          description: Counts for the caller's watch list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchListImportCounts"
+        "400": { description: Malformed file or duplicate supplied IDs }
+        "401": { description: Missing or invalid session }
+        "403": { description: Email verification required }
+        "422": { description: watch_list_catalog_mismatch }
+        "500": { description: Watch-list import operation failed }
+  /api/v1/tracker/import:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Add missing titles from a watch list
+      description: Adds only missing titles for the verified caller. Preserves imported status, episode progress mode and series rating for additions. Never modifies existing entries or creates release follows. Reviewed canonical redirects are resolved by exact ID; no title-name matching. Unknown IDs, duplicates after resolution, and invalid exact progress reject the entire list.
+      requestBody:
+        $ref: "#/components/requestBodies/WatchListImport"
+      responses:
+        "200":
+          description: Counts for the caller's watch list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchListImportCounts"
+        "400": { description: Malformed file or duplicate supplied IDs }
+        "401": { description: Missing or invalid session }
+        "403": { description: Email verification required }
+        "422": { description: watch_list_catalog_mismatch }
+        "500": { description: Watch-list import operation failed }
   /api/v1/tracker/bulk-progress:
     patch:
       security: [{ bearerAuth: [] }]
@@ -1875,6 +1913,35 @@ components:
       scheme: bearer
       description: Opaque session token; PostgreSQL mode only. Never send tokens in URLs.
   requestBodies:
+    WatchListImport:
+      required: true
+      description: Accepts the version-1 watch-list export. Files are limited to 16 MiB. Display titles are not used to resolve IDs.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [version, entries]
+            properties:
+              version: { type: integer, enum: [1] }
+              entries:
+                type: array
+                maxItems: 10000
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [animeId, watchStatus]
+                  properties:
+                    animeId: { type: string, format: uuid }
+                    title: { type: string }
+                    watchStatus: { type: string, enum: [PLANNING, WATCHING, COMPLETED, ON_HOLD, DROPPED] }
+                    episodesWatched: { type: integer, minimum: 0, maximum: 2147483647 }
+                    watchedEpisodeNumbers:
+                      type: [array, 'null']
+                      maxItems: 10000
+                      description: Exact selections are strictly increasing and their length equals episodesWatched.
+                      items: { type: integer, minimum: 1, maximum: 100000 }
+                    rating: { type: [integer, 'null'], minimum: 1, maximum: 5 }
     Credentials:
       required: true
       content:
@@ -1890,6 +1957,16 @@ components:
                 format: password
                 description: Registration requires 12–1024 UTF-8 bytes. Request body limit is 4096 bytes.
   schemas:
+    WatchListImportCounts:
+      type: object
+      required: [added, skipped]
+      properties:
+        added: { type: integer, minimum: 0 }
+        skipped: { type: integer, minimum: 0 }
+        redirected:
+          type: integer
+          minimum: 1
+          description: Number of input entries that used a reviewed redirect, including skipped entries. Omitted when zero.
     CatalogAnalysis:
       type: object
       required: [engine, topicMatched, items]

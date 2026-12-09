@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("watch-list import uploads only after submit and shows added and skipped counts", async ({ page }) => {
-  const data = { version: 1, entries: [{ animeId: "synthetic-title", watchStatus: "WATCHING" }] };
+  const data = { version: 1, entries: [{ animeId: "30000000-0000-4000-8000-000000000841", watchStatus: "WATCHING" }] };
   const uploads: unknown[] = [];
   await page.route("http://localhost:8080/api/v1**", async route => {
     const request = route.request();
@@ -19,11 +19,11 @@ test("watch-list import uploads only after submit and shows added and skipped co
       expiresAt: new Date(Date.now() + 60000).toISOString(),
       user: { id: "synthetic-owner", email: "import@example.test", emailVerified: true },
     });
-    if (path === "/tracker/import/preview") return send({ added: 1, skipped: 0 });
+    if (path === "/tracker/import/preview") return send({ added: 1, skipped: 0, redirected: 1 });
     if (path === "/tracker/import") {
       expect(request.method()).toBe("POST");
       uploads.push(request.postDataJSON());
-      return send({ added: 1, skipped: 0 });
+      return send({ added: 1, skipped: 0, redirected: 1 });
     }
     return send({ items: [] });
   });
@@ -39,9 +39,9 @@ test("watch-list import uploads only after submit and shows added and skipped co
   });
   expect(uploads).toEqual([]);
   await page.getByRole("button", { name: "Preview import" }).click();
-  await expect(page.getByText("Would add 1. Would skip 0 already in your library.")).toBeVisible();
+  await expect(page.getByText("Would add 1. Would skip 0 already in your library. Updated catalog IDs: 1.")).toBeVisible();
   expect(uploads).toEqual([]);
   await page.getByRole("button", { name: "Import new titles" }).click();
-  await expect(page.getByText("Watch list imported. Added 1. Skipped 0 already in your library.")).toBeVisible();
+  await expect(page.getByText("Watch list imported. Added 1. Skipped 0 already in your library. Updated catalog IDs: 1.")).toBeVisible();
   expect(uploads).toEqual([data]);
 });

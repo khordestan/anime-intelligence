@@ -15,3 +15,10 @@ Validation: Playwright covers combined filters, rating/tie ordering, unrated beh
 **Library progress mode** filters the current pass to exact episode selections or episode count, combined with all other filters. Missing `exactProgress` in count-mode/local entries is treated as count mode. The filter does not infer gaps, completion, or availability, and refresh preserves it. Clear, account changes, and reload reset it.
 
 Open **Library summary** to see status totals, exact progress usage and separate series and season rating distributions. Episode estimates use the remaining counts from Watching and On Hold entries with a positive recorded total. Entries beyond a corrected total contribute zero remaining episodes. The summary reports how many active entries are represented. The dashboard calculates these values from the current library, including entries hidden by active library filters. Archived viewing passes are outside this calculation.
+
+
+## Move a watch list between installations
+
+In PostgreSQL mode, a verified account can **Download watch list**, then select **Import watch list** in the destination account and preview the version-1 JSON file before adding missing titles. The file is for current watch status, episode progress and series ratings, not a backup of private notes, archived viewing passes, season ratings, or follows. Import never overwrites an entry already in the destination account and does not subscribe you to alerts.
+
+An older download can still be imported after a reviewed catalog merge if the retired ID has an exact public redirect. Preview and import show a count of the entries with updated catalog IDs, including any skipped because you already track the surviving title. This works only if the destination catalog has the same ID or its reviewed redirect; it does not guess from the written title, season, or a provider name. If two rows now resolve to the same entry, or a title or exact episode selection no longer matches the destination catalog, nothing is imported. Check the duplicate or stale row before retrying instead of letting the importer choose between conflicting progress.

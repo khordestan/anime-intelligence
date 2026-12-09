@@ -71,6 +71,13 @@ const labels: Record<string, string> = {
   DROPPED: "Dropped",
 };
 
+type WatchListImportCounts = { added: number; skipped: number; redirected?: number };
+
+function watchListRedirectMessage(count?: number) {
+  if (!count) return "";
+  return ` Updated catalog IDs: ${count}.`;
+}
+
 export default function Home() {
   const [library, setLibrary] = useState<Entry[]>([]),
     [catalog, setCatalog] = useState<Anime[]>([]),
@@ -107,7 +114,7 @@ export default function Home() {
     [authBusy, setAuthBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const releaseAlerts = useRef<ReleaseAlertsHandle>(null);
-  const [watchListPreview, setWatchListPreview] = useState<{ added: number; skipped: number } | null>(null);
+  const [watchListPreview, setWatchListPreview] = useState<WatchListImportCounts | null>(null);
   const [watchListFile, setWatchListFile] = useState<File | null>(null);
   const [showWatchListImport, setShowWatchListImport] = useState(false);
   const [bulkEntries, setBulkEntries] = useState<BulkStatusTarget[] | null>(null);
@@ -399,7 +406,7 @@ export default function Home() {
     try {
       const body = await watchListFile.text();
       if (account !== accountRevision.current) return;
-      const result = await client.request<{ added: number; skipped: number }>(preview ? "/tracker/import/preview" : "/tracker/import", {
+      const result = await client.request<WatchListImportCounts>(preview ? "/tracker/import/preview" : "/tracker/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body,
@@ -413,14 +420,14 @@ export default function Home() {
       setShowWatchListImport(false);
       await refresh();
       if (account === accountRevision.current) {
-        setNotice(`Watch list imported. Added ${result.added}. Skipped ${result.skipped} already in your library.`);
+        setNotice(`Watch list imported. Added ${result.added}. Skipped ${result.skipped} already in your library.${watchListRedirectMessage(result.redirected)}`);
       }
     } catch (error) {
       if (account !== accountRevision.current) return;
       if (error instanceof ApiError && error.status === 400) {
         setError("Choose a valid Anime Intelligence watch-list export.");
       } else if (error instanceof ApiError && error.status === 422) {
-        setError("Some titles or episode selections do not match this catalog.");
+        setError("Some titles are missing, resolve to the same catalog entry, or have episode selections that do not match this catalog.");
       } else {
         handleError(error);
       }
@@ -773,7 +780,7 @@ export default function Home() {
               Preview import
             </button>
             {watchListPreview && (
-              <p role="status">Would add {watchListPreview.added}. Would skip {watchListPreview.skipped} already in your library.</p>
+              <p role="status">Would add {watchListPreview.added}. Would skip {watchListPreview.skipped} already in your library.{watchListRedirectMessage(watchListPreview.redirected)}</p>
             )}
             <button type="submit" disabled={busy || !watchListFile} className="rounded-lg bg-violet-300 px-3 py-2 text-slate-950 disabled:opacity-50">
               Import new titles
