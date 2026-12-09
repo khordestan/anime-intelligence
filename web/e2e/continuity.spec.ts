@@ -47,8 +47,13 @@ test("linked-title browsing is explicit, bounded, sourced and navigates beyond d
   await expect(linked.getByText(/Sources: synthetic, synthetic-other/)).toBeVisible();
   await expect(linked.getByText(/not a recommended watch order/)).toBeVisible();
   await linked.getByRole("button", { name: "View linked title: Synthetic Distant Movie", exact: true }).click();
-  await expect(details.getByRole("heading", { name: "Synthetic Distant Movie", exact: true })).toBeVisible();
+  const movie = page.getByRole("region", { name: "Catalog details Synthetic Distant Movie", exact: true });
+  await expect(movie.getByRole("heading", { name: "Synthetic Distant Movie", exact: true })).toBeVisible();
+  await expect(details).toHaveCount(0);
   await expect(linked).toHaveCount(0);
+  await movie.getByRole("button", { name: "Back to Synthetic Starting Season", exact: true }).click();
+  await expect(details.getByRole("heading", { name: "Synthetic Starting Season", exact: true })).toBeVisible();
+  await expect(movie).toHaveCount(0);
 });
 
 test("linked-title errors retry and closed panels discard late results", async ({ page }) => {

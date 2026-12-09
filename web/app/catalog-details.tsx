@@ -50,7 +50,10 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
   }
   const categorized = new Set([...(details?.themes ?? []), ...(details?.demographics ?? [])].map(value => value.toLowerCase()));
   const otherTags = details?.tags.filter(value => !categorized.has(value.toLowerCase())) ?? [];
-  return <section aria-label={open ? "Catalog details " + title : undefined}
+  const regionLabel = details
+    ? "Catalog details " + details.anime.title
+    : requestedId === id ? "Catalog details " + title : "Linked catalog details for " + title;
+  return <section aria-label={open ? regionLabel : undefined}
     className={open ? "mt-3 rounded-xl border border-white/10 p-3 text-sm" : "mt-3 text-sm"}>
     <button type="button" aria-expanded={open} aria-label={open ? undefined : "View catalog details " + title}
       onClick={() => {

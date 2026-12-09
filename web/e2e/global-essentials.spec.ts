@@ -34,8 +34,9 @@ test("signed-out Essentials opens exact catalog details and retains sibling evid
   const trigger = lane.getByRole("button", { name: "View catalog details Example II", exact: true });
   await trigger.focus();
   await trigger.press("Enter");
-  const details = lane.getByRole("region", { name: "Catalog details Example II" });
-  await expect(details.getByRole("heading", { name: "Second catalog record" })).toBeVisible();
+  const details = lane.getByRole("region", { name: "Catalog details Second catalog record", exact: true });
+  await expect(details.getByRole("heading", { name: "Second catalog record", exact: true })).toBeVisible();
+  await expect(lane.getByRole("region", { name: "Catalog details Example II", exact: true })).toHaveCount(0);
   const close = details.getByRole("button", { name: "Close catalog details" });
   await expect(close).toBeFocused();
   await expect(lane.getByRole("link", { name: "Juried award win · Test Academy" })).toHaveAttribute("href", items[0].evidence[0].sourceUrl);
