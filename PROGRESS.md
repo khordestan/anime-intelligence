@@ -45,6 +45,10 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   It keeps existing owners' history and doesn't add schedules or alerts. Fresh
   previews already include the films.
 
+- **Preview Frieren seasons.** Three distinct [reviewed television records](docs/evidence/preview-frieren/README.md)
+  keep the 28- and 10-episode seasons separate. The October 2027 plan for the
+  third season is an announcement, not a counted episode, schedule or alert.
+
 - **Preview watch-list portability.** Fresh local previews with the same reviewed catalog now preserve exact watch-list identities across disposable databases. A restricted PostgreSQL two-database regression checks preview, apply and idempotent replay with distinct owners. Older retained rehearsal IDs are not rewritten; the watch-list file is not a full data backup.
 
 - **Style filters and corrections.** Reviewed styles appear in the public title details and catalog filters, separate from provider categories. A five-title offline browser fixture distinguished Solo Leveling and Shield Hero progression outside a game from BOFURI and Shangri-La Frontier progression inside a game. The restricted PostgreSQL duplicate-retirement regression retained compatible style rows and citations, preserved a visible positive and suppressed a withdrawn observation through both title IDs. It rejected stale reviews, overlapping evidence and private dependencies. This is not a catalog coverage or production claim. [Catalog browser filter](https://github.com/khordestan/anime-intelligence/pull/312) · [Reviewed retirement](https://github.com/khordestan/anime-intelligence/pull/316)
