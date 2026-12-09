@@ -83,3 +83,22 @@ func TestPersianEpisodeIntentsSyntheticExample(t *testing.T) {
 		t.Fatalf("unexpected synthetic Persian case results: %s", output.String())
 	}
 }
+
+func TestPublisherReleaseIntentEvaluation(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/publisher-release-intents.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := run(bytes.NewReader(fixture), &output); err != nil {
+		t.Fatal(err)
+	}
+	var report catalog.SelectorEvaluationReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Deterministic.Cases != 13 || report.Deterministic.Exact != 13 ||
+		report.Deterministic.CorrectAbstentions != 3 || report.Model != nil {
+		t.Fatalf("unexpected named-title release intent results: %s", output.String())
+	}
+}

@@ -24,6 +24,10 @@ Run `go run ./cmd/evaluate-catalog-selector < suite.json` with a version 1 suite
 
 Run the synthetic smoke fixture with `go run ./cmd/evaluate-catalog-selector < cmd/evaluate-catalog-selector/testdata/synthetic.json`.
 
+A separate [13-question named-title probe](../cmd/evaluate-catalog-selector/testdata/publisher-release-intents.json), written before this selector change, covers requested future dates, recorded historical dates, title years and totals, and unsupported availability, count and spoiler questions. It uses no question logs. Correct topic matches increased from 8/13 to 13/13, and all four existing bundled replay fixtures returned the same reports. This targeted probe is not a representative accuracy estimate and invokes no model.
+
+The restricted PostgreSQL API regression uses the independently reviewed [Dorohedoro](evidence/preview-dorohedoro/README.md) and [classic TV](evidence/preview-tv/README.md) fixtures. English and Persian questions about the announced third season now ask for schedule evidence, not the catalog year; no date is returned without a schedule. An episode-only question about Season 2 episode 6 returns just the cited publisher day. A DUB-scoped question about episode 11 does not return the untracked calendar day or imply availability. The catalog total for original Naruto remains 220. The selected title and structured episode/track controls still define scope; merely naming a title, episode or track in question text does not retarget the request.
+
 ## Model-assisted field selection
 
 A PostgreSQL operator can set `ANALYST_OPENAI_MODEL` and `ANALYST_OPENAI_API_KEY` together to enable model-assisted topic selection with a model that supports Structured Outputs in the Responses API. Both values are unset by default. The model receives the submitted question, instructions and the allowed field names. The application sends no title IDs, catalog records, account identifiers or library data. The request uses `store: false`. The checkbox in catalog details is off by default and names the destination before submission. [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
