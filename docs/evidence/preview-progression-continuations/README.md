@@ -21,3 +21,18 @@ Previously initialized rehearsals are not modified unless explicitly opted in
 with `-add-reviewed-continuations`. Only retained synthetic rehearsals with all
 five exact reviewed originals can accept it; the all-or-nothing update never
 replaces an existing entry or erases progress.
+
+## Broadcast-day evidence in fresh previews
+
+Fresh previews add two historical Japanese broadcast days on the existing Shangri-La Frontier Season 2 identity. TELASA distinguishes its “Aired on” field from the service listing's viewing window. The Japanese broadcast calendar also records both episodes on MBS and TBS on those days. Aniplex identifies the regular second-season run as cumulative episodes 26–50. [Broadcast calendar](https://cal.syoboi.jp/tid/7180/time), [publisher numbering](https://www.aniplex.co.jp/shangrilafrontier/).
+
+| Publisher episode | Season-local episode | Japanese broadcast day | Episode citation |
+| ---: | ---: | --- | --- |
+| 49 | 24 | 2025-03-23 | [TELASA episode 49](https://www.telasa.jp/videos/250193) |
+| 50 | 25 | 2025-03-30 | [TELASA episode 50](https://www.telasa.jp/videos/250726) |
+
+The source links identify the reviewed Japanese broadcast context. Audio and subtitle versions, other territories, service publication dates and current availability remain unknown. For Solo Leveling Season 2, cumulative 25 is local 13. Its official schedule uses the Japanese late-night convention of Saturday 24:00. Neither a generic weekly slot nor a distributor date establishes the calendar day of that particular Japanese broadcast here, so its finale date remains unknown. [Solo Leveling broadcast schedule](https://sololeveling-anime.net/onair/).
+
+The producer lists 2027-01-10 as the planned Japanese network premiere of Shangri-La Frontier Season 3. The preview links an ANNOUNCED third TV season to Season 2 and shows that plan in its description. The episode total stays unknown. There are no numbered episode predictions or confirmations for the announced season. [Producer’s Season 3 broadcast plan](https://anime.shangrilafrontier.com/onair/).
+
+With PostgreSQL 17 binaries on PATH, run `LOCAL_PREVIEW_INTEGRATION=1 go test -race ./cmd/local-preview -run Continuation -count=1`. The restricted HTTP regression checks season-local and cumulative queries, SUB/DUB scope, the separate announced identity, retained replay, and empty event, delivery and schedule tables. Previously created rehearsals and the original six-title retained upgrade preserve their original scope.

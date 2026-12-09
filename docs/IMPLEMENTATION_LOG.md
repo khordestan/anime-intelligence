@@ -1242,3 +1242,5 @@ Omitted numbering retains the existing exact mapping and citation requirements.
 The original starter record and two reviewed whole-season records can be tracked separately. The [scope review and browser acceptance](evidence/preview-titan/README.md) document the producer totals, MADB collection discrepancies, two continuity links and synthetic-account rehearsal.
 
 Fresh preview leveling evidence now distinguishes reviewed game and story-world mechanics from a setting-only case. The [source review and signed-out bilingual acceptance](evidence/leveling-cases/README.md) also checks that a first-season judgment stays scoped to that installment.
+
+Fresh previews now show two [reviewed Shangri-La Frontier broadcast days and a separate season-level plan](evidence/preview-progression-continuations/README.md#broadcast-day-evidence-in-fresh-previews). The existing retained upgrade still uses the six-title fixture.
