@@ -4,10 +4,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClient } from "../lib/api";
 import { suggestReleaseEpisode } from "../lib/release-scope";
 import ProviderCredit from "./provider-credit";
+import StyleEvidenceLink, { type ReviewedFeature } from "./style-evidence-link";
 
 type ComparisonTitle = { id: string; title: string; releaseYear?: number };
 type ContinuityFact = { animeId: string; title: string; relation: "PREQUEL" | "SEQUEL"; providers: string[] | null };
-type ReviewedFeature = { key: string; name: string; confidence: number; observedAt: string };
 type RequestedFeature = { key: string; name: string };
 type Fact = { field: string; values: string[]; episodeCountContext?: "film"; provider?: string; observedAt?: string; truncated?: boolean; confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: ReviewedFeature[]; requestedCuratedFeatures?: RequestedFeature[] };
 type Comparison = { field: "episodeCount" | "releaseYear"; difference: number; animeIds: [string, string] };
@@ -341,5 +341,6 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
 function CuratorObservation({ feature }: { feature: ReviewedFeature }) {
   return <>{Math.round(feature.confidence * 10000) / 100}% curator confidence
     {" · Observed "}<time dateTime={feature.observedAt}>{new Date(feature.observedAt).toLocaleDateString()}</time>
+    <span className="ms-2"><StyleEvidenceLink feature={feature} /></span>
   </>;
 }

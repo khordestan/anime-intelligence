@@ -1,7 +1,9 @@
 package postgres_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http/httptest"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
+	"github.com/khordestan/anime-intelligence/internal/platform/curation"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -105,5 +108,96 @@ func TestCatalogAnalystCuratedFeatureEligibilityAndBound(t *testing.T) {
 		if strings.Contains(w.Body.String(), blocked) {
 			t.Fatalf("excluded feature or source details in analyst response: %q", blocked)
 		}
+	}
+}
+
+func TestCatalogPublicStyleReferencesUseOnlyCurrentExplicitReview(t *testing.T) {
+	db, owner, _, _ := testDB(t)
+	const anime = "10000000-0000-4000-8000-000000000001"
+	now := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Minute)
+	queueExec(t, owner, `INSERT INTO anime_features(feature_key,display_name,category,spoiler_sensitive,active)
+		VALUES ('synthetic.publish','Synthetic public','synthetic',false,true),
+		       ('synthetic.superseded','Synthetic superseded','synthetic',false,true),
+		       ('synthetic.withdrawn','Synthetic withdrawn','synthetic',false,true),
+		       ('synthetic.unmarked','Synthetic unmarked','synthetic',false,true),
+		       ('synthetic.preview','Synthetic preview','synthetic',false,true),
+		       ('synthetic.spoil','Synthetic hidden','synthetic',true,true),
+		       ('synthetic.invalid','Synthetic invalid','synthetic',false,true)`)
+	queueExec(t, owner, `INSERT INTO anime_feature_observations(anime_id,feature_id,value,confidence,source_kind,evidence,observed_at)
+		SELECT $1,f.id,v.value,1,'CURATED',jsonb_build_object('reference',v.reference,'publishReference',v.publish,'review','editor-only prose'),
+			$2::timestamptz+v.offset_minutes*interval '1 minute'
+		FROM (VALUES
+			('synthetic.publish',1,'https://example.com/exact-public-source','true'::jsonb,0),
+			('synthetic.superseded',1,'https://example.com/superseded-source','true'::jsonb,-5),
+			('synthetic.superseded',1,'https://example.com/private-source','false'::jsonb,0),
+			('synthetic.withdrawn',1,'https://example.com/withdrawn-source','true'::jsonb,-5),
+			('synthetic.withdrawn',0,'https://example.com/withdrawal-source','false'::jsonb,0),
+			('synthetic.unmarked',1,'https://example.com/string-flag-source','"true"'::jsonb,0),
+			('synthetic.preview',1,'https://docs.local/local-notes','true'::jsonb,0),
+			('synthetic.spoil',1,'https://example.com/spoiler-source','true'::jsonb,0),
+			('synthetic.invalid',1,'https://example.com/unpublished?draft=1','true'::jsonb,0)
+		) v(key,value,reference,publish,offset_minutes)
+		JOIN anime_features f ON f.feature_key=v.key`, anime, now)
+
+	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
+	for _, test := range []struct{ method, path, body string }{
+		{"GET", "/api/v1/anime/" + anime + "/details", ""},
+		{"POST", "/api/v1/analysis/catalog", `{"topics":["curatedFeatures"],"animeIds":["` + anime + `"]}`},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(test.method, test.path, strings.NewReader(test.body)))
+		body := w.Body.String()
+		if w.Code != 200 || strings.Count(body, `"publicReference":"https://example.com/exact-public-source"`) != 1 {
+			t.Fatalf("expected exactly one explicitly public citation in %s: %d %s", test.path, w.Code, body)
+		}
+		for _, hidden := range []string{"editor-only", "superseded-source", "private-source", "withdrawn-source", "withdrawal-source",
+			"string-flag-source", "local-notes", "spoiler-source", "unpublished", "Synthetic hidden", "Synthetic withdrawn"} {
+			if strings.Contains(body, hidden) {
+				t.Fatalf("non-public evidence in %s: %s", test.path, hidden)
+			}
+		}
+	}
+}
+
+func TestPublishedStyleImportPreservesExplicitDecisionOnReplay(t *testing.T) {
+	db, owner, _, _ := testDB(t)
+	ctx := context.Background()
+	const anime = "10000000-0000-4000-8000-000000000001"
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	queueExec(t, owner, `INSERT INTO anime_features(feature_key,display_name,category)
+		VALUES ('synthetic.publish-import','Released style source','synthetic')`)
+	positive := 1.0
+	record := curation.Record{AnimeID: anime, FeatureKey: "synthetic.publish-import", Value: &positive, Confidence: &positive,
+		Reference: "https://example.com/public-publisher", PublishReference: true}
+	snapshot := curation.Snapshot{Version: 1, ObservedAt: now.Add(-time.Minute), Records: []curation.Record{record}}
+	for i, want := range []curation.Result{{Inserted: 1}, {Unchanged: 1}} {
+		if got, err := curation.Apply(ctx, owner, snapshot, now); err != nil || got != want {
+			t.Fatalf("import %d: %+v %v", i, got, err)
+		}
+	}
+	snapshot.Records[0].PublishReference = false
+	if _, err := curation.Apply(ctx, owner, snapshot, now); !errors.Is(err, curation.ErrConflict) {
+		t.Fatalf("same-time publication change must conflict: %v", err)
+	}
+	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
+	details := func() string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/anime/"+anime+"/details", nil))
+		if w.Code != 200 {
+			t.Fatalf("details status %d", w.Code)
+		}
+		return w.Body.String()
+	}
+	if !strings.Contains(details(), `"publicReference":"https://example.com/public-publisher"`) {
+		t.Fatal("explicit curator decision did not reach restricted catalog")
+	}
+	snapshot.ObservedAt = now
+	if got, err := curation.Apply(ctx, owner, snapshot, now); err != nil || got.Inserted != 1 {
+		t.Fatalf("could not append an unmarked review: %+v %v", got, err)
+	}
+	body := details()
+	if !strings.Contains(body, "Released style source") || strings.Contains(body, "public-publisher") {
+		t.Fatalf("unmarked successor must keep the style but hide citation: %s", body)
 	}
 }

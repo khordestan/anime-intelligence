@@ -88,6 +88,7 @@ func reviewedProgression(catalog, observations io.Reader, now time.Time) (feed.S
 			return feed.Snapshot{}, curation.Snapshot{}, errPreviewProgression
 		}
 		record.AnimeID = binding.id
+		record.PublishReference = true // The exact publisher URL matched the reviewed edition and feature above.
 		styles.Records[i] = record
 	}
 	return s, styles, nil

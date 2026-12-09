@@ -23,10 +23,19 @@ const cases = [
   ["Is It Wrong to Try to Pick Up Girls in a Dungeon?", "editorial-setting-s1", "danmachi-s1", 1, [outside, broad]],
   ["Log Horizon", "offline-preview-leveling-cases", "log-horizon-s1", 1, []],
   ["Shangri-La Frontier", "editorial-progression-sample", "shangri-la-frontier-s1", 1, [inside, broad]],
+  ["Solo Leveling", "editorial-progression-sample", "solo-leveling-s1", 1, [outside, broad]],
   ["Shangri-La Frontier Season 2", "offline-preview-progression-continuations", "shangri-la-frontier-s2", 2, [inside, broad]],
   ["Solo Leveling Season 2: Arise from the Shadow", "offline-preview-progression-continuations", "solo-leveling-s2", 2, [outside, broad]],
   ["Shangri-La Frontier Season 3", "offline-preview-progression-continuations", "shangri-la-frontier-s3", 3, []],
 ];
+const sourceByKey = new Map([
+  ["infinite-dendrogram-tv", "https://dendro-anime.jp/special/words/"],
+  ["danmachi-s1", "https://danmachi.com/danmachi/special/index.html"],
+  ["shangri-la-frontier-s1", "https://anime.shangrilafrontier.com/1st2nd/en/"],
+  ["shangri-la-frontier-s2", "https://anime.shangrilafrontier.com/1st2nd/story/ep30/"],
+  ["solo-leveling-s1", "https://sololeveling-anime.net/1st/character/"],
+  ["solo-leveling-s2", "https://www.aniplex.co.jp/lineup/sololeveling-2/story/"],
+]);
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 try {
   const page = await browser.newPage();
@@ -59,6 +68,9 @@ try {
     const details = await res.json();
     assert.equal(details.seasonNumber, season);
     assert.ok(details.externalIds.some(x => x.provider === provider && x.externalId === externalId));
+    for (const feature of details.curatedFeatures ?? []) {
+      if (positive.includes(feature.key)) assert.equal(feature.publicReference, sourceByKey.get(externalId));
+    }
     for (const [question, requested] of questions) {
       const response = await page.request.post(api + "/analysis/catalog", { data: { question, animeIds: [id] } });
       assert.equal(response.status(), 200);
@@ -69,8 +81,15 @@ try {
       assert.equal(fact.field, "curatedFeatures");
       assert.deepEqual(fact.requestedCuratedFeatures.map(x => x.key), requested);
       assert.deepEqual((fact.curatedFeatures ?? []).map(x => x.key), requested.filter(k => positive.includes(k)));
+      for (const feature of fact.curatedFeatures ?? []) {
+        assert.equal(feature.publicReference, sourceByKey.get(externalId));
+      }
     }
     await page.getByRole("button", { name: "View catalog details " + title, exact: true }).click();
+    const detailsPanel = page.getByRole("region", { name: "Catalog details " + title, exact: true });
+    const detailsLinks = detailsPanel.getByRole("link", { name: /^Style source: / });
+    await expect(detailsLinks).toHaveCount(positive.length);
+    for (const link of await detailsLinks.all()) await expect(link).toHaveAttribute("href", sourceByKey.get(externalId));
     await page.getByText("Ask about catalog facts", { exact: true }).click();
     await page.getByLabel("Question about this title").fill(both);
     await page.getByRole("button", { name: "Show evidence" }).click();
@@ -78,6 +97,13 @@ try {
     for (const [key, label] of [[inside, "In-game progression"], [outside, "Leveling outside a game"]]) {
       const outcome = positive.includes(key) ? "Reviewed ·" : "No positive review shown (unknown)";
       await expect(region.getByText(label + " · " + outcome, { exact: false })).toBeVisible();
+      const cite = region.getByRole("link", { name: "Style source: " + label, exact: true });
+      if (positive.includes(key)) {
+        await expect(cite).toHaveAttribute("href", sourceByKey.get(externalId));
+        await expect(cite).toHaveAttribute("rel", "noopener noreferrer");
+      } else {
+        await expect(cite).toHaveCount(0);
+      }
     }
     console.log("Verified exact installment:", title);
   }
