@@ -39,6 +39,7 @@ const (
 	continuationUpgrade     previewUpgrade = "add-reviewed-continuations"
 	filmPreviewUpgrade      previewUpgrade = "add-reviewed-films"
 	broadcastPreviewUpgrade previewUpgrade = "add-reviewed-broadcast-catalog"
+	refreshPreviewUpgrade   previewUpgrade = "refresh-reviewed-catalog"
 )
 
 func main() {
@@ -59,6 +60,7 @@ func main() {
 	addReviewedContinuations := flag.Bool(string(continuationUpgrade), false, "Add six reviewed TV continuations to a retained synthetic rehearsal")
 	addReviewedFilms := flag.Bool(string(filmPreviewUpgrade), false, "Add ten reviewed Studio Ghibli films to a retained synthetic rehearsal")
 	addReviewedBroadcast := flag.Bool(string(broadcastPreviewUpgrade), false, "Add five reviewed Frieren and Black Clover installments to a retained synthetic rehearsal")
+	refreshReviewed := flag.Bool(string(refreshPreviewUpgrade), false, "Add the bundled reviewed broadcast, film, and Demon Slayer packs to an existing rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	flag.Parse()
@@ -66,7 +68,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast)
+	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -77,12 +79,12 @@ func main() {
 	}
 }
 
-func selectedPreviewUpgrade(titan, continuations, films, broadcast bool) (previewUpgrade, error) {
+func selectedPreviewUpgrade(titan, continuations, films, broadcast, refresh bool) (previewUpgrade, error) {
 	selected := noPreviewUpgrade
 	for _, option := range []struct {
 		set     bool
 		upgrade previewUpgrade
-	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}, {broadcast, broadcastPreviewUpgrade}} {
+	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}, {broadcast, broadcastPreviewUpgrade}, {refresh, refreshPreviewUpgrade}} {
 		if !option.set {
 			continue
 		}
@@ -139,7 +141,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 
 	// A temporary dashboard install or build failure must not create or
 	// lock the retained rehearsal. Touch it only once the dashboard is ready.
-	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade)
+	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade)
 	if err != nil {
 		return err
 	}
@@ -199,6 +201,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			fmt.Fprintf(output, "Added %d reviewed Frieren and Black Clover installments. Existing accounts, progress and follows were kept.\n", added)
 		} else {
 			fmt.Fprintln(output, "The reviewed Frieren and Black Clover installments are already present; no catalog changes were made.")
+		}
+	} else if upgrade == refreshPreviewUpgrade {
+		added, err := refreshPreviewCatalog(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added > 0 {
+			fmt.Fprintf(output, "Added %d reviewed catalog records. Existing accounts, progress and follows were kept.\n", added)
+		} else {
+			fmt.Fprintln(output, "The reviewed catalog packs are already present; no catalog changes were made.")
 		}
 	} else if upgrade == filmPreviewUpgrade {
 		added, err := addPreviewFilms(ctx, admin, time.Now().UTC())

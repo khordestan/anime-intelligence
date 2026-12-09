@@ -10,7 +10,7 @@ import (
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
 )
 
-type broadcastPreviewBatch struct {
+type reviewedPreviewBatch struct {
 	snapshot     feed.Snapshot
 	name, review string
 	dates        int
@@ -18,13 +18,30 @@ type broadcastPreviewBatch struct {
 
 var errPreviewBroadcast = errors.New("could not add the reviewed broadcast catalog: existing records did not match; the catalog was not changed")
 
-// All changes across the two sources commit together. An existing complete
-// source is verified without importing it again, including its continuity.
-func addPreviewBroadcastCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) (int, error) {
-	batches := []broadcastPreviewBatch{
+var errPreviewRefresh = errors.New("could not refresh the reviewed catalog: existing records did not match; the catalog was not changed")
+
+func reviewedBroadcastBatches(now time.Time) []reviewedPreviewBatch {
+	return []reviewedPreviewBatch{
 		{frierenPreviewSnapshot(now), frierenPreviewName, frierenPreviewReview, 15},
 		{blackCloverBundle(now), blackCloverName, blackCloverReview, 2},
 	}
+}
+
+func addPreviewBroadcastCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) (int, error) {
+	return applyReviewedPreviewBatches(ctx, admin, now, reviewedBroadcastBatches(now), errPreviewBroadcast)
+}
+
+func refreshPreviewCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) (int, error) {
+	batches := append(reviewedBroadcastBatches(now),
+		reviewedPreviewBatch{previewFilmSnapshot(now), previewFilmName, previewFilmReview, 0},
+		reviewedPreviewBatch{demonSlayerSnapshot(now), demonSlayerName, demonSlayerReview, 0})
+	return applyReviewedPreviewBatches(ctx, admin, now, batches, errPreviewRefresh)
+}
+
+// All additions commit together. Existing complete sources are only verified,
+// so a later conflict rolls back every new title and its source.
+func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.Time,
+	batches []reviewedPreviewBatch, mismatch error) (int, error) {
 	added := 0
 	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(742019684)"); err != nil {
@@ -42,7 +59,7 @@ func addPreviewBroadcastCatalog(ctx context.Context, admin *pgx.Conn, now time.T
 					return errPreviewBroadcast
 				}
 				for _, title := range b.snapshot.Titles {
-					if err := checkNewBroadcastIdentity(ctx, tx, b.snapshot.Provider, title); err != nil {
+					if err := checkNewReviewedIdentity(ctx, tx, b.snapshot.Provider, title); err != nil {
 						return err
 					}
 				}
@@ -51,19 +68,19 @@ func addPreviewBroadcastCatalog(ctx context.Context, admin *pgx.Conn, now time.T
 				}
 				added += len(b.snapshot.Titles)
 			}
-			if err := checkBroadcastPreviewBatch(ctx, tx, b); err != nil {
+			if err := checkReviewedPreviewBatch(ctx, tx, b); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		return 0, errPreviewBroadcast
+		return 0, mismatch
 	}
 	return added, nil
 }
 
-func checkNewBroadcastIdentity(ctx context.Context, tx pgx.Tx, provider string, title feed.Title) error {
+func checkNewReviewedIdentity(ctx context.Context, tx pgx.Tx, provider string, title feed.Title) error {
 	names := []string{classicKey(title.Title), classicKey(title.NativeTitle)}
 	for _, alias := range title.Synonyms {
 		names = append(names, classicKey(alias))
@@ -87,7 +104,7 @@ func checkNewBroadcastIdentity(ctx context.Context, tx pgx.Tx, provider string, 
 	return nil
 }
 
-func checkBroadcastPreviewBatch(ctx context.Context, tx pgx.Tx, b broadcastPreviewBatch) error {
+func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreviewBatch) error {
 	provider := b.snapshot.Provider
 	edges := 0
 	for _, title := range b.snapshot.Titles {
@@ -125,12 +142,12 @@ func checkBroadcastPreviewBatch(ctx context.Context, tx pgx.Tx, b broadcastPrevi
    AND (a.id=$3 OR ($11 AND a.id::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]'
      AND NOT EXISTS (SELECT 1 FROM anime WHERE id=$3)
      AND NOT EXISTS (SELECT 1 FROM anime_redirects WHERE retired_id=$3)))
-   AND a.canonical_title=$4 AND a.native_title=$5 AND a.media_type='TV' AND a.status=$6
+   AND a.canonical_title=$4 AND a.native_title=$5 AND a.media_type=$12 AND a.status=$6
    AND a.release_year=$7 AND a.episode_count IS NOT DISTINCT FROM $8
    AND a.synopsis IS NOT DISTINCT FROM NULLIF($9,'')
    AND b.payload=$10::jsonb AND m.payload=$10::jsonb`,
 			provider, title.ExternalID, canonicalID, title.Title, title.NativeTitle, title.Status, title.ReleaseYear,
-			title.EpisodeCount, title.Synopsis, body, provider == blackCloverProvider).Scan(&id)
+			title.EpisodeCount, title.Synopsis, body, provider == blackCloverProvider, title.MediaType).Scan(&id)
 		if err != nil {
 			return errPreviewBroadcast
 		}

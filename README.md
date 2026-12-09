@@ -122,6 +122,25 @@ verifies the existing batch and makes no catalog changes. Use at most one
 catalog update flag per run. Fresh previews already have the continuations.
 No production sources, schedules or notices are added.
 
+To bring an existing synthetic rehearsal up to date with the bundled review
+packs in one run, stop it and start the updated checkout with the same path:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -refresh-reviewed-catalog
+```
+
+This refresh adds only missing packs: Frieren and Black Clover (five TV
+records and 17 historical days), ten Studio Ghibli films, and the five
+Demon Slayer TV arcs and one theatrical alternative. It verifies already
+installed packs without reimporting them. If any pack conflicts or is only
+partially present, none of the new records are installed. This keeps both
+synthetic accounts and their progress, ratings, notes and follows; a repeat
+on a complete rehearsal leaves it unchanged. It does not activate sources,
+set schedules or send alerts. Fresh rehearsals already have these packs.
+Do not combine this flag with another catalog update. The separate Attack
+on Titan and progression-continuation options keep their existing exact
+base-title requirements and are not part of this refresh.
+
 To add [three Frieren seasons](docs/evidence/preview-frieren/README.md) and
 [two Black Clover installments](docs/evidence/preview-black-clover/README.md)
 to an existing retained synthetic rehearsal, stop it and run:
@@ -155,7 +174,7 @@ intact batch makes no catalog changes. It adds no release dates or notices.
 
 In a fresh preview, search for **Dorohedoro** to try [three linked installments and two cited historical release days](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
 
-In a fresh preview, search for [**Demon Slayer**](docs/evidence/preview-demon-slayer/README.md). The five linked TV arcs have independent totals of 26, 7, 11, 11, and 8. **Mugen Train** is also listed as a separate movie entry tracked by watch status rather than episodes. No release availability or alerts are added.
+In a fresh preview, search for [**Demon Slayer**](docs/evidence/preview-demon-slayer/README.md). The five linked TV arcs have independent totals of 26, 7, 11, 11, and 8. **Mugen Train** is also listed as a separate movie entry tracked by watch status rather than episodes. No release availability or alerts are added. The optional catalog refresh above also adds this pack to a compatible retained preview.
 
 In a fresh preview, the [original Naruto, Shippuden, original Bleach and Thousand-Year Blood War finales](docs/evidence/preview-finales/README.md) show separately cited TV Tokyo broadcast days. Choosing a SUB or DUB track does not turn an untracked day into an availability claim.
 
