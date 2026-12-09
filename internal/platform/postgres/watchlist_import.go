@@ -32,7 +32,7 @@ type WatchListImportResult struct {
 
 const watchListRows = `ROWS FROM (jsonb_to_recordset($1::jsonb) AS (
 	"animeId" uuid, "watchStatus" text, "episodesWatched" integer,
-	"watchedEpisodeNumbers" integer[], rating integer)) WITH ORDINALITY AS x`
+	"watchedEpisodeNumbers" integer[], rating integer, "seasonRating" jsonb)) WITH ORDINALITY AS x`
 
 func (r *Repository) ImportWatchList(ctx context.Context, list WatchListExport) (WatchListImportResult, error) {
 	return r.processWatchList(ctx, list, false)
@@ -43,7 +43,7 @@ func (r *Repository) PreviewWatchList(ctx context.Context, list WatchListExport)
 }
 
 func (r *Repository) processWatchList(ctx context.Context, list WatchListExport, preview bool) (WatchListImportResult, error) {
-	if list.Version != 1 || list.Entries == nil || len(list.Entries) > 10000 {
+	if (list.Version != 1 && list.Version != 2) || list.Entries == nil || len(list.Entries) > 10000 {
 		return WatchListImportResult{}, ErrWatchListImport
 	}
 	seen := make(map[[16]byte]struct{}, len(list.Entries))
@@ -63,6 +63,11 @@ func (r *Repository) processWatchList(ctx context.Context, list WatchListExport,
 		}
 		if entry.EpisodesWatched < 0 || int64(entry.EpisodesWatched) > 2147483647 ||
 			(entry.Rating != nil && (*entry.Rating < 1 || *entry.Rating > 5)) {
+			return WatchListImportResult{}, ErrWatchListImport
+		}
+		if season := entry.SeasonRating; season != nil &&
+			(list.Version != 2 || season.Score < 1 || season.Score > 5 || season.SeasonNumber < 1 ||
+				(season.PartNumber != nil && *season.PartNumber < 1) || !validWatchListMediaType(season.MediaType)) {
 			return WatchListImportResult{}, ErrWatchListImport
 		}
 		numbers := entry.WatchedEpisodeNumbers
@@ -97,14 +102,22 @@ func (r *Repository) processWatchList(ctx context.Context, list WatchListExport,
 	// Resolve one error in the same snapshot used to decide the write gate.
 	const input = `WITH input AS MATERIALIZED (
 		SELECT COALESCE(d.anime_id, x."animeId") AS "animeId", x."watchStatus",
-			x."episodesWatched", x."watchedEpisodeNumbers", x.rating, x.ordinality::integer AS entry_number,
+			x."episodesWatched", x."watchedEpisodeNumbers", x.rating, x."seasonRating", x.ordinality::integer AS entry_number,
 			d.retired_id IS NOT NULL AS redirected,
 			CASE WHEN a.id IS NULL THEN 'missing_catalog_title'
 			     WHEN COALESCE(x."watchedEpisodeNumbers"[cardinality(x."watchedEpisodeNumbers")], 0) > a.episode_count
-			       THEN 'invalid_episode_selection' END AS catalog_issue
+			       THEN 'invalid_episode_selection'
+			     WHEN x."seasonRating" IS NOT NULL AND (
+			       NOT COALESCE(` + catalogHasSeasonNumber + `, false)
+			       OR NOT COALESCE(` + catalogPartNumberValid + `, false)
+			       OR (cm.payload->'seasonNumber') IS DISTINCT FROM (x."seasonRating"->'seasonNumber')
+			       OR (cm.payload->'partNumber') IS DISTINCT FROM (x."seasonRating"->'partNumber')
+			       OR a.media_type IS DISTINCT FROM (x."seasonRating"->>'mediaType'))
+			       THEN 'invalid_season_rating_scope' END AS catalog_issue
 		FROM ` + watchListRows + `
 		LEFT JOIN anime_redirects d ON d.retired_id=x."animeId"
 		LEFT JOIN anime a ON a.id=COALESCE(d.anime_id, x."animeId")
+		LEFT JOIN catalog_metadata cm ON x."seasonRating" IS NOT NULL AND cm.anime_id=a.id
 	), classified AS (
 		SELECT entry_number, COALESCE(catalog_issue,
 			CASE WHEN row_number() OVER (PARTITION BY "animeId" ORDER BY entry_number) > 1
@@ -134,9 +147,12 @@ func (r *Repository) processWatchList(ctx context.Context, list WatchListExport,
 		SELECT $2, i.anime_id, x."episodesWatched", x."watchedEpisodeNumbers"
 		FROM inserted i JOIN input x ON x."animeId"=i.anime_id
 	), ratings AS (
-		INSERT INTO user_ratings(user_id,anime_id,scope,score)
-		SELECT $2, i.anime_id, 'SERIES', x.rating
+		INSERT INTO user_ratings(user_id,anime_id,scope,season_key,score)
+		SELECT $2::uuid, i.anime_id, 'SERIES', NULL::text, x.rating
 		FROM inserted i JOIN input x ON x."animeId"=i.anime_id WHERE x.rating IS NOT NULL
+		UNION ALL
+		SELECT $2::uuid, i.anime_id, 'SEASON', '` + canonicalSeasonRatingKey + `', (x."seasonRating"->>'score')::integer
+		FROM inserted i JOIN input x ON x."animeId"=i.anime_id WHERE x."seasonRating" IS NOT NULL
 	) SELECT validation.valid, validation.issue_entry, validation.issue_reason, validation.redirected, (SELECT count(*) FROM inserted) FROM validation`
 
 	var valid bool
@@ -158,4 +174,12 @@ func (r *Repository) processWatchList(ctx context.Context, list WatchListExport,
 	}
 	result.Skipped = len(list.Entries) - result.Added
 	return result, nil
+}
+
+func validWatchListMediaType(value string) bool {
+	switch value {
+	case "TV", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC", "UNKNOWN":
+		return true
+	}
+	return false
 }

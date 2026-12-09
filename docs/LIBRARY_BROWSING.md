@@ -19,11 +19,13 @@ Open **Library summary** to see status totals, exact progress usage and separate
 
 ## Move a watch list between installations
 
-In PostgreSQL mode, a verified account can **Download watch list**, then select **Import watch list** in the destination account and preview the version-1 JSON file before adding missing titles. The file is for current watch status, episode progress and series ratings, not a backup of private notes, archived viewing passes, season ratings, or follows. Import never overwrites an entry already in the destination account and does not subscribe you to alerts.
+In PostgreSQL mode, a verified account can **Download watch list** and then **Import watch list** in another installation. Preview the JSON file before adding missing titles. The current download keeps watch status, episode progress, series ratings and exact current season ratings in version 2. A season rating includes its sourced season, optional part, and media format, which must match the resolved title. It does not change the separate series rating. For older installations or a saved rating without an exact catalog scope, use **Older file format → Download version 1 (no season ratings)**. New installations can read either format. Keep downloads private.
+
+The file is not a full backup: it excludes private notes, archived viewing passes, follows, and account data. Import never overwrites an entry already in the destination account and does not subscribe you to alerts.
 
 An older download can still be imported after a reviewed catalog merge if the retired ID has an exact public redirect. Preview and import show a count of the entries with updated catalog IDs, including any skipped because you already track the surviving title. This works only if the destination catalog has the same ID or its reviewed redirect; it does not guess from the written title, season, or a provider name. If two rows now resolve to the same entry, or a title or exact episode selection no longer matches the destination catalog, nothing is imported. The dashboard points out the first incompatible entry by its one-based position
 in the file and says whether the title is missing, resolves to the same entry
-as an earlier row, or has exact episode selections unsupported by the
+as an earlier row, or has exact episode selections or season ratings that do not match the
 destination. Correct the file or choose an installation with the same
 reviewed catalog before retrying. It never echoes file titles or private
 tracker data in a validation error.

@@ -98,7 +98,7 @@ func TestFreshPreviewWatchListPortability(t *testing.T) {
 		return w.Body.Bytes()
 	}
 	first, source, sourceToken, otherSource, sourceIDs := start(time.Now().UTC())
-	destDB, dest, destToken, otherDest, destIDs := start(time.Now().UTC().Add(time.Second))
+	destDB, dest, destToken, otherDest, destIDs := start(time.Now().UTC())
 
 	repo := first.Repository(sourceToken)
 	// Exercise starter, two later editorial batches and a date-only TV sequel.
@@ -117,8 +117,61 @@ func TestFreshPreviewWatchListPortability(t *testing.T) {
 		if _, ok, err := repo.Rate(ctx, id, 4); err != nil || !ok {
 			t.Fatalf("could not save series rating for %q: %v", name, err)
 		}
+		if name == "Black Clover Season 2" {
+			if _, ok, err := repo.SetSeasonRating(ctx, entry.ID, 1, new(2)); err != nil || !ok {
+				t.Fatalf("could not save a separate season rating: %v", err)
+			}
+		}
 	}
-	blob := request(source, sourceToken, "GET", "/api/v1/tracker/export", nil, 200, nil)
+	legacy := request(source, sourceToken, "GET", "/api/v1/tracker/export", nil, 200, nil)
+	if bytes.Contains(legacy, []byte(`"seasonRating"`)) || !bytes.Contains(legacy, []byte(`"version":1`)) {
+		t.Fatal("the legacy export changed")
+	}
+	blob := request(source, sourceToken, "GET", "/api/v1/tracker/export?version=2", nil, 200, nil)
+	var v2 struct {
+		Version int
+		Entries []struct {
+			AnimeID      string
+			Rating       int
+			SeasonRating *struct {
+				Score, SeasonNumber int
+				MediaType           string
+			}
+		}
+	}
+	if err := json.Unmarshal(blob, &v2); err != nil || v2.Version != 2 {
+		t.Fatal("expected a version-two watch list")
+	}
+	var target int
+	for i, entry := range v2.Entries {
+		if entry.AnimeID != sourceIDs["Black Clover Season 2"] {
+			if entry.SeasonRating != nil {
+				t.Fatalf("unrated season acquired a score: %+v", entry)
+			}
+			continue
+		}
+		target = i + 1
+		if entry.Rating != 4 || entry.SeasonRating == nil || entry.SeasonRating.Score != 2 ||
+			entry.SeasonRating.SeasonNumber != 2 || entry.SeasonRating.MediaType != "TV" {
+			t.Fatalf("exact season and series rating were not exported separately: %+v", entry)
+		}
+	}
+	if target == 0 {
+		t.Fatal("missing rated season")
+	}
+	badPart := bytes.Replace(blob, []byte(`"seasonNumber":2`), []byte(`"seasonNumber":2,"partNumber":1`), 1)
+	badVersion := bytes.Replace(blob, []byte(`"version":2`), []byte(`"version":1`), 1)
+	request(dest, destToken, "POST", "/api/v1/tracker/import", badVersion, 400, nil)
+	for _, suffix := range []string{"/preview", ""} {
+		var errorBody struct {
+			EntryNumber int
+			Reason      string
+		}
+		request(dest, destToken, "POST", "/api/v1/tracker/import"+suffix, badPart, 422, &errorBody)
+		if errorBody.EntryNumber != target || errorBody.Reason != "invalid_season_rating_scope" {
+			t.Fatalf("wrong fixed scope issue: %+v", errorBody)
+		}
+	}
 	var p postgres.WatchListImportResult
 	request(dest, destToken, "POST", "/api/v1/tracker/import/preview", blob, 200, &p)
 	if p.Added != 4 || p.Skipped != 0 || p.Redirected != 0 {
@@ -134,7 +187,7 @@ func TestFreshPreviewWatchListPortability(t *testing.T) {
 	if p.Added != 4 || p.Skipped != 0 || p.Redirected != 0 {
 		t.Fatalf("wrong transfer result: %+v", p)
 	}
-	got := request(dest, destToken, "GET", "/api/v1/tracker/export", nil, 200, nil)
+	got := request(dest, destToken, "GET", "/api/v1/tracker/export?version=2", nil, 200, nil)
 	if !bytes.Equal(blob, got) {
 		t.Fatal("transfer changed the exact titles, episode numbers, status or series ratings")
 	}
@@ -147,7 +200,7 @@ func TestFreshPreviewWatchListPortability(t *testing.T) {
 		token string
 	}{{source, otherSource}, {dest, otherDest}} {
 		var out postgres.WatchListExport
-		request(owner.h, owner.token, "GET", "/api/v1/tracker/export", nil, 200, &out)
+		request(owner.h, owner.token, "GET", "/api/v1/tracker/export?version=2", nil, 200, &out)
 		if len(out.Entries) != 0 {
 			t.Fatalf("transfer affected second owner %d", i)
 		}
