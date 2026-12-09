@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "families": [
+    {
+      "anchor": "C10296",
+      "continuation": [
+        {"key": "naruto-shippuden", "title": "Naruto Shippuden", "native": "NARUTO-ナルト- 疾風伝", "year": 2007, "total": 500}
+      ]
+    },
+    {
+      "anchor": "C12499",
+      "continuation": [
+        {"key": "code-geass-r2", "title": "Code Geass: Lelouch of the Rebellion R2", "native": "コードギアス 反逆のルルーシュ R2", "year": 2008, "total": 25}
+      ]
+    },
+    {
+      "anchor": "C15838",
+      "continuation": [
+        {"key": "mob-psycho-ii", "title": "Mob Psycho 100 II", "native": "モブサイコ100 Ⅱ", "year": 2019, "total": 13},
+        {"key": "mob-psycho-iii", "title": "Mob Psycho 100 III", "native": "モブサイコ100 Ⅲ", "year": 2022, "total": 12}
+      ]
+    },
+    {
+      "anchor": "C8806",
+      "continuation": [
+        {"key": "sailor-moon-r", "title": "Sailor Moon R", "native": "美少女戦士セーラームーンR", "year": 1993, "total": 43},
+        {"key": "sailor-moon-s", "title": "Sailor Moon S", "native": "美少女戦士セーラームーンS", "year": 1994, "total": 38},
+        {"key": "sailor-moon-supers", "title": "Sailor Moon SuperS", "native": "美少女戦士セーラームーンSuperS", "year": 1995, "total": 39},
+        {"key": "sailor-moon-sailor-stars", "title": "Sailor Moon Sailor Stars", "native": "美少女戦士セーラームーンセーラースターズ", "year": 1996, "total": 34}
+      ]
+    }
+  ],
+  "standalone": [
+    {"key": "yu-yu-hakusho-1992", "title": "Yu Yu Hakusho", "year": 1992, "total": 112},
+    {"key": "hikaru-no-go-2001", "title": "Hikaru no Go", "year": 2001, "total": 75}
+  ]
+}
