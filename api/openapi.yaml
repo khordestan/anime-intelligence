@@ -73,7 +73,7 @@ paths:
                   uniqueItems: true
                   items:
                     type: string
-                    enum: [mediaType, releaseYear, episodeCount, status, genres, studios, nativeTitle, season, installment, demographics, staffCredits, curatedFeatures, confirmedReleases, upcomingSchedule, continuity]
+                    enum: [mediaType, releaseYear, episodeCount, status, genres, studios, nativeTitle, season, installment, demographics, staffCredits, curatedFeatures, confirmedReleases, upcomingSchedule, continuity, finalEpisodeDate]
                 releaseScope:
                   description: Restrict the eligible topics to confirmed releases and upcoming schedules, filtered before the evidence limit.
                   type: object
@@ -2061,7 +2061,7 @@ components:
       properties:
         field:
           type: string
-          enum: [mediaType, releaseYear, episodeCount, status, genres, studios, nativeTitle, season, installment, demographics, staffCredits, curatedFeatures, confirmedReleases, upcomingSchedule, continuity]
+          enum: [mediaType, releaseYear, episodeCount, status, genres, studios, nativeTitle, season, installment, demographics, staffCredits, curatedFeatures, confirmedReleases, upcomingSchedule, continuity, finalEpisodeDate]
         values:
           type: array
           maxItems: 20
@@ -2102,7 +2102,7 @@ components:
           $ref: '#/components/schemas/CatalogPremierePlan'
         confirmedEpisodeDates:
           type: array
-          description: Confirmed calendar dates with unknown release time and track, available only when no track is requested.
+          description: Confirmed calendar dates with unknown release time and track, available only when no track is requested. For the unscoped deterministic finalEpisodeDate topic, at most one date is returned and it must match the positive known total of an already finished TV, ONA, or OVA installment.
           maxItems: 20
           items:
             type: object

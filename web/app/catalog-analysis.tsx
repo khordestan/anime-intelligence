@@ -31,6 +31,7 @@ const labels: Record<string, string> = {
   curatedFeatures: "Curated features",
   installment: "Sourced installment",
   confirmedReleases: "Confirmed releases",
+  finalEpisodeDate: "Recorded final episode date",
   upcomingSchedule: "Upcoming schedule (unconfirmed)",
   continuity: "Direct continuity",
 };

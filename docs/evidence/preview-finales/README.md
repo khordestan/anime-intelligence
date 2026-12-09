@@ -29,6 +29,14 @@ corroborates those specific terrestrial slots. This is a manual decision
 for these two references, not a rule for every page with midnight notation.
 The later BS slot, screening, streaming times and replaced plans are omitted.
 
+Completed-run status applies to these exact installments only. Studio Pierrot
+independently lists the entire [original Naruto run](https://pierrot.jp/archive/2000/tv00_13.html),
+[Shippuden run](https://pierrot.jp/archive/2005/tv00_23.html) and
+[original Bleach run](https://pierrot.jp/archive/2000/tv00_20.html), including
+each regular total and original final day. The continuation already had
+finished status. That evidence does not establish a finale for another
+season whose total is unknown.
+
 The seed requires the existing exact source keys and totals. Title identities,
 relationships, tracker progress and retained rehearsals are not changed. No
 network provider is activated.
@@ -44,4 +52,6 @@ node web/acceptance/preview-finales.mjs
 
 Optional positional arguments are dashboard and API loopback ports. A
 disposable PostgreSQL 17 regression checks all twelve exact facts and zero
-release side effects at the HTTP route.
+release side effects at the HTTP route. The deterministic questions and direct
+topic return only the dated finale. Black Clover Season 2 has reviewed past
+episode days but no known total; the same topic returns unknown.

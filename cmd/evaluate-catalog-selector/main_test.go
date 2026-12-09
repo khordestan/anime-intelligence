@@ -102,3 +102,23 @@ func TestPublisherReleaseIntentEvaluation(t *testing.T) {
 		t.Fatalf("unexpected named-title release intent results: %s", output.String())
 	}
 }
+
+func TestDeterministicFinaleQualityReplay(t *testing.T) {
+	fixture := `{"version":1,"cases":[
+		{"id":"finale-fa","question":"قسمت آخر کی پخش شد؟","expectedFields":["finalEpisodeDate"]},
+		{"id":"finale-en","question":"When did the finale air?","expectedFields":["finalEpisodeDate"]},
+		{"id":"upcoming-not-finale","question":"When will the final episode air?","expectedFields":["upcomingSchedule"]},
+		{"id":"scoped-dub","question":"When did the final episode air?","releaseScope":{"track":"DUB"},"expectedFields":["confirmedReleases"]}
+	]}`
+	var output bytes.Buffer
+	if err := run(bytes.NewBufferString(fixture), &output); err != nil {
+		t.Fatal(err)
+	}
+	var report catalog.SelectorEvaluationReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Deterministic.Exact != 4 || report.Model != nil {
+		t.Fatalf("unexpected finale evaluation: %s", output.String())
+	}
+}

@@ -153,7 +153,7 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	var requested []requestedCuratedFeature
 	if request.Topics != nil {
 		var valid bool
-		fields, matched, valid = validateSelectedFields(allowed, request.Topics)
+		fields, matched, valid = validateSelectedFields(allowedDeterministicAnalysisFields(scope), request.Topics)
 		if selector != nil || request.Question != nil || !matched || !valid || len(fields) > 4 {
 			writeError(w, http.StatusBadRequest, "invalid_catalog_question", "Choose one to four different supported topics for direct evidence")
 			return
@@ -343,6 +343,9 @@ func selectScopedAnalysisFields(question string, scope analysisReleaseScope, all
 }
 
 func resolveAnalysisQuestion(question string, scope analysisReleaseScope, allowed []string) ([]string, bool, []requestedCuratedFeature) {
+	if !scope.active() && asksRecordedFinalEpisodeDate(question) {
+		return []string{finalEpisodeDateField}, true, nil
+	}
 	fields, matched := selectAnalysisFields(question, scope.active())
 	requested := requestedProgression(question)
 	if !scope.active() {
@@ -603,6 +606,11 @@ func projectAnalysisFact(details store.CatalogDetails, field string, asOf time.T
 			fact.StaffCredits = details.StaffCredits[:min(len(details.StaffCredits), maxCredits)]
 			fact.Truncated = len(details.StaffCredits) > maxCredits
 			fact.Provider, fact.ObservedAt = details.Provider, details.ObservedAt
+		}
+		return fact
+	case finalEpisodeDateField:
+		if !scope.active() {
+			fact.ConfirmedEpisodeDates = recordedFinalEpisodeDate(details, asOf)
 		}
 		return fact
 	case "confirmedReleases", "upcomingSchedule":
