@@ -65,6 +65,12 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   outside the stricter repeated dungeon exploration style. No held-out quality
   claim or real account data. [Review](docs/evidence/preview-discovery-styles/README.md)
 
+- **Reviewed broadcaster editions.** Nine works can be tracked in fresh local
+  previews. Three Hajime no Ippo TV seasons and Champion Road keep distinct
+  counts; Nana excludes three recaps. The historic Champion Road broadcast
+  day is cited without release timing or alerts.
+  [Edition review](docs/evidence/preview-broadcaster/README.md)
+
 - **Global Essentials review packet.** The offline evaluator can export all
   exact work IDs and display titles without rank, source evidence or judgments.
   The jury-selection film and TV controls stay in the review pool even when
