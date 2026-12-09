@@ -283,18 +283,20 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 	}
 	// A real positive review below the generic twenty-feature display cap
 	// still answers the exact question. A later withdrawal remains unknown.
+	// Use PostgreSQL's clock for the new observations: a fast runner must
+	// not accidentally test the deliberately excluded future evidence.
 	queueExec(t, owner, `INSERT INTO anime_features(feature_key,display_name,category)
 		SELECT 'a_synthetic.strong.'||n,'Synthetic strong '||n,'synthetic' FROM generate_series(1,21) n`)
 	queueExec(t, owner, `INSERT INTO anime_feature_observations(anime_id,feature_id,value,confidence,source_kind,evidence,observed_at)
-		SELECT $1,id,1,1,'CURATED','{"reference":"https://example.test/strong"}',$2
-		FROM anime_features WHERE feature_key LIKE 'a_synthetic.strong.%'`, solo, now)
+		SELECT $1,id,1,1,'CURATED','{"reference":"https://example.test/strong"}',now()
+		FROM anime_features WHERE feature_key LIKE 'a_synthetic.strong.%'`, solo)
 	unscoped, found, err := db.Repository("").CatalogDetails(ctx, solo)
 	if err != nil || !found || !unscoped.CuratedFeaturesTruncated || slices.ContainsFunc(unscoped.CuratedFeatures, func(item store.CuratedCatalogFeature) bool { return item.Key == outside }) {
 		t.Fatalf("the generic twenty-feature list must not include the exact style: %v %v", unscoped.CuratedFeatures, err)
 	}
 	askStyle("Does this have leveling outside a game?", []string{solo, sibling}, []string{outside}, map[string][]string{solo: {outside}})
 	queueExec(t, owner, `INSERT INTO anime_feature_observations(anime_id,feature_id,value,confidence,source_kind,evidence,observed_at)
-		SELECT $1,id,0,1,'CURATED','{"reference":"https://example.test/withdrawn"}',$2
-		FROM anime_features WHERE feature_key=$3`, solo, now.Add(time.Second), outside)
+		SELECT $1,id,0,1,'CURATED','{"reference":"https://example.test/withdrawn"}',now()
+		FROM anime_features WHERE feature_key=$2`, solo, outside)
 	askStyle("Does this have leveling outside a game?", []string{solo}, []string{outside}, nil)
 }
