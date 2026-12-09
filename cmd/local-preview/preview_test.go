@@ -52,7 +52,7 @@ func TestPreviewChildEnvironmentDoesNotCarryServiceConfiguration(t *testing.T) {
 
 func TestPreviewRejectsInvalidPortsBeforeStarting(t *testing.T) {
 	for _, ports := range [][2]int{{0, 3000}, {8080, 65536}, {3000, 3000}, {80, 3000}} {
-		if err := run(context.Background(), strings.NewReader(""), io.Discard, "", ports[0], ports[1], false, npmInstall{}); err == nil ||
+		if err := run(context.Background(), strings.NewReader(""), io.Discard, "", ports[0], ports[1], noPreviewUpgrade, npmInstall{}); err == nil ||
 			!strings.Contains(err.Error(), "two different local preview ports") {
 			t.Fatalf("ports %v returned %v", ports, err)
 		}
@@ -73,7 +73,7 @@ func TestLocalPreviewCanRetrySameRehearsalPathAfterDashboardPreparationFails(t *
 	apiPort, dashboardPort := unusedPreviewPorts(t)
 	statePath := filepath.Join(t.TempDir(), "preview")
 	for attempt := range 2 {
-		err := run(context.Background(), strings.NewReader(""), io.Discard, statePath, apiPort, dashboardPort, false, npmInstall{})
+		err := run(context.Background(), strings.NewReader(""), io.Discard, statePath, apiPort, dashboardPort, noPreviewUpgrade, npmInstall{})
 		if err == nil || !strings.Contains(err.Error(), "could not install the pinned dashboard dependencies") {
 			t.Fatalf("attempt %d did not reach dashboard preparation: %v", attempt+1, err)
 		}

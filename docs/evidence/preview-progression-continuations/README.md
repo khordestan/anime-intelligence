@@ -17,4 +17,7 @@ of regular episodes in the selected season.
 No claims about later seasons, styles, release dates, times, tracks, streaming
 availability, or notices are copied or implied by this batch. The previously
 reviewed first-season style evidence remains attached only to those exact works.
-No previously initialized rehearsal is modified.
+Previously initialized rehearsals are not modified unless explicitly opted in
+with `-add-reviewed-continuations`. Only retained synthetic rehearsals with all
+five exact reviewed originals can accept it; the all-or-nothing update never
+replaces an existing entry or erases progress.

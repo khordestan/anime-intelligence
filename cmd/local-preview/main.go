@@ -31,6 +31,14 @@ const defaultDashboardPort = 3000
 const previewEmail = "preview@example.test"
 const secondEmail = "preview-second@example.test"
 
+type previewUpgrade string
+
+const (
+	noPreviewUpgrade    previewUpgrade = ""
+	titanPreviewUpgrade previewUpgrade = "add-reviewed-titan"
+	continuationUpgrade previewUpgrade = "add-reviewed-continuations"
+)
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -46,6 +54,7 @@ func main() {
 	apiPort := flag.Int("api-port", defaultAPIPort, "Local API TCP port (loopback only)")
 	dashboardPort := flag.Int("dashboard-port", defaultDashboardPort, "Local dashboard TCP port (loopback only)")
 	addReviewedTitan := flag.Bool("add-reviewed-titan", false, "Add the three reviewed Attack on Titan seasons to a retained synthetic rehearsal")
+	addReviewedContinuations := flag.Bool(string(continuationUpgrade), false, "Add six reviewed TV continuations to a retained synthetic rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	flag.Parse()
@@ -53,15 +62,33 @@ func main() {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	if err := run(ctx, os.Stdin, os.Stdout, *stateDir, *apiPort, *dashboardPort, *addReviewedTitan, npmInstall{cache: *npmCache, offline: *npmOffline}); err != nil && ctx.Err() == nil {
+	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	if err := run(ctx, os.Stdin, os.Stdout, *stateDir, *apiPort, *dashboardPort, upgrade, npmInstall{cache: *npmCache, offline: *npmOffline}); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int, addReviewedTitan bool, npmOpts npmInstall) error {
-	if addReviewedTitan && stateDir == "" {
-		return errors.New("-add-reviewed-titan requires -rehearsal-state")
+func selectedPreviewUpgrade(titan, continuations bool) (previewUpgrade, error) {
+	if titan && continuations {
+		return noPreviewUpgrade, errors.New("select only one reviewed catalog update per run")
+	}
+	if titan {
+		return titanPreviewUpgrade, nil
+	}
+	if continuations {
+		return continuationUpgrade, nil
+	}
+	return noPreviewUpgrade, nil
+}
+
+func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int, upgrade previewUpgrade, npmOpts npmInstall) error {
+	if upgrade != noPreviewUpgrade && stateDir == "" {
+		return fmt.Errorf("-%s requires -rehearsal-state", upgrade)
 	}
 	if apiPort < 1024 || apiPort > 65535 || dashboardPort < 1024 || dashboardPort > 65535 || apiPort == dashboardPort {
 		return errors.New("choose two different local preview ports between 1024 and 65535")
@@ -135,7 +162,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 				return err
 			}
 		}
-	} else if addReviewedTitan {
+	} else if upgrade == titanPreviewUpgrade {
 		added, err := seedTitanSeasons(ctx, admin, time.Now().UTC())
 		if err != nil {
 			return err
@@ -144,6 +171,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			fmt.Fprintln(output, "Added the reviewed Attack on Titan seasons. Existing accounts, progress and follows were kept.")
 		} else {
 			fmt.Fprintln(output, "The reviewed Attack on Titan seasons are already present; no catalog changes were made.")
+		}
+	} else if upgrade == continuationUpgrade {
+		added, err := addProgressionContinuations(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added {
+			fmt.Fprintln(output, "Added six reviewed TV continuations. Existing accounts, progress and follows were kept.")
+		} else {
+			fmt.Fprintln(output, "The six reviewed TV continuations are already present; no catalog changes were made.")
 		}
 	}
 
