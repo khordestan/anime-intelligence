@@ -14,6 +14,23 @@ Run `catalog-check -input=candidate.json -reference=reviewed.json` to compare a 
 
 The `accuracy.fields` object counts correct, missing and conflicting values for each reviewed field. Omit unknown reference values to leave them unjudged. A missing candidate title contributes missing values for its judged fields. Known zero episode totals are evaluated. Genres, studios and themes compare as normalized whole-label sets. Supply `-coverage` separately to see presence across the entire candidate. Use a representative, licensed sample before setting field targets.
 
+The accuracy report also counts distinct exact reference installments by field
+in `fieldTitleCoverage`: `reviewed` means the reference judged at least one
+value for that title/field; `withEvidence` means the candidate supplied at
+least one corresponding value, correct or not. For episode fields this is
+per declared track (for example `releasedAt.SUB`); an unmatched title or an
+unjudged candidate value does not supply evidence. To require breadth in
+addition to the minimum number of judgments and the rate, set the optional
+positive integer `minTitlesWithEvidence` on an accuracy rule:
+
+```json
+{"version":1,"minTitles":3,"accuracy":{"confirmedEpisodeDates":{"minJudgments":5,"minCorrectRate":0.8,"minTitlesWithEvidence":3}}}
+```
+
+This blocks many reviewed episodes of just one long show from standing in for
+several titles. It does not show that the sample is representative, measure
+catalog-wide availability, or change existing policies without that field.
+
 Add `-review-discrepancies` to an offline comparison to locate individual missing or mismatched judgments. The optional `accuracyReview` lists the external title ID, field, outcome, and the episode and track for schedule fields. It lists up to 1,000 discrepancies in reference order and counts the rest in `omitted`. The aggregate accuracy report and quality thresholds still use all judgments. The review output excludes field values.
 
 ### Historical cross-source check for Detective Conan Episode “ONE”

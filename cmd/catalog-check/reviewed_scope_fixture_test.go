@@ -33,6 +33,15 @@ func TestReviewedEpisodeScopeFixtureDoesNotAssertReleases(t *testing.T) {
 	if !reflect.DeepEqual(accuracy.Fields, fields) {
 		t.Fatalf("scope-only field judgments changed: %+v", accuracy.Fields)
 	}
+	wantBreadth := map[string]feed.FieldTitleCoverage{
+		"episodeCount": {Reviewed: 2, WithEvidence: 1},
+		"mediaType":    {Reviewed: 2, WithEvidence: 2},
+		"releaseYear":  {Reviewed: 2, WithEvidence: 2},
+		"title":        {Reviewed: 2, WithEvidence: 2},
+	}
+	if !reflect.DeepEqual(accuracy.FieldTitleCoverage, wantBreadth) {
+		t.Fatalf("scope fixture breadth changed: %+v", accuracy.FieldTitleCoverage)
+	}
 	want := []feed.FieldDiscrepancy{
 		{ExternalID: "C16209", Field: "episodeCount", Outcome: "mismatch"},
 		{ExternalID: "C16209", Field: "title", Outcome: "mismatch"},
