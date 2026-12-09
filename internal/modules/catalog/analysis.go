@@ -395,6 +395,21 @@ func selectEnglishAnalysisFields(question string, releaseScoped bool) ([]string,
 	asksEpisodeCount := tokens["count"] || tokens["total"] || strings.Contains(phrase, " how many episodes ")
 	asksConfirmedDate := (tokens["confirmed"] && (tokens["date"] || tokens["dates"] || tokens["day"] || tokens["days"])) ||
 		(tokens["day"] && (strings.Contains(phrase, " come out ") || strings.Contains(phrase, " came out ") || tokens["released"]))
+	// Calendar questions with a clear tense should not turn into a title
+	// year, installment count, or the opposite release-evidence topic.
+	// Episode/track restrictions still come only from the typed scope.
+	comeOut := strings.Contains(phrase, " come out ")
+	cameOut := strings.Contains(phrase, " came out ")
+	asksTime := tokens["when"] || tokens["date"] || tokens["day"]
+	episodeContext := releaseScoped || tokens["episode"] || tokens["episodes"]
+	asksPastEpisodeDate := episodeContext && asksTime && (cameOut ||
+		strings.Contains(phrase, " was released ") || strings.Contains(phrase, " were released ") ||
+		strings.Contains(phrase, " was it released ") || strings.Contains(phrase, " were they released ") ||
+		tokens["did"] && (comeOut || tokens["air"] || tokens["release"]))
+	explicitFuture := tokens["will"] || tokens["planned"] || tokens["scheduled"] || tokens["upcoming"]
+	asksFutureDate := asksTime && (explicitFuture && (comeOut || tokens["air"] || tokens["airing"] ||
+		tokens["release"] || tokens["released"]) ||
+		(tokens["does"] || tokens["is"]) && (comeOut || tokens["air"] || tokens["airing"]))
 	asksPrice := tokens["price"] || tokens["pricing"] || (tokens["cost"] && tokens["rent"])
 	asksEpisodeOpinion := (tokens["best"] && tokens["ending"]) || strings.Contains(phrase, " most heartbreaking ")
 	if asksFormat {
@@ -403,8 +418,11 @@ func selectEnglishAnalysisFields(question string, releaseScoped bool) ([]string,
 	if asksNativeTitle {
 		tokens["native"] = true
 	}
-	if asksConfirmedDate {
+	if asksConfirmedDate || asksPastEpisodeDate {
 		tokens["confirmed"] = true
+	}
+	if asksFutureDate {
+		tokens["airdate"] = true
 	}
 	if releaseScoped {
 		availability := strings.Contains(phrase, " become available ")
@@ -427,23 +445,31 @@ func selectEnglishAnalysisFields(question string, releaseScoped bool) ([]string,
 	for _, field := range analysisFields {
 		switch field.key {
 		case "confirmedReleases":
-			if titleYear {
+			if titleYear || (asksFutureDate && !asksConfirmedDate && !asksPastEpisodeDate) {
 				continue
 			}
 		case "mediaType":
 			if !asksFormat && (asksNativeTitle || tokens["studio"] || tokens["studios"] || asksPrice) {
 				continue
 			}
+		case "season":
+			if (asksFutureDate || asksPastEpisodeDate) && !asksQuarter &&
+				!tokens["winter"] && !tokens["spring"] && !tokens["summer"] && !tokens["fall"] && !tokens["autumn"] {
+				continue
+			}
 		case "installment":
+			if (asksFutureDate || asksPastEpisodeDate) && !tokens["installment"] && !tokens["number"] && !tokens["split"] {
+				continue
+			}
 			if asksQuarter && !tokens["installment"] && !tokens["part"] && !tokens["parts"] && !tokens["number"] {
 				continue
 			}
 		case "releaseYear":
-			if asksConfirmedDate && !tokens["year"] {
+			if (asksConfirmedDate || asksPastEpisodeDate || asksFutureDate) && !tokens["year"] {
 				continue
 			}
 		case "episodeCount":
-			if (asksConfirmedDate || asksEpisodeOpinion) && !asksEpisodeCount {
+			if (asksConfirmedDate || asksPastEpisodeDate || asksFutureDate || asksEpisodeOpinion) && !asksEpisodeCount {
 				continue
 			}
 		}

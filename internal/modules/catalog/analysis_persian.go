@@ -39,12 +39,12 @@ func selectPersianAnalysisFields(question string, releaseScoped bool) ([]string,
 	asksTime := has("کی", "چه موقع", "چه زمانی", "چه روزی")
 	airsNext := has("برنامه پخش", "پخش بعدی", "تاریخ پخش بعدی") || asksTime &&
 		(has("پخش می شه", "پخش میشه", "پخش می شود", "منتشر می شه", "منتشر میشه", "منتشر می شود") ||
-			has("قسمت بعدی", "اپیزود بعدی") && has("میاد", "می اد", "می آید", "میاید"))
+			(asksEpisode || has("فصل") || releaseScoped) && has("میاد", "می اد", "می آید", "میاید"))
 	titleYear := !releaseScoped && has("چه سالی", "کدوم سال", "سال شروع پخش", "سال انتشار", "مال کدوم ساله")
 	confirmedDay := has("تاریخ قطعی انتشار", "تاریخ تایید شده انتشار", "تاریخ تاییدشده انتشار",
 		"تاریخ انتشار تایید شده", "تاریخ انتشار تاییدشده", "تاریخ قطعی پخش") ||
 		!titleYear && (asksEpisode || releaseScoped) && asksTime &&
-			has("منتشر شد", "پخش شد", "منتشر شده", "پخش شده")
+			has("منتشر شد", "پخش شد", "منتشر شده", "پخش شده", "اومد", "اومده", "آمد", "آمده")
 
 	// The catalog total is a property of the installment. The number
 	// already aired or still remaining is a different, unsupported

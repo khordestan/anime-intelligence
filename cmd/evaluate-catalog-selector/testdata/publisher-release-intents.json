@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "cases": [
+    {"id":"dorohedoro-future-en","question":"When does Dorohedoro Season 3 come out?","expectedFields":["upcomingSchedule"]},
+    {"id":"dorohedoro-future-fa","question":"فصل ۳ دوروهِدورو کی میاد؟","expectedFields":["upcomingSchedule"]},
+    {"id":"dorohedoro-future-scoped","question":"When will the next episode air?","releaseScope":{"track":"SUB"},"expectedFields":["upcomingSchedule"]},
+    {"id":"dorohedoro-date-en","question":"When did episode 6 of Dorohedoro come out?","releaseScope":{"episodeNumber":6},"expectedFields":["confirmedReleases"]},
+    {"id":"dorohedoro-date-fa","question":"قسمت ششم دوروهِدورو چه روزی اومد؟","releaseScope":{"episodeNumber":6},"expectedFields":["confirmedReleases"]},
+    {"id":"dorohedoro-dub-en","question":"When did the dub for episode 11 come out?","releaseScope":{"episodeNumber":11,"track":"DUB"},"expectedFields":["confirmedReleases"]},
+    {"id":"dorohedoro-season-total","question":"تعداد کل قسمت‌های این انیمه چقدره؟","expectedFields":["episodeCount"]},
+    {"id":"naruto-own-total","question":"How many episodes are in the original Naruto?","expectedFields":["episodeCount"]},
+    {"id":"bleach-title-year","question":"When was the original Bleach released?","expectedFields":["releaseYear"]},
+    {"id":"sailor-title-year-fa","question":"سیلور مون اصلی مال کدوم ساله؟","expectedFields":["releaseYear"]},
+    {"id":"code-geass-no-availability","question":"Where can I stream Code Geass in my country?","expectedFields":[]},
+    {"id":"dorohedoro-no-published-count","question":"تا امروز چندتا قسمت پخش شده؟","expectedFields":[]},
+    {"id":"dorohedoro-no-spoiler","question":"قاتل کی بود؟","expectedFields":[]}
+  ]
+}
