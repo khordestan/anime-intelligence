@@ -23,11 +23,29 @@ const cases = [
   ["Is It Wrong to Try to Pick Up Girls in a Dungeon?", "editorial-setting-s1", "danmachi-s1", 1, [outside, broad]],
   ["Log Horizon", "offline-preview-leveling-cases", "log-horizon-s1", 1, []],
   ["Shangri-La Frontier", "editorial-progression-sample", "shangri-la-frontier-s1", 1, [inside, broad]],
-  ["Shangri-La Frontier Season 2", "offline-preview-progression-continuations", "shangri-la-frontier-s2", 2, []],
+  ["Shangri-La Frontier Season 2", "offline-preview-progression-continuations", "shangri-la-frontier-s2", 2, [inside, broad]],
+  ["Solo Leveling Season 2: Arise from the Shadow", "offline-preview-progression-continuations", "solo-leveling-s2", 2, [outside, broad]],
+  ["Shangri-La Frontier Season 3", "offline-preview-progression-continuations", "shangri-la-frontier-s3", 3, []],
 ];
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 try {
   const page = await browser.newPage();
+  await page.goto(dashboard);
+  await page.getByRole("button", { name: "Catalog filters", exact: true }).click();
+  const style = page.getByLabel("Reviewed style", { exact: true });
+  const apply = page.getByRole("button", { name: "Apply catalog filters", exact: true });
+  const titleButton = name => page.getByRole("button", { name: "View catalog details " + name, exact: true });
+  const solo = titleButton("Solo Leveling Season 2: Arise from the Shadow");
+  const shangri = titleButton("Shangri-La Frontier Season 2");
+  await style.fill("Leveling outside a game");
+  await apply.click();
+  await expect(solo).toBeVisible();
+  await expect(shangri).toHaveCount(0);
+  await style.fill("In-game progression");
+  await apply.click();
+  await expect(shangri).toBeVisible();
+  await expect(solo).toHaveCount(0);
+  await expect(titleButton("Shangri-La Frontier Season 3")).toHaveCount(0);
   for (const [title, provider, externalId, season, positive] of cases) {
     await page.goto(dashboard);
     await page.getByPlaceholder("Search starter catalog…").fill(title);

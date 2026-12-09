@@ -22,6 +22,10 @@ with `-add-reviewed-continuations`. Only retained synthetic rehearsals with all
 five exact reviewed originals can accept it; the all-or-nothing update never
 replaces an existing entry or erases progress.
 
+A separate [manual review of season-two mechanics](../leveling-cases/README.md)
+adds independently sourced styles to Solo Leveling and Shangri-La Frontier in
+fresh previews. The retained metadata-only upgrade still imports no styles.
+
 ## Broadcast-day evidence in fresh previews
 
 Fresh previews add two historical Japanese broadcast days on the existing Shangri-La Frontier Season 2 identity. TELASA distinguishes its “Aired on” field from the service listing's viewing window. The Japanese broadcast calendar also records both episodes on MBS and TBS on those days. Aniplex identifies the regular second-season run as cumulative episodes 26–50. [Broadcast calendar](https://cal.syoboi.jp/tid/7180/time), [publisher numbering](https://www.aniplex.co.jp/shangrilafrontier/).

@@ -54,6 +54,9 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 	if err := seedProgressionContinuations(ctx, admin, now); err != nil {
 		return err
 	}
+	if err := seedContinuationStyles(ctx, admin, curator, now); err != nil {
+		return err
+	}
 
 	if err := seedReviewedTV(ctx, admin, now); err != nil {
 		return err
