@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/khordestan/anime-intelligence/internal/modules/intelligence"
@@ -16,7 +17,7 @@ func TestSyntheticEvaluationExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	var output bytes.Buffer
-	if err := run(bytes.NewReader(fixture), &output, 1, false); err != nil {
+	if err := run(bytes.NewReader(fixture), &output, 1, evaluate); err != nil {
 		t.Fatal(err)
 	}
 	var report intelligence.EssentialsReport
@@ -52,7 +53,7 @@ func TestUnjudgedFestivalCohort(t *testing.T) {
 	}
 	for _, k := range []int{1, 5} {
 		var output bytes.Buffer
-		if err := run(bytes.NewReader(fixture), &output, k, true); err != nil {
+		if err := run(bytes.NewReader(fixture), &output, k, coverageOnly); err != nil {
 			t.Fatal(err)
 		}
 		var report struct {
@@ -73,5 +74,79 @@ func TestUnjudgedFestivalCohort(t *testing.T) {
 				t.Fatal(row)
 			}
 		}
+	}
+}
+
+func TestFestivalReviewPacketDoesNotRevealEvidenceOrRank(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/jmaf-25-tv.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packet bytes.Buffer
+	if err := run(bytes.NewReader(fixture), &packet, 1, reviewPacket); err != nil {
+		t.Fatal(err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(packet.Bytes()))
+	decoder.DisallowUnknownFields()
+	var out struct {
+		Version    int
+		Candidates []reviewCandidate
+	}
+	if err := decoder.Decode(&out); err != nil || out.Version != 1 || len(out.Candidates) != 5 {
+		t.Fatalf("unexpected five-work identity-only review packet: %s (%v)", packet.String(), err)
+	}
+
+	var suite intelligence.EssentialsEvaluation
+	if err := json.Unmarshal(fixture, &suite); err != nil {
+		t.Fatal(err)
+	}
+	candidates := make(map[string]string, len(suite.Candidates))
+	for _, candidate := range suite.Candidates {
+		candidates[candidate.AnimeID] = candidate.Title
+	}
+	for _, row := range out.Candidates {
+		if candidates[row.AnimeID] != row.Title || row.Title == "" {
+			t.Fatalf("wrong or repeated exact work: %+v", row)
+		}
+		delete(candidates, row.AnimeID)
+	}
+
+	// Reverse the input, change the eligibility of every work, and change k.
+	// None of those operator choices may change what the reviewer sees.
+	slices.Reverse(suite.Candidates)
+	for i, candidate := range suite.Candidates {
+		if len(candidate.Evidence) == 0 {
+			suite.Candidates[i].Evidence = []intelligence.EssentialsEvidence{{Kind: intelligence.JuriedAwardWin, PublisherID: "different", SourceURL: "https://example.test/award"}}
+		} else {
+			suite.Candidates[i].Evidence = nil
+		}
+	}
+	var changed bytes.Buffer
+	reordered, err := json.Marshal(suite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run(bytes.NewReader(reordered), &changed, 5, reviewPacket); err != nil || !bytes.Equal(packet.Bytes(), changed.Bytes()) {
+		t.Fatalf("review packet depended on evidence, input order or k: %v", err)
+	}
+
+	suite.Relevant = []string{out.Candidates[0].AnimeID}
+	judged, err := json.Marshal(suite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed.Reset()
+	if err := run(bytes.NewReader(judged), &changed, 5, reviewPacket); err == nil || changed.Len() != 0 {
+		t.Fatal("review export of an already judged fixture did not fail closed")
+	}
+
+	suite.Relevant = nil
+	suite.Candidates[1].AnimeID = suite.Candidates[0].AnimeID
+	duplicate, err := json.Marshal(suite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run(bytes.NewReader(duplicate), &changed, 5, reviewPacket); err == nil || changed.Len() != 0 {
+		t.Fatal("review export accepted duplicate exact work IDs")
 	}
 }

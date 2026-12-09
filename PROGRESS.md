@@ -65,6 +65,12 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   outside the stricter repeated dungeon exploration style. No held-out quality
   claim or real account data. [Review](docs/evidence/preview-discovery-styles/README.md)
 
+- **Global Essentials review packet.** The offline evaluator can export all
+  exact work IDs and display titles without rank, source evidence or judgments.
+  The jury-selection film and TV controls stay in the review pool even when
+  the ranker cannot return them. This prepares a blind review, not a quality
+  result. [Review workflow](docs/GLOBAL_ESSENTIALS.md#prepare-a-blind-relevance-review)
+
 - **Discovery evidence gaps.** The offline evaluator can now keep independently
   judged relevant titles in the recall denominator when they lack catalog
   reviews. In a frozen two-intent preview probe it found 1/4 relevant titles
