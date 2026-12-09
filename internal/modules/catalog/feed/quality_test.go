@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -199,5 +200,98 @@ func TestQualityGateChecksOptInObservationSkew(t *testing.T) {
 	report, err := EvaluateQuality(policy, snapshot.Coverage(), &ref)
 	if err != nil || !report.Passed || report.ObservationSkew == nil || !report.ObservationSkew.Passed {
 		t.Fatalf("zero threshold must accept the same instant: %+v %v", report, err)
+	}
+}
+
+func TestQualityGateRequiresDistinctTitlesWithEvidence(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	release := now.Add(-time.Hour)
+	wrongDay := release.Add(-24 * time.Hour)
+	const field = "releasedAt.SUB"
+	const dateField = "confirmedEpisodeDates"
+	const url = "https://example.test/independent-record"
+	episodes := []Episode{
+		{Number: 1, Track: "SUB", ReleasedAt: &release},
+		{Number: 2, Track: "SUB", ReleasedAt: &release},
+		{Number: 3, Track: "SUB", ReleasedAt: &release},
+		{Number: 4, Track: "SUB", ReleasedAt: &release},
+	}
+	date := ConfirmedEpisodeDate{Number: 1, Date: "2026-12-09", Reference: url}
+	reference := Snapshot{Version: 1, Provider: "synthetic", ObservedAt: now, Titles: []Title{
+		{ExternalID: "one", Title: "Synthetic original", MediaType: "TV", Status: "FINISHED", Episodes: episodes, ConfirmedEpisodeDates: []ConfirmedEpisodeDate{
+			date, {Number: 2, Date: date.Date, Reference: url},
+		}},
+		{ExternalID: "two", Title: "Synthetic sequel", MediaType: "TV", Status: "FINISHED", Episodes: episodes[:1], ConfirmedEpisodeDates: []ConfirmedEpisodeDate{date}},
+		{ExternalID: "missing", Title: "Synthetic third season", MediaType: "TV", Status: "FINISHED", Episodes: episodes[:1]},
+	}}
+	candidate := Snapshot{Version: 1, Provider: "synthetic", ObservedAt: now, Titles: []Title{
+		reference.Titles[0],
+		{ExternalID: "two", Title: "Synthetic sequel", MediaType: "TV", Status: "FINISHED", Episodes: []Episode{{Number: 1, Track: "DUB", ReleasedAt: &release}}},
+		{ExternalID: "elsewhere", Title: "Synthetic third season", MediaType: "TV", Status: "FINISHED", Episodes: episodes[:1], ConfirmedEpisodeDates: []ConfirmedEpisodeDate{date}},
+	}}
+	policy, err := DecodeQualityPolicy(strings.NewReader(`{
+		"version":1,"minTitles":3,"accuracy":{
+			"releasedAt.SUB":{"minJudgments":6,"minCorrectRate":0.65},
+			"confirmedEpisodeDates":{"minJudgments":3,"minCorrectRate":0.65}
+		}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compare := func() FieldAccuracy {
+		t.Helper()
+		accuracy, review, err := ReviewFieldAccuracy(candidate, reference, now)
+		var episodeDiscrepancies int
+		for _, d := range review.Discrepancies {
+			if d.Field == "releasedAt" || d.Field == dateField {
+				episodeDiscrepancies++
+			}
+		}
+		if err != nil || episodeDiscrepancies != 3 {
+			t.Fatalf("unexpected discrepancies: %+v %v", review, err)
+		}
+		ordinary, err := CompareReviewedFields(candidate, reference, now)
+		if err != nil || !reflect.DeepEqual(accuracy, ordinary) {
+			t.Fatalf("discrepancy toggle changed scoring: %v", err)
+		}
+		return accuracy
+	}
+	got := compare()
+	if got.FieldTitleCoverage[field] != (FieldTitleCoverage{Reviewed: 3, WithEvidence: 1}) ||
+		got.FieldTitleCoverage[dateField] != (FieldTitleCoverage{Reviewed: 2, WithEvidence: 1}) ||
+		got.FieldTitleCoverage["releasedAt.DUB"] != (FieldTitleCoverage{}) {
+		t.Fatalf("incorrect exact per-field/track breadth: %+v", got.FieldTitleCoverage)
+	}
+	legacy, err := EvaluateQuality(policy, candidate.Coverage(), &got)
+	if err != nil || !legacy.Passed || legacy.Accuracy[field].TitleBreadth != nil {
+		t.Fatalf("legacy accuracy policy changed: %+v %v", legacy, err)
+	}
+	minimum := 2
+	rule := policy.Accuracy[field]
+	rule.MinTitlesWithEvidence = &minimum
+	policy.Accuracy[field] = rule
+	blocked, err := EvaluateQuality(policy, candidate.Coverage(), &got)
+	r := blocked.Accuracy[field]
+	if err != nil || blocked.Passed || r.Passed || r.Numerator != 4 || r.Denominator != 6 ||
+		r.TitleBreadth == nil || *r.TitleBreadth != (TitleBreadthResult{Reviewed: 3, WithEvidence: 1, Minimum: 2, Passed: false}) ||
+		!blocked.Accuracy[dateField].Passed {
+		t.Fatalf("a long single title supplied false breadth: %+v %v", blocked, err)
+	}
+
+	// A present but incorrect SUB judgment covers the exact second title;
+	// it remains a mismatch, while the unrelated same-name title stays missing.
+	candidate.Titles[1].Episodes = append(candidate.Titles[1].Episodes, Episode{Number: 1, Track: "SUB", ReleasedAt: &wrongDay})
+	got = compare()
+	enough, err := EvaluateQuality(policy, candidate.Coverage(), &got)
+	r = enough.Accuracy[field]
+	if err != nil || !enough.Passed || r.TitleBreadth == nil || r.TitleBreadth.WithEvidence != 2 ||
+		got.Fields[field] != (JudgedField{Correct: 4, Mismatch: 1, Missing: 1}) {
+		t.Fatalf("exact second title did not satisfy breadth independently from its accuracy: %+v %+v %v", enough, got, err)
+	}
+	for _, invalid := range []int{0, -1, 10001} {
+		minimum = invalid
+		if _, err := EvaluateQuality(policy, candidate.Coverage(), &got); err == nil {
+			t.Fatalf("bad breadth threshold accepted: %d", invalid)
+		}
 	}
 }

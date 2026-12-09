@@ -17,15 +17,24 @@ type QualityPolicy struct {
 }
 
 type AccuracyThreshold struct {
-	MinJudgments   int      `json:"minJudgments"`
-	MinCorrectRate *float64 `json:"minCorrectRate"`
+	MinJudgments          int      `json:"minJudgments"`
+	MinCorrectRate        *float64 `json:"minCorrectRate"`
+	MinTitlesWithEvidence *int     `json:"minTitlesWithEvidence,omitempty"`
 }
 
 type QualityResult struct {
-	Numerator   int      `json:"numerator"`
-	Denominator int      `json:"denominator"`
-	Rate        *float64 `json:"rate"`
-	Passed      bool     `json:"passed"`
+	Numerator    int                 `json:"numerator"`
+	Denominator  int                 `json:"denominator"`
+	Rate         *float64            `json:"rate"`
+	Passed       bool                `json:"passed"`
+	TitleBreadth *TitleBreadthResult `json:"titleBreadth,omitempty"`
+}
+
+type TitleBreadthResult struct {
+	Reviewed     int  `json:"reviewed"`
+	WithEvidence int  `json:"withEvidence"`
+	Minimum      int  `json:"minimum"`
+	Passed       bool `json:"passed"`
 }
 
 type ObservationSkewResult struct {
@@ -95,6 +104,17 @@ func EvaluateQuality(policy QualityPolicy, coverage SnapshotCoverage, reference 
 		}
 		scored := reference.Fields[field]
 		result := qualityRate(scored.Correct, scored.Correct+scored.Missing+scored.Mismatch, threshold.MinJudgments, *threshold.MinCorrectRate)
+		if minimum := threshold.MinTitlesWithEvidence; minimum != nil {
+			if *minimum < 1 || *minimum > 10000 {
+				return QualityReport{}, ErrInvalid
+			}
+			breadth := reference.FieldTitleCoverage[field]
+			result.TitleBreadth = &TitleBreadthResult{
+				Reviewed: breadth.Reviewed, WithEvidence: breadth.WithEvidence, Minimum: *minimum,
+				Passed: breadth.WithEvidence >= *minimum,
+			}
+			result.Passed = result.Passed && result.TitleBreadth.Passed
+		}
 		out.Accuracy[field] = result
 		out.Passed = out.Passed && result.Passed
 	}
