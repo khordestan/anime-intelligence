@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "provider": "offline-preview-dorohedoro",
+  "observedAt": "2026-12-09T02:10:00Z",
+  "titles": [
+    {
+      "externalId": "season-1",
+      "title": "Dorohedoro",
+      "nativeTitle": "ドロヘドロ",
+      "mediaType": "TV",
+      "status": "FINISHED",
+      "releaseYear": 2020,
+      "seasonNumber": 1,
+      "episodeCount": 12
+    },
+    {
+      "externalId": "season-2",
+      "title": "Dorohedoro Season 2",
+      "nativeTitle": "ドロヘドロ Season2",
+      "mediaType": "ONA",
+      "status": "FINISHED",
+      "releaseYear": 2026,
+      "seasonNumber": 2,
+      "episodeCount": 11,
+      "relations": [{"externalId": "season-1", "type": "PREQUEL"}],
+      "confirmedEpisodeDates": [
+        {"number": 6, "date": "2026-04-22", "reference": "https://dorohedoro.net/news/news_20260428_01.html"},
+        {"number": 11, "date": "2026-05-27", "reference": "https://dorohedoro.net/news/news_20260527_01.html"}
+      ]
+    },
+    {
+      "externalId": "season-3",
+      "title": "Dorohedoro Season 3",
+      "nativeTitle": "ドロヘドロ Season3",
+      "mediaType": "UNKNOWN",
+      "status": "ANNOUNCED",
+      "seasonNumber": 3,
+      "relations": [{"externalId": "season-2", "type": "PREQUEL"}]
+    }
+  ]
+}
