@@ -125,8 +125,8 @@ func TestFreshPreviewReviewedFilmCatalog(t *testing.T) {
 		if err != nil || len(entries) != 1-i {
 			t.Fatalf("isolated movie library: %d %v", i, err)
 		}
-		if i == 0 && (entries[0].AnimeID != ids["Spirited Away"] || entries[0].EpisodesWatched != 0) {
-			t.Fatal("tracked movie fabricated an episode")
+		if i == 0 && (entries[0].AnimeID != ids["Spirited Away"] || entries[0].MediaType != "MOVIE" || entries[0].WatchStatus != "COMPLETED" || entries[0].EpisodesWatched != 0) {
+			t.Fatal("tracked movie lost its format or status, or fabricated an episode")
 		}
 	}
 	var effects int

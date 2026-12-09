@@ -32,6 +32,7 @@ type Entry struct {
 	ID                    string    `json:"id"`
 	AnimeID               string    `json:"animeId"`
 	Title                 string    `json:"title"`
+	MediaType             string    `json:"mediaType,omitempty"`
 	WatchStatus           string    `json:"watchStatus"`
 	EpisodesWatched       int       `json:"episodesWatched"`
 	TotalEpisodes         int       `json:"totalEpisodes,omitempty"`
