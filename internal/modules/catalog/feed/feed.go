@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 )
 
 const MaxBytes = 8 << 20
@@ -48,6 +50,7 @@ type Title struct {
 	Relations             []Relation             `json:"relations,omitempty"`
 	Episodes              []Episode              `json:"episodes,omitempty"`
 	ConfirmedEpisodeDates []ConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
+	PremierePlan          *premiere.Plan         `json:"premierePlan,omitempty"`
 }
 type Relation struct {
 	ExternalID string `json:"externalId"`
@@ -165,7 +168,7 @@ func (s Snapshot) Validate(now time.Time) error {
 			}
 			relations[key] = true
 		}
-		if !validConfirmedEpisodeDates(t, s.ObservedAt) {
+		if (t.PremierePlan != nil && !t.PremierePlan.ValidFor(t.Status, t.ReleaseYear)) || !validConfirmedEpisodeDates(t, s.ObservedAt) {
 			return ErrInvalid
 		}
 		episodes := map[string]bool{}

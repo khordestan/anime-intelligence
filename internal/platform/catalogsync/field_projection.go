@@ -58,6 +58,9 @@ func projectMetadataFields(ctx context.Context,tx pgx.Tx,id string,base feed.Tit
   }
  }
  if err=rows.Err();err!=nil{return feed.Title{},err}
+ // An independent status or year override cannot publish a conflicting plan.
+ // Keep the original in base metadata in case the override is cleared.
+ if !base.PremierePlan.ValidFor(base.Status,base.ReleaseYear){base.PremierePlan=nil}
  return base,nil
 }
 

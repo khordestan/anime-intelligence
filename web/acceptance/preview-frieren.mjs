@@ -50,12 +50,50 @@ try {
   await expect(panel(3).getByText(/2027 · Episode total unknown/)).toBeVisible();
   await expect(dates(3)).toHaveCount(0);
   await expect(panel(3).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  await expect(panel(3).getByText("2027-10", { exact: true })).toBeVisible();
+  await expect(panel(3).getByRole("link", { name: "Premiere announcement source", exact: true }))
+    .toHaveAttribute("href", "https://frieren-anime.jp/news/5417/");
+  await panel(3).getByText("Ask about catalog facts", { exact: true }).click();
+  await panel(3).getByLabel("Question about this title", { exact: true }).fill("فصل سوم فریرن کی شروع می‌شه؟");
+  const showPlan = panel(3).getByRole("button", { name: "Show evidence", exact: true });
+  const upcoming = panel(3).getByRole("region", { name: "Catalog evidence", exact: true });
+  await showPlan.click();
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  if (currentMonth <= "2027-10") {
+    await expect(upcoming.getByText("2027-10", { exact: true })).toBeVisible();
+    await expect(upcoming.getByText("Unknown", { exact: true })).toHaveCount(0);
+  } else {
+    await expect(upcoming.getByText("Unknown", { exact: true })).toBeVisible();
+  }
+  await panel(3).getByText("Narrow to release evidence", { exact: true }).click();
+  await panel(3).getByLabel("Episode number", { exact: true }).fill("1");
+  await showPlan.click();
+  await expect(upcoming.getByText("Unknown", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("2027-10", { exact: true })).toHaveCount(0);
   await panel(3).getByRole("button", { name: /Show synopsis/ }).click();
   await expect(panel(3).getByText(/October 2027 as the planned Japanese television premiere month/)).toBeVisible();
   const timed = await page.request.get(api + "/anime", { params: { q:"Frieren", confirmedRelease:"true" } });
   assert.equal(timed.status(), 200);
   assert.deepEqual((await timed.json()).items, []);
-  console.log("Verified three exact seasons, 15 date-only facts and no timed or DUB availability claims.");
+  for (const [q, name, period, reference] of [
+    ["Shangri-La", "Shangri-La Frontier Season 3", "2027-01-10", "https://anime.shangrilafrontier.com/onair/"],
+    ["Dorohedoro", "Dorohedoro Season 3", undefined, undefined],
+  ]) {
+    await page.reload();
+    await page.getByPlaceholder("Search starter catalog…").fill(q);
+    await page.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+    const third = page.getByRole("region", { name: "Catalog details " + name, exact: true });
+    const source = third.getByRole("link", { name: "Premiere announcement source", exact: true });
+    if (period) {
+      await expect(third.getByText(period, { exact: true })).toBeVisible();
+      await expect(source).toHaveAttribute("href", reference);
+      await expect(third.getByText(/Month only/)).toHaveCount(0);
+    } else {
+      await expect(source).toHaveCount(0);
+    }
+    await expect(third.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  }
+  console.log("Verified three Frieren seasons, 15 historical dates, month/day/undated premiere scope and no timed or DUB availability claims.");
 } finally {
   await browser.close();
 }

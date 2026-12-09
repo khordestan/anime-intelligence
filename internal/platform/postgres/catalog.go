@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -51,6 +52,7 @@ func (r *Repository) catalogDetails(ctx context.Context, id string, keys []strin
 			StaffCredits          []store.CatalogCredit               `json:"staffCredits"`
 			CharacterCredits      []json.RawMessage                   `json:"characterCredits"`
 			ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates"`
+			PremierePlan          *premiere.Plan                      `json:"premierePlan"`
 		}
 		if err = json.Unmarshal(payload, &metadata); err != nil {
 			return out, false, err
@@ -81,6 +83,9 @@ func (r *Repository) catalogDetails(ctx context.Context, id string, keys []strin
 		}
 		out.StaffCredits = metadata.StaffCredits
 		out.ConfirmedEpisodeDates = metadata.ConfirmedEpisodeDates
+		if metadata.PremierePlan.ValidFor(a.Status, a.ReleaseYear) {
+			out.PremierePlan = metadata.PremierePlan
+		}
 		out.HasCharacterCredits = len(metadata.CharacterCredits) > 0
 	}
 	// Preserve the primary rows and their order, filling only remaining response capacity.

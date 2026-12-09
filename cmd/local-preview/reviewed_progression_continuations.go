@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 )
 
@@ -45,7 +46,7 @@ func progressionContinuationSnapshot(now time.Time) feed.Snapshot {
 
 // Keep the original retained upgrade immutable. New rehearsals include two
 // reviewed broadcast days and a separate season-level announcement.
-func freshContinuationSnapshot(now time.Time) feed.Snapshot {
+func priorFreshContinuationSnapshot(now time.Time) feed.Snapshot {
 	s := progressionContinuationSnapshot(now)
 	for i := range s.Titles {
 		if s.Titles[i].ExternalID == "shangri-la-frontier-s2" {
@@ -61,6 +62,14 @@ func freshContinuationSnapshot(now time.Time) feed.Snapshot {
 		Relations: []feed.Relation{{ExternalID: "shangri-la-frontier-s2", Type: "PREQUEL"}},
 	})
 	return s
+}
+
+func freshContinuationSnapshot(now time.Time) feed.Snapshot {
+	snapshot := priorFreshContinuationSnapshot(now)
+	snapshot.Titles[len(snapshot.Titles)-1].PremierePlan = &premiere.Plan{
+		Period: "2027-01-10", Reference: "https://anime.shangrilafrontier.com/onair/",
+	}
+	return snapshot
 }
 
 var errPreviewContinuations = errors.New("could not add the reviewed continuations: this rehearsal does not match expected catalog records")
@@ -92,7 +101,8 @@ func importProgressionContinuations(ctx context.Context, admin *pgx.Conn, s feed
 		}
 		if sourceExists {
 			if !progressionContinuationsPresent(ctx, tx, s, anchors) &&
-				!progressionContinuationsPresent(ctx, tx, freshContinuationSnapshot(now), anchors) {
+				!progressionContinuationsPresent(ctx, tx, freshContinuationSnapshot(now), anchors) &&
+				!progressionContinuationsPresent(ctx, tx, priorFreshContinuationSnapshot(now), anchors) {
 				return errPreviewContinuations
 			}
 			return nil

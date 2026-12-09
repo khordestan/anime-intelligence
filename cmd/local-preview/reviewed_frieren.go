@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 )
 
 const frierenPreviewProvider = "offline-preview-reviewed-frieren"
@@ -14,7 +15,7 @@ const frierenPreviewName = "Offline preview: reviewed Frieren television seasons
 const frierenPreviewReview = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-frieren/README.md"
 const frierenTitle = "Frieren: Beyond Journey's End"
 
-func frierenPreviewSnapshot(now time.Time) feed.Snapshot {
+func frierenOriginalSnapshot(now time.Time) feed.Snapshot {
 	const premiere = "https://frieren-anime.jp/1st-anniv/"
 	original := []feed.ConfirmedEpisodeDate{
 		{Number: 1, Date: "2023-09-29", Reference: premiere},
@@ -49,6 +50,12 @@ func frierenPreviewSnapshot(now time.Time) feed.Snapshot {
 			Synopsis:  "The producer announced October 2027 as the planned Japanese television premiere month.",
 			Relations: []feed.Relation{{ExternalID: "frieren-s2", Type: "PREQUEL"}}},
 	}}
+}
+
+func frierenPreviewSnapshot(now time.Time) feed.Snapshot {
+	snapshot := frierenOriginalSnapshot(now)
+	snapshot.Titles[2].PremierePlan = &premiere.Plan{Period: "2027-10", Reference: "https://frieren-anime.jp/news/5417/"}
+	return snapshot
 }
 
 func seedPreviewFrieren(ctx context.Context, admin *pgx.Conn, now time.Time) error {

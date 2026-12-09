@@ -99,6 +99,26 @@ An approved offline primary snapshot can include `staffCredits` and `characterCr
 
 Public title details include staff credits. To avoid revealing character appearances by default, title details return only whether character credits are available. The dashboard requests those names and roles from a separate endpoint when the viewer chooses **Show character credits**. Displayed credits use the selected primary source and its observation timestamp. The offline import requires the existing source approval and no network adapter is enabled by these fields.
 
+## Announced title-level premiere plans
+
+An approved primary metadata snapshot can carry an optional
+`premierePlan: {"period":"2027-10","reference":"https://publisher.example.com/announcement"}`
+for an exact `ANNOUNCED` installment. Preserve the supported precision:
+`YYYY-MM` for a month or `YYYY-MM-DD` for a civil day. Do not infer the
+first day of a month, a time zone, a numbered episode, a release track,
+current availability or a release timestamp. Cite a public HTTPS publisher
+announcement without credentials, a query, or a fragment and verify that
+the facts and citation are approved for display. If a release year is
+present, it must agree with the plan. Omitting the field leaves the plan
+unknown.
+
+This is primary title metadata, not schedules-only evidence. It does not
+create a schedule, episode confirmation or extra announcement event. An
+existing reviewed status or year override that contradicts the plan hides
+it in the public projection without rewriting the base observation.
+Upcoming analyst evidence ignores a plan once its civil month or day has
+passed, and never returns it when an episode or release track is selected.
+
 ## Date-only episode release evidence
 
 A reviewed primary title observation may include up to 1,000 `confirmedEpisodeDates` entries. Each entry has an exact episode `number`, a `date` in YYYY-MM-DD format, and a public HTTPS `reference`. The calendar date must be on or before the snapshot's UTC observation date. Cross-check episode numbers against the reviewed title or season before import.

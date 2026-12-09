@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClient } from "../lib/api";
 import { suggestReleaseEpisode, suggestReleaseTrack } from "../lib/release-scope";
 import ProviderCredit from "./provider-credit";
+import PremierePlanEvidence, { type PremierePlan } from "./premiere-plan-evidence";
 import StyleEvidenceLink, { type ReviewedFeature } from "./style-evidence-link";
 
 type ComparisonTitle = { id: string; title: string; releaseYear?: number };
 type ContinuityFact = { animeId: string; title: string; relation: "PREQUEL" | "SEQUEL"; providers: string[] | null };
 type RequestedFeature = { key: string; name: string };
-type Fact = { field: string; values: string[]; episodeCountContext?: "film"; provider?: string; observedAt?: string; truncated?: boolean; confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: ReviewedFeature[]; requestedCuratedFeatures?: RequestedFeature[] };
+type Fact = { field: string; values: string[]; episodeCountContext?: "film"; provider?: string; observedAt?: string; truncated?: boolean; premierePlan?: PremierePlan; confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: ReviewedFeature[]; requestedCuratedFeatures?: RequestedFeature[] };
 type Comparison = { field: "episodeCount" | "releaseYear"; difference: number; animeIds: [string, string] };
 type ReleaseScope = { episodeNumber?: number; track?: string };
 type AnalysisRequest = { body: string; releaseScope?: ReleaseScope };
@@ -278,6 +279,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
                     <div key={fact.field}>
                       <dt className="font-medium">{labels[fact.field]}</dt>
                       <dd>
+                        {fact.premierePlan && <PremierePlanEvidence plan={fact.premierePlan} />}
                         {fact.episodeFacts?.length || fact.confirmedEpisodeDates?.length ? (
                           <ul className="space-y-1">
                             {fact.episodeFacts?.map(episode => (
@@ -332,7 +334,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
                           </ul>
                         ) : fact.values.join(", ") || (fact.field === "episodeCount" && fact.episodeCountContext === "film"
                           ? "No episode total is recorded for this film."
-                          : "Unknown")}
+                          : fact.premierePlan ? null : "Unknown")}
                         {fact.truncated && <span> · {fact.field === "continuity" ? "Continuity evidence is limited" : fact.field === "curatedFeatures" ? "Curated evidence is limited" : "More values in catalog details"}</span>}
                       </dd>
                       {fact.provider && <dd className="text-slate-400">

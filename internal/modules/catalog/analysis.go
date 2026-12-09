@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -27,6 +28,7 @@ type catalogAnalysisFact struct {
 	EpisodeFacts             []analysisEpisodeFact               `json:"episodeFacts,omitempty"`
 	ContinuityFacts          []analysisContinuityFact            `json:"continuityFacts,omitempty"`
 	StaffCredits             []store.CatalogCredit               `json:"staffCredits,omitempty"`
+	PremierePlan             *premiere.Plan                      `json:"premierePlan,omitempty"`
 	Installment              *analysisInstallment                `json:"installment,omitempty"`
 	CuratedFeatures          []store.CuratedCatalogFeature       `json:"curatedFeatures,omitempty"`
 	RequestedCuratedFeatures []requestedCuratedFeature           `json:"requestedCuratedFeatures,omitempty"`
@@ -441,11 +443,11 @@ func selectEnglishAnalysisFields(question string, releaseScoped bool) ([]string,
 	asksPastEpisodeDate := episodeContext && asksTime && (cameOut ||
 		strings.Contains(phrase, " was released ") || strings.Contains(phrase, " were released ") ||
 		strings.Contains(phrase, " was it released ") || strings.Contains(phrase, " were they released ") ||
-		tokens["did"] && (comeOut || tokens["air"] || tokens["release"]))
+		tokens["did"] && (comeOut || tokens["air"] || tokens["release"] || tokens["premiere"]))
 	explicitFuture := tokens["will"] || tokens["planned"] || tokens["scheduled"] || tokens["upcoming"]
 	asksFutureDate := asksTime && (explicitFuture && (comeOut || tokens["air"] || tokens["airing"] ||
-		tokens["release"] || tokens["released"]) ||
-		(tokens["does"] || tokens["is"]) && (comeOut || tokens["air"] || tokens["airing"]))
+		tokens["release"] || tokens["released"] || tokens["premiere"]) ||
+		(tokens["does"] || tokens["is"]) && (comeOut || tokens["air"] || tokens["airing"] || tokens["premiere"]))
 	asksPrice := tokens["price"] || tokens["pricing"] || (tokens["cost"] && tokens["rent"])
 	asksEpisodeOpinion := (tokens["best"] && tokens["ending"]) || strings.Contains(phrase, " most heartbreaking ")
 	if asksFormat {
@@ -605,6 +607,10 @@ func projectAnalysisFact(details store.CatalogDetails, field string, asOf time.T
 		return fact
 	case "confirmedReleases", "upcomingSchedule":
 		fact.EpisodeFacts, fact.Truncated = analysisEpisodeFacts(details.Episodes, field == "confirmedReleases", asOf, scope)
+		if field == "upcomingSchedule" && !scope.active() && details.PremierePlan.ValidFor(details.Anime.Status, details.Anime.ReleaseYear) &&
+			details.PremierePlan.NotPassed(asOf) {
+			fact.PremierePlan = details.PremierePlan
+		}
 		if field == "confirmedReleases" && scope.Track == "" {
 			var datesTruncated bool
 			fact.ConfirmedEpisodeDates, datesTruncated = analysisEpisodeDates(details.ConfirmedEpisodeDates, asOf, scope.EpisodeNumber)
