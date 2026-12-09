@@ -29,7 +29,10 @@ try {
       assert.equal((await signIn).status(), 200);
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
-      const entry = library.getByRole("article");
+      const entries = library.getByRole("article");
+      await expect(entries).toHaveCount(2);
+      await expect(entries.filter({ hasText: "Local Preview: Sample Season 1" })).toContainText("3/3 episodes watched");
+      const entry = entries.filter({ hasText: "Dorohedoro Season 2" });
       await expect(entry).toHaveCount(1);
       await expect(entry).toContainText("Dorohedoro Season 2");
       await expect(entry).toContainText(owner.Episodes + "/11 episodes watched");
@@ -46,6 +49,24 @@ try {
       await expect(day).toBeVisible();
       const row = dates.getByRole("listitem").filter({ hasText: "2026-04-22" });
       await expect(row.getByRole("link", { name: "Release source", exact: true })).toHaveAttribute("href", "https://dorohedoro.net/news/news_20260428_01.html");
+      phase = "private alerts";
+      const alerts = page.getByRole("region", { name: "Release alerts", exact: true });
+      const opened = page.waitForResponse(response => {
+        const { origin, pathname } = new URL(response.url());
+        return origin === api && pathname === "/api/v1/notifications" && response.request().method() === "GET";
+      });
+      await alerts.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+      assert.equal((await opened).status(), 200);
+      const inbox = alerts.getByRole("list", { name: "Release notifications", exact: true });
+      const notices = inbox.getByRole("listitem");
+      await expect(notices).toHaveCount(owner.ExpectsRelease ? 1 : 0);
+      if (owner.ExpectsRelease) {
+        await expect(notices).toContainText("New episode released");
+        await expect(notices).toContainText("Local Preview: Sample Season 2 · Episode 1 (SUB)");
+        await expect(notices.getByRole("button", { name: "Mark as read", exact: true })).toBeVisible();
+      } else {
+        await expect(alerts.getByText("No release notifications yet.", { exact: true })).toBeVisible();
+      }
     } finally {
       await context.close();
     }

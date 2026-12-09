@@ -53,14 +53,22 @@ accounts through the loopback TLS mailbox. It stops the API and checks that
 both owners' different exact progress and scores for the same title survive
 restart, while attempts to read or mutate the other owner's entry fail.
 The franchise follow remains private, and historical source dates do not
-generate release or delivery jobs. No host configuration or existing database
-is used; the disposable database and proof mailbox are removed at exit.
+generate release or delivery jobs. In the same disposable database, a
+separate fictional franchise exercises the positive notification path.
+Both owners complete the original season, but only the owner who follows the
+whole franchise receives the SUB debut of the sequel. The other owner
+follows just the original and cannot change the alert's read state. A
+replay and a newer observation of the same episode leave one notice with
+the same ID after another stock API restart. No release emails, push
+subscriptions or catalog jobs are produced. No host configuration or
+existing database is used; the disposable database and proof mailbox are
+removed at exit.
 
 With the pinned web dependencies and Playwright's Chromium installed, set
 `STOCK_BETA_BROWSER=1` on the same command and keep loopback port 3000 free.
 The optional phase builds the stock dashboard and signs both owners in through
 separate clean browser contexts after the API restart. It checks each owner's
-own progress and ratings and verifies the catalog's exact source link.
+own progress, ratings and inbox and verifies the exact Dorohedoro source link.
 Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` or `PLAYWRIGHT_BROWSERS_PATH` to point
 to the installed browser, and optionally `STOCK_BETA_NPM_CACHE` for an
 existing private npm cache outside the checkout and temporary test data.
