@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClient } from "../lib/api";
+import { suggestReleaseEpisode } from "../lib/release-scope";
 import ProviderCredit from "./provider-credit";
 
 type ComparisonTitle = { id: string; title: string; releaseYear?: number };
@@ -60,6 +61,8 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [failedAssisted, setFailedAssisted] = useState<AnalysisRequest | null>(null);
+  const releaseDetails = useRef<HTMLDetailsElement>(null);
+  const episodeInput = useRef<HTMLInputElement>(null);
   const revision = useRef(0);
   useEffect(() => () => { revision.current++; }, []);
 
@@ -82,6 +85,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
   }
 
   const releaseTopic = !topic || topic === "confirmedReleases" || topic === "upcomingSchedule";
+  const suggestedEpisode = !topic && !episodeNumber && !comparison ? suggestReleaseEpisode(question) : undefined;
 
   async function loadEvidence(request: AnalysisRequest, mode: AnalysisMode) {
     if (busy || searchBusy) return;
@@ -186,14 +190,23 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
             placeholder="How many episodes?" disabled={busy}
             className="mt-1 block w-full rounded-lg border border-white/10 bg-slate-950 p-2" />
         </label>}
-        {releaseTopic && <details>
+        {suggestedEpisode !== undefined && <div className="space-y-1">
+          <button type="button" disabled={busy || searchBusy} className="underline disabled:opacity-50" onClick={() => {
+            setEpisodeNumber(String(suggestedEpisode));
+            setFailedAssisted(null);
+            if (releaseDetails.current) releaseDetails.current.open = true;
+            episodeInput.current?.focus();
+          }}>Use episode {suggestedEpisode} for release evidence</button>
+          <p>Question text doesn’t set the episode filter.</p>
+        </div>}
+        {releaseTopic && <details ref={releaseDetails}>
           <summary className="cursor-pointer underline">
             Narrow to release evidence{episodeNumber || track ? ` (${[episodeNumber && "episode " + episodeNumber, track].filter(Boolean).join(" · ")})` : ""}
           </summary>
           <div className="mt-2 flex flex-wrap gap-2">
             <label>
               Episode number
-              <input disabled={busy} type="number" min={1} max={100000} step={1} value={episodeNumber}
+              <input ref={episodeInput} disabled={busy} type="number" min={1} max={100000} step={1} value={episodeNumber}
                 onChange={event => { setEpisodeNumber(event.target.value); setFailedAssisted(null); }}
                 className="mt-1 block rounded-lg border border-white/10 bg-slate-950 p-2" />
             </label>

@@ -263,3 +263,74 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
   await expect(evidence.getByText("Source: synthetic-direct")).toBeVisible();
 });
 }
+
+test("typed episode is only a local suggestion until the reader accepts it", async ({ page }) => {
+  const id = "10000000-0000-4000-8000-000000000001";
+  const title = "Synthetic one-season title";
+  const question = "قسمت ۲ فصل اول کی پخش شد؟";
+  const posted: unknown[] = [];
+  await page.route("**/api/v1**", async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace("/api/v1", "");
+    const headers = {
+      "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    };
+    const reply = (json: unknown, status = 200) => route.fulfill({ status, headers, json });
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "") return reply({ authenticationRequired: false });
+    if (path === "/anime") return reply({ items: [{ id, title }] });
+    if (path === "/tracker") return reply({ items: [] });
+    if (path === "/anime/" + id + "/details") return reply({
+      anime: { id, title, episodeCountKnown: false }, genres: [], studios: [], tags: [], synonyms: [], relations: [], episodes: [],
+    });
+    if (path === "/analysis/catalog") {
+      const body = req.postDataJSON();
+      posted.push(body);
+      return reply({ engine: "catalog-facts-v1", topicMatched: true, items: [{ animeId: id, title, evidence: [{
+        field: "confirmedReleases", values: [],
+        confirmedEpisodeDates: body.releaseScope ? [] : [
+          { number: 1, date: "2021-01-01", reference: "https://example.test/one" },
+          { number: 2, date: "2021-01-08", reference: "https://example.test/two" },
+        ],
+      }] }] });
+    }
+    return reply({ error: "not_found" }, 404);
+  });
+  await page.goto("/");
+  await page.getByPlaceholder("Search starter catalog…").fill(title);
+  await page.getByRole("button", { name: "View catalog details " + title, exact: true }).click();
+  await page.getByText("Ask about catalog facts", { exact: true }).click();
+  const input = page.getByLabel("Question about this title", { exact: true });
+  const button = page.getByRole("button", { name: "Use episode 2 for release evidence", exact: true });
+  await input.fill(question);
+  await expect(button).toBeVisible();
+  expect(posted).toHaveLength(0);
+  await page.getByRole("button", { name: "Show evidence", exact: true }).click();
+  const evidence = page.getByRole("region", { name: "Catalog evidence", exact: true });
+  await expect(evidence.getByText(/2021-01-08/)).toBeVisible();
+  expect(posted).toEqual([{ question, animeIds: [id] }]);
+
+  await page.getByText("Narrow to release evidence", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Release track", exact: true }).selectOption("DUB");
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const episode = page.getByLabel("Episode number", { exact: true });
+  await expect(episode).toBeFocused();
+  await expect(episode).toHaveValue("2");
+  await expect(page.getByRole("combobox", { name: "Release track", exact: true })).toHaveValue("DUB");
+  expect(posted).toHaveLength(1);
+  await page.getByRole("button", { name: "Show evidence", exact: true }).click();
+  await expect(evidence.getByText("Release evidence for episode 2 · DUB", { exact: true })).toBeVisible();
+  expect(posted[1]).toEqual({ question, animeIds: [id], releaseScope: { episodeNumber: 2, track: "DUB" } });
+  await expect(evidence.getByText(/2021-01-01/)).toHaveCount(0);
+
+  await input.fill("When did episode 3 air?");
+  await expect(episode).toHaveValue("2");
+  await expect(page.getByRole("button", { name: "Use episode 3 for release evidence", exact: true })).toHaveCount(0);
+  await episode.fill("");
+  await expect(page.getByRole("button", { name: "Use episode 3 for release evidence", exact: true })).toBeVisible();
+  await input.fill("When did episodes 3 and 4 air?");
+  await expect(page.getByRole("button", { name: /Use episode.+for release evidence/ })).toHaveCount(0);
+});
