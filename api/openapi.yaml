@@ -1348,6 +1348,11 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: Download the caller's current watch list
       description: Verified PostgreSQL accounts can export current catalog IDs, statuses, episode progress and series ratings as a JSON attachment.
+      parameters:
+        - name: version
+          in: query
+          description: Version 1 omits season ratings. Version 2 includes separately scored current seasons scoped to the exact installment.
+          schema: { type: integer, enum: [1, 2], default: 1 }
       responses:
         "200":
           description: Versioned watch list attachment
@@ -1357,7 +1362,7 @@ paths:
                 type: object
                 required: [version, entries]
                 properties:
-                  version: { type: integer, enum: [1] }
+                  version: { type: integer, enum: [1, 2] }
                   entries:
                     type: array
                     items:
@@ -1372,14 +1377,18 @@ paths:
                           type: [array, 'null']
                           items: { type: integer }
                         rating: { type: [integer, 'null'] }
+                        seasonRating:
+                          $ref: "#/components/schemas/WatchListSeasonRating"
+        "400": { description: Unsupported or ambiguous watch-list version }
         "401": { description: Missing or invalid session }
         "403": { description: Email verification required }
+        "409": { description: A saved season rating has no exact catalog scope for a version 2 export; version 1 is still available }
         "500": { description: Export failed }
   /api/v1/tracker/import/preview:
     post:
       security: [{ bearerAuth: [] }]
       summary: Preview adding titles from a watch list
-      description: Validates one version-1 JSON file against the current catalog and counts projected additions and skips without writing tracker entries. Reviewed canonical redirects are resolved by exact ID; no title-name matching. Unknown IDs, duplicates after resolution, and invalid exact progress reject the entire list.
+      description: Validates one version 1 or 2 JSON file against the current catalog and counts projected additions and skips without writing tracker entries. Reviewed canonical redirects are resolved by exact ID; no title-name matching. Unknown IDs, duplicates after resolution, invalid exact progress, and incompatible season-rating scopes reject the entire list.
       requestBody:
         $ref: "#/components/requestBodies/WatchListImport"
       responses:
@@ -1398,7 +1407,7 @@ paths:
     post:
       security: [{ bearerAuth: [] }]
       summary: Add missing titles from a watch list
-      description: Adds only missing titles for the verified caller. Preserves imported status, episode progress mode and series rating for additions. Never modifies existing entries or creates release follows. Reviewed canonical redirects are resolved by exact ID; no title-name matching. Unknown IDs, duplicates after resolution, and invalid exact progress reject the entire list.
+      description: Adds only missing titles for the verified caller. Preserves imported status, episode progress mode and series rating for additions, and exact season ratings in version 2. Never modifies existing entries or creates release follows. Reviewed canonical redirects are resolved by exact ID; no title-name matching. Unknown IDs, duplicates after resolution, invalid exact progress, and incompatible season-rating scopes reject the entire list.
       requestBody:
         $ref: "#/components/requestBodies/WatchListImport"
       responses:
@@ -1917,7 +1926,7 @@ components:
   requestBodies:
     WatchListImport:
       required: true
-      description: Accepts the version-1 watch-list export. Files are limited to 16 MiB. Display titles are not used to resolve IDs.
+      description: Accepts version 1 or 2 watch-list exports. Only version 2 can carry a season rating. Files are limited to 16 MiB. Display titles are not used to resolve IDs.
       content:
         application/json:
           schema:
@@ -1925,7 +1934,7 @@ components:
             additionalProperties: false
             required: [version, entries]
             properties:
-              version: { type: integer, enum: [1] }
+              version: { type: integer, enum: [1, 2] }
               entries:
                 type: array
                 maxItems: 10000
@@ -1944,6 +1953,8 @@ components:
                       description: Exact selections are strictly increasing and their length equals episodesWatched.
                       items: { type: integer, minimum: 1, maximum: 100000 }
                     rating: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+                    seasonRating:
+                      $ref: "#/components/schemas/WatchListSeasonRating"
     Credentials:
       required: true
       content:
@@ -1969,8 +1980,18 @@ components:
             properties:
               error: { type: string, enum: [watch_list_catalog_mismatch] }
               entryNumber: { type: integer, minimum: 1, maximum: 10000 }
-              reason: { type: string, enum: [missing_catalog_title, duplicate_destination, invalid_episode_selection] }
+              reason: { type: string, enum: [missing_catalog_title, duplicate_destination, invalid_episode_selection, invalid_season_rating_scope] }
   schemas:
+    WatchListSeasonRating:
+      description: Version 2 only. The current exact season score, distinct from a series or archived viewing-pass rating.
+      type: object
+      additionalProperties: false
+      required: [score, seasonNumber, mediaType]
+      properties:
+        score: { type: integer, minimum: 1, maximum: 5 }
+        seasonNumber: { type: integer, minimum: 1, maximum: 2147483647 }
+        partNumber: { type: integer, minimum: 1, maximum: 2147483647 }
+        mediaType: { type: string, enum: [TV, MOVIE, OVA, ONA, SPECIAL, MUSIC, UNKNOWN] }
     WatchListImportCounts:
       type: object
       required: [added, skipped]

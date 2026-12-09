@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
+	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -70,6 +71,31 @@ func TestCanonicalSeasonRatingsRemainIndependentAndOwnerScoped(t *testing.T) {
 	if rated := write(account.Token, entry.ID, score, 200); rated.SeasonRating != 5 || rated.Rating != 3 {
 		t.Fatalf("ratings conflated: %+v", rated)
 	}
+	download := func(token, query string, status int) []byte {
+		t.Helper()
+		request := httptest.NewRequest("GET", "/api/v1/tracker/export"+query, nil)
+		request.Header.Set("Authorization", "Bearer "+token)
+		result := httptest.NewRecorder()
+		handler.ServeHTTP(result, request)
+		if result.Code != status || result.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("watch-list status %d, want %d", result.Code, status)
+		}
+		return result.Body.Bytes()
+	}
+	var v2 postgres.WatchListExport
+	if err := json.Unmarshal(download(account.Token, "?version=2", 200), &v2); err != nil ||
+		v2.Version != 2 || len(v2.Entries) != 2 {
+		t.Fatal("invalid current watch-list export", err)
+	}
+	scope := v2.Entries[0].SeasonRating
+	if v2.Entries[0].AnimeID != anime || scope == nil || scope.Score != 5 || scope.SeasonNumber != 2 ||
+		scope.PartNumber == nil || *scope.PartNumber != 1 || scope.MediaType != "TV" {
+		t.Fatalf("missing exact part score: %+v", scope)
+	}
+	if err := json.Unmarshal(download(other.Token, "?version=2", 200), &v2); err != nil || len(v2.Entries) != 0 {
+		t.Fatal("foreign season ratings leaked", err)
+	}
+	download(account.Token, "?version=2&version=1", 400)
 	if _, err := admin.Exec(ctx, `UPDATE catalog_metadata SET payload='{"seasonNumber":7,"partNumber":3}' WHERE anime_id=$1`, anime); err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +105,14 @@ func TestCanonicalSeasonRatingsRemainIndependentAndOwnerScoped(t *testing.T) {
 	write(account.Token, entry.ID, score, 409)
 	if _, err := admin.Exec(ctx, `UPDATE catalog_metadata SET payload='{}' WHERE anime_id=$1`, anime); err != nil {
 		t.Fatal(err)
+	}
+	missingScope := download(account.Token, "?version=2", 409)
+	if string(missingScope) != "{\"error\":\"watch_list_season_scope_unavailable\"}\n" {
+		t.Fatalf("missing scope should be a fixed error, got %s", missingScope)
+	}
+	legacy := download(account.Token, "?version=1", 200)
+	if strings.Contains(string(legacy), "seasonRating") || !strings.Contains(string(legacy), `"rating":3`) {
+		t.Fatal("legacy download stopped preserving series rating")
 	}
 	export, err := db.ExportAccount(ctx, account.Token)
 	if err != nil || !strings.Contains(string(export.Data["ratings"]), `"scope": "SEASON"`) {

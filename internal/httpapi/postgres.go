@@ -293,8 +293,21 @@ func newPostgresRouter(logger *slog.Logger, db *postgres.DB, delivery *identitym
 		importWatchList(w, r, db.Repository(token), false)
 	}))
 	mux.HandleFunc("GET /api/v1/tracker/export", product(func(w http.ResponseWriter, r *http.Request, token string, _ postgres.User) {
-		export, err := db.Repository(token).ExportWatchList(r.Context())
+		version := 1
+		if values, supplied := r.URL.Query()["version"]; supplied {
+			if len(values) != 1 || (values[0] != "1" && values[0] != "2") {
+				authError(w, 400, "invalid_watch_list_version")
+				return
+			}
+			if values[0] == "2" {
+				version = 2
+			}
+		}
+		export, err := db.Repository(token).ExportWatchListVersion(r.Context(), version)
 		switch {
+		case errors.Is(err, postgres.ErrWatchListSeasonScope):
+			authError(w, 409, "watch_list_season_scope_unavailable")
+			return
 		case errors.Is(err, store.ErrUnauthorized):
 			authError(w, 401, "unauthorized")
 			return

@@ -23,6 +23,7 @@ function watchListIssueMessage(entry: unknown, reason: unknown): string | undefi
     case "missing_catalog_title": problem = "references a title missing from this catalog"; break;
     case "duplicate_destination": problem = "resolves to the same title as an earlier entry"; break;
     case "invalid_episode_selection": problem = "contains an exact episode selection that does not fit this catalog"; break;
+    case "invalid_season_rating_scope": problem = "contains a season rating whose season, part, or format does not match this catalog"; break;
     default: return;
   }
   return `Entry ${entry} in your watch-list file ${problem}. No titles were added.`;

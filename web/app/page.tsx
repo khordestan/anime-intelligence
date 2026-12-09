@@ -436,7 +436,7 @@ export default function Home() {
         setError("Choose a valid Anime Intelligence watch-list export.");
       } else if (error instanceof ApiError && error.status === 422) {
         setError(error.code === "watch_list_catalog_mismatch" ? error.message :
-          "Some titles are missing, resolve to the same catalog entry, or have episode selections that do not match this catalog.");
+          "Some titles are missing, resolve to the same catalog entry, or have episode selections or season ratings that do not match this catalog.");
       } else {
         handleError(error);
       }
@@ -444,18 +444,24 @@ export default function Home() {
       if (account === accountRevision.current) setBusy(false);
     }
   }
-  async function downloadWatchList() {
+  async function downloadWatchList(version: 1 | 2 = 2) {
     if (busy) return;
     const account = accountRevision.current;
     setBusy(true);
     setError("");
     try {
-      const data = await client.request<unknown>("/tracker/export");
+      const data = await client.request<unknown>("/tracker/export" + (version === 2 ? "?version=2" : ""));
       if (account === accountRevision.current) {
         downloadJSON("anime-intelligence-watch-list.json", data);
       }
     } catch (error) {
-      if (account === accountRevision.current) handleError(error);
+      if (account === accountRevision.current) {
+        if (error instanceof ApiError && error.status === 409 && version === 2) {
+          setError("A saved season rating lacks an exact catalog season or part. Download version 1 to move the rest without season ratings.");
+        } else {
+          handleError(error);
+        }
+      }
     } finally {
       if (account === accountRevision.current) setBusy(false);
     }
@@ -744,9 +750,17 @@ export default function Home() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-2xl font-semibold">My Library</h2>
           {mode === "postgres" && canEdit && (
-            <button type="button" disabled={busy} onClick={() => void downloadWatchList()} className="text-sm text-violet-200 underline disabled:opacity-50">
-              Download watch list
-            </button>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <button type="button" disabled={busy} onClick={() => void downloadWatchList()} className="text-sm text-violet-200 underline disabled:opacity-50">
+                Download watch list
+              </button>
+              <details className="text-xs text-slate-400">
+                <summary>Older file format</summary>
+                <button type="button" disabled={busy} onClick={() => void downloadWatchList(1)} className="mt-1 text-violet-200 underline disabled:opacity-50">
+                  Download version 1 (no season ratings)
+                </button>
+              </details>
+            </div>
           )}
           {mode === "postgres" && canEdit && (
             <button type="button" disabled={busy} aria-expanded={showWatchListImport} onClick={() => {
