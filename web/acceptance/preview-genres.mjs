@@ -31,6 +31,27 @@ try {
   await expect(details("Code Geass: Lelouch of the Rebellion")).toBeVisible();
   await expect(details("Mob Psycho 100")).toHaveCount(0);
 
+  const format = page.getByLabel("Catalog format", { exact: true });
+  const special = "Hajime no Ippo: Champion Road";
+  const television = ["Hajime no Ippo: The Fighting!", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising"];
+  await genre.fill("Sports");
+  await format.selectOption("TV");
+  await apply.click();
+  for (const title of television) await expect(details(title)).toBeVisible();
+  await expect(details(special)).toHaveCount(0);
+
+  await format.selectOption("SPECIAL");
+  await apply.click();
+  await expect(details(special)).toBeVisible();
+  for (const title of television) await expect(details(title)).toHaveCount(0);
+  await details(special).click();
+  const championRoad = page.getByRole("region", { name: "Catalog details " + special, exact: true });
+  await expect(championRoad.getByText("Genres: Sports", { exact: true })).toBeVisible();
+  await expect(championRoad.getByRole("link", { name: "Release source", exact: true }))
+    .toHaveAttribute("href", "https://www.ntv.co.jp/ippo_championroad/");
+  await championRoad.getByRole("button", { name: "Close catalog details", exact: true }).click();
+  await format.selectOption("");
+
   await genre.fill("Fantasy");
   await style.fill("Leveling outside a game");
   await apply.click();
@@ -82,7 +103,7 @@ try {
   await apply.click();
   await expect(details("Delicious in Dungeon")).toBeVisible();
   await expect(details("Frieren: Beyond Journey's End")).toHaveCount(0);
-  console.log("Verified genre suggestions, Comedy/Sci-Fi contrast, combined genre/style, three exact new citations, and unchanged dungeon scope.");
+  console.log("Verified genre suggestions, Comedy/Sci-Fi contrast, Sports by TV or Special format, combined genre/style, three exact new citations, and unchanged dungeon scope.");
 } finally {
   await browser.close();
 }
