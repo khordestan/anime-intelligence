@@ -16,7 +16,7 @@ import (
 )
 
 func TestReviewedTitanFlagRequiresRetainedState(t *testing.T) {
-	err := run(context.Background(), nil, io.Discard, "", defaultAPIPort, defaultDashboardPort, true, npmInstall{})
+	err := run(context.Background(), nil, io.Discard, "", defaultAPIPort, defaultDashboardPort, titanPreviewUpgrade, npmInstall{})
 	if err == nil || err.Error() != "-add-reviewed-titan requires -rehearsal-state" {
 		t.Fatalf("unexpected result: %v", err)
 	}

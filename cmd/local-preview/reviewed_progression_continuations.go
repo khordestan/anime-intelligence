@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 )
 
 const progressionContinuationsProvider = "offline-preview-progression-continuations"
+const progressionContinuationsName = "Offline preview: reviewed TV continuations"
 const progressionContinuationsReview = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-progression-continuations/README.md"
 
 type progressionContinuation struct {
@@ -41,44 +43,60 @@ func progressionContinuationSnapshot(now time.Time) feed.Snapshot {
 	return s
 }
 
-// Add new reviewed installments to fresh previews. A second mapping for each
-// exact original is only a relation anchor: no metadata is imported on it.
+var errPreviewContinuations = errors.New("could not add the reviewed continuations: this rehearsal does not match expected catalog records")
+
 func seedProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	failure := errors.New("could not load exact continuation records for the reviewed preview titles")
+	_, err := addProgressionContinuations(ctx, admin, now)
+	return err
+}
+
+// The separate retained-rehearsal operation uses exactly the fresh-preview
+// dataset. Validate existing scope and commit only an add-only import.
+func addProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time.Time) (bool, error) {
+	added := false
 	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(742019684)"); err != nil {
 			return err
 		}
 		s := progressionContinuationSnapshot(now)
-		if _, err := tx.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
-			VALUES($1,'Offline preview: reviewed TV continuations',true,$2)`, progressionContinuationsProvider, progressionContinuationsReview); err != nil {
+		anchors, err := continuationAnchors(ctx, tx)
+		if err != nil {
 			return err
 		}
-		anchors := make(map[string]bool)
+		var sourceExists bool
+		err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM data_sources WHERE provider_key=$1)", s.Provider).Scan(&sourceExists)
+		if err != nil {
+			return err
+		}
+		if sourceExists {
+			if !progressionContinuationsPresent(ctx, tx, s, anchors) {
+				return errPreviewContinuations
+			}
+			return nil
+		}
+		var conflict bool
+		err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM anime_external_ids WHERE provider=$1)", s.Provider).Scan(&conflict)
+		if err != nil || conflict {
+			return errPreviewContinuations
+		}
 		for _, t := range s.Titles {
-			var conflict bool
 			err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime
 				WHERE lower(regexp_replace(canonical_title,'[^[:alnum:]]','','g'))=$1)`,
 				classicKey(t.Title)).Scan(&conflict)
 			if err != nil || conflict {
-				return failure
+				return errPreviewContinuations
 			}
-			anchors[t.Relations[0].ExternalID] = true
 		}
-		for _, edition := range previewProgression {
-			if !anchors[edition.key] {
-				continue
-			}
-			tag, err := tx.Exec(ctx, `INSERT INTO anime_external_ids(anime_id,provider,external_id)
-				SELECT a.id,$1,$2 FROM anime a
-				JOIN anime_external_ids i ON i.anime_id=a.id
-				JOIN data_sources d ON d.provider_key=i.provider
-				JOIN catalog_metadata m ON m.anime_id=a.id AND m.source_id=d.id
-				WHERE a.id=$3 AND i.provider=$4 AND i.external_id=$2 AND a.canonical_title=$5 AND a.native_title=$6
-				AND a.media_type='TV' AND a.release_year=$7 AND a.episode_count=$8`,
-				progressionContinuationsProvider, edition.key, edition.id, progressionProvider, edition.name, edition.native, edition.year, edition.total)
-			if err != nil || tag.RowsAffected() != 1 {
-				return failure
+		if _, err := tx.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
+			VALUES($1,$2,true,$3)`, s.Provider, progressionContinuationsName, progressionContinuationsReview); err != nil {
+			return err
+		}
+		for key, id := range anchors {
+			// Only the extra source mapping is added for the original.
+			// No observation is imported on an existing installment.
+			if _, err := tx.Exec(ctx, `INSERT INTO anime_external_ids(anime_id,provider,external_id)
+				VALUES($1,$2,$3)`, id, s.Provider, key); err != nil {
+				return err
 			}
 		}
 		if err := bindNewPreviewTitles(ctx, tx, s.Provider, s.Titles); err != nil {
@@ -87,13 +105,77 @@ func seedProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time
 		result, err := catalogsync.ImportInTransaction(ctx, tx, s, now)
 		if err != nil || result.Titles != len(s.Titles) || result.UnresolvedRelations != 0 ||
 			result.ConfirmedEpisodeDateRows != 0 || result.ScheduleRevisions != 0 ||
-			result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
-			return failure
+			result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 ||
+			!progressionContinuationsPresent(ctx, tx, s, anchors) {
+			return errPreviewContinuations
 		}
+		added = true
 		return nil
 	})
 	if err != nil {
-		return failure
+		return false, errPreviewContinuations
 	}
-	return nil
+	return added, nil
+}
+
+func continuationAnchors(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+	anchors := make(map[string]string, len(previewProgression))
+	for _, edition := range previewProgression {
+		var id string
+		err := tx.QueryRow(ctx, `SELECT a.id::text FROM anime a
+			JOIN anime_external_ids i ON i.anime_id=a.id
+			JOIN data_sources d ON d.provider_key=i.provider
+			JOIN catalog_metadata m ON m.anime_id=a.id AND m.source_id=d.id
+			WHERE a.id=$1 AND i.provider=$2 AND i.external_id=$3 AND a.canonical_title=$4 AND a.native_title=$5
+			AND a.media_type='TV' AND a.release_year=$6 AND a.episode_count=$7 AND a.status='FINISHED' AND d.enabled`,
+			edition.id, progressionProvider, edition.key, edition.name, edition.native, edition.year, edition.total).Scan(&id)
+		if err != nil || id != edition.id {
+			return nil, errPreviewContinuations
+		}
+		anchors[edition.key] = id
+	}
+	return anchors, nil
+}
+
+func progressionContinuationsPresent(ctx context.Context, tx pgx.Tx, s feed.Snapshot, anchors map[string]string) bool {
+	var good bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_sources d JOIN catalog_sync_state s ON s.source_id=d.id
+		WHERE d.provider_key=$1 AND d.display_name=$2 AND d.policy_url=$3 AND d.enabled)
+		AND (SELECT count(*) FROM anime_external_ids WHERE provider=$1)=$4
+		AND (SELECT count(*) FROM anime_relations r JOIN data_sources d ON d.id=r.source_id WHERE d.provider_key=$1)=$5`,
+		s.Provider, progressionContinuationsName, progressionContinuationsReview, len(anchors)+len(s.Titles), len(s.Titles)).Scan(&good); err != nil || !good {
+		return false
+	}
+	ids := make(map[string]string, len(anchors)+len(s.Titles))
+	for key, id := range anchors {
+		ids[key] = id
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime_external_ids WHERE provider=$1 AND external_id=$2 AND anime_id=$3)`,
+			s.Provider, key, id).Scan(&good); err != nil || !good {
+			return false
+		}
+	}
+	for _, title := range s.Titles {
+		ids[title.ExternalID] = previewTitleID(s.Provider, title.ExternalID).String()
+	}
+	for _, title := range s.Titles {
+		body, err := json.Marshal(title)
+		if err != nil {
+			return false
+		}
+		edge := title.Relations[0]
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime_external_ids i JOIN data_sources d ON d.provider_key=i.provider
+			JOIN anime a ON a.id=i.anime_id
+			JOIN catalog_base_metadata b ON b.anime_id=a.id AND b.source_id=d.id
+			JOIN catalog_metadata m ON m.anime_id=a.id AND m.source_id=d.id
+			JOIN anime_relations r ON r.source_id=d.id AND r.source_anime_id=a.id
+			WHERE i.provider=$1 AND i.external_id=$2 AND a.id=$3 AND a.canonical_title=$4
+			AND a.episode_count=$5 AND a.media_type='TV' AND a.release_year=$6 AND a.status='FINISHED'
+			AND b.payload=$7::jsonb AND m.payload=$7::jsonb AND r.target_anime_id=$8 AND r.relation_type=$9)`,
+			s.Provider, title.ExternalID, ids[title.ExternalID], title.Title, *title.EpisodeCount,
+			title.ReleaseYear, body, ids[edge.ExternalID], edge.Type).Scan(&good)
+		if err != nil || !good {
+			return false
+		}
+	}
+	return true
 }

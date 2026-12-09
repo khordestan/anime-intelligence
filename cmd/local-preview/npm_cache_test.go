@@ -121,7 +121,7 @@ func TestPreviewOfflineCacheMissDoesNotCreateRetainedState(t *testing.T) {
 		t.Fatal(err)
 	}
 	api, dashboard := unusedPreviewPorts(t)
-	if err := run(context.Background(), nil, io.Discard, state, api, dashboard, false, npmInstall{cache: cache, offline: true}); err == nil ||
+	if err := run(context.Background(), nil, io.Discard, state, api, dashboard, noPreviewUpgrade, npmInstall{cache: cache, offline: true}); err == nil ||
 		!strings.Contains(err.Error(), "retry without -npm-offline") {
 		t.Fatalf("unexpected cache miss: %v", err)
 	}

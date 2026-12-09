@@ -91,6 +91,21 @@ go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
 
 This bundled update preserves the existing original-series ID, synthetic accounts, progress and follows. It adds no schedules or notices, requires no provider connection, and safely does nothing on a second run. It refuses to guess if existing records conflict. Omit the option for normal starts. New rehearsal directories already include these seasons.
 
+If your retained rehearsal already has the five reviewed first seasons for
+Solo Leveling, Shangri-La Frontier, BOFURI, Shield Hero and One-Punch Man, stop it
+and add the six reviewed continuations without replacing the state directory:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-continuations
+```
+
+The opt-in update preserves existing accounts, entries, progress, notes,
+ratings, and follows. It refuses to modify a missing or conflicting catalog
+rather than guessing or partially adding the batch. Running the flag again
+verifies the existing batch and makes no catalog changes. Use at most one
+catalog update flag per run. Fresh previews already have the continuations.
+No production sources, schedules or notices are added.
+
 In a fresh preview, search for **Dorohedoro** to try [three linked installments and two cited historical release days](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
 
 In a fresh preview, compare **Solo Leveling** and **Shangri-La Frontier** using **Ask about catalog facts**. Try “Does leveling happen outside the game or inside the game?” or `لول‌آپش خارج از بازیه یا داخل بازی؟`. [The five reviewed first seasons](docs/evidence/progression/PREVIEW.md) show positive evidence by exact installment and leave unreviewed features unknown. This sample is not copied into an existing rehearsal.
