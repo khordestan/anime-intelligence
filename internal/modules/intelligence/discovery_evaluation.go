@@ -9,8 +9,9 @@ import (
 )
 
 type DiscoveryEvaluationSuite struct {
-	Version int                       `json:"version"`
-	Cases   []DiscoveryEvaluationCase `json:"cases"`
+	Version              int                       `json:"version"`
+	CatalogJudgmentScope string                    `json:"judgmentScope,omitempty"`
+	Cases                []DiscoveryEvaluationCase `json:"cases"`
 }
 
 type DiscoveryEvaluationCase struct {
@@ -49,26 +50,70 @@ func (c *DiscoveryJudgmentCoverage) add(other DiscoveryJudgmentCoverage) {
 	c.UnfamiliarUnjudged += other.UnfamiliarUnjudged
 }
 
+// DiscoveryCatalogCoverage accounts for catalog-level judgments even when a
+// title cannot pass the current runtime evidence or optional feature gate.
+// Explicitly excluded candidates are never part of this denominator.
+type DiscoveryCatalogCoverage struct {
+	Candidates                    int `json:"candidates"`
+	WithoutEvidence               int `json:"withoutEvidence"`
+	Relevant                      int `json:"relevant"`
+	Irrelevant                    int `json:"irrelevant"`
+	RelevantWithoutEvidence       int `json:"relevantWithoutEvidence"`
+	RelevantWithoutFilterEvidence int `json:"relevantWithoutFilterEvidence"`
+	RelevantCoverageEligible      int `json:"relevantCoverageEligible"`
+	RelevantUnfamiliarEligible    int `json:"relevantUnfamiliarEligible"`
+}
+
+func (c *DiscoveryCatalogCoverage) add(other DiscoveryCatalogCoverage) {
+	c.Candidates += other.Candidates
+	c.WithoutEvidence += other.WithoutEvidence
+	c.Relevant += other.Relevant
+	c.Irrelevant += other.Irrelevant
+	c.RelevantWithoutEvidence += other.RelevantWithoutEvidence
+	c.RelevantWithoutFilterEvidence += other.RelevantWithoutFilterEvidence
+	c.RelevantCoverageEligible += other.RelevantCoverageEligible
+	c.RelevantUnfamiliarEligible += other.RelevantUnfamiliarEligible
+}
+
+type discoveryEvidenceGate uint8
+
+const (
+	discoveryNoEvidence discoveryEvidenceGate = iota + 1
+	discoveryNoFilterEvidence
+	discoveryFamiliar
+	discoveryNovel
+)
+
+func (g discoveryEvidenceGate) rankable() bool {
+	return g == discoveryFamiliar || g == discoveryNovel
+}
+
 type DiscoveryEvaluationResult struct {
-	JudgmentCoverage   DiscoveryJudgmentCoverage `json:"judgmentCoverage"`
-	ID                 string                    `json:"id"`
-	Coverage           RankingMetrics            `json:"coverage"`
-	Unfamiliar         RankingMetrics            `json:"unfamiliar"`
-	CoverageUnjudged   int                       `json:"coverageUnjudged"`
-	UnfamiliarUnjudged int                       `json:"unfamiliarUnjudged"`
-	ReviewCandidateIDs []string                  `json:"reviewCandidateIds,omitempty"`
+	CatalogCoverage                  *DiscoveryCatalogCoverage `json:"catalogCoverage,omitempty"`
+	RelevantWithoutEvidenceIDs       []string                  `json:"relevantWithoutEvidenceIds,omitempty"`
+	RelevantWithoutFilterEvidenceIDs []string                  `json:"relevantWithoutFilterEvidenceIds,omitempty"`
+	JudgmentCoverage                 DiscoveryJudgmentCoverage `json:"judgmentCoverage"`
+	ID                               string                    `json:"id"`
+	Coverage                         RankingMetrics            `json:"coverage"`
+	Unfamiliar                       RankingMetrics            `json:"unfamiliar"`
+	CoverageUnjudged                 int                       `json:"coverageUnjudged"`
+	UnfamiliarUnjudged               int                       `json:"unfamiliarUnjudged"`
+	ReviewCandidateIDs               []string                  `json:"reviewCandidateIds,omitempty"`
 }
 
 type DiscoveryEvaluationReport struct {
-	JudgmentCoverage  DiscoveryJudgmentCoverage           `json:"judgmentCoverage"`
-	K                 int                                 `json:"k"`
-	Cases             []DiscoveryEvaluationResult         `json:"cases"`
-	Coverage          RankingMetrics                      `json:"coverageMean"`
-	Unfamiliar        RankingMetrics                      `json:"unfamiliarMean"`
-	ByLibraryEvidence map[string]DiscoveryEvaluationGroup `json:"byLibraryEvidence"`
+	CatalogCoverage      *DiscoveryCatalogCoverage           `json:"catalogCoverage,omitempty"`
+	CatalogJudgmentScope string                              `json:"judgmentScope,omitempty"`
+	JudgmentCoverage     DiscoveryJudgmentCoverage           `json:"judgmentCoverage"`
+	K                    int                                 `json:"k"`
+	Cases                []DiscoveryEvaluationResult         `json:"cases"`
+	Coverage             RankingMetrics                      `json:"coverageMean"`
+	Unfamiliar           RankingMetrics                      `json:"unfamiliarMean"`
+	ByLibraryEvidence    map[string]DiscoveryEvaluationGroup `json:"byLibraryEvidence"`
 }
 
 type DiscoveryEvaluationGroup struct {
+	CatalogCoverage  *DiscoveryCatalogCoverage `json:"catalogCoverage,omitempty"`
 	JudgmentCoverage DiscoveryJudgmentCoverage `json:"judgmentCoverage"`
 	CaseCount        int                       `json:"caseCount"`
 	Coverage         RankingMetrics            `json:"coverageMean"`
@@ -81,14 +126,21 @@ func EvaluateDiscovery(suite DiscoveryEvaluationSuite, k int) (DiscoveryEvaluati
 	if suite.Version != 1 || len(suite.Cases) < 1 || len(suite.Cases) > 100 || k < 1 || k > 100 {
 		return DiscoveryEvaluationReport{}, errors.New("expected a v1 suite with 1–100 cases and k between 1 and 100")
 	}
-	result := DiscoveryEvaluationReport{K: k, ByLibraryEvidence: make(map[string]DiscoveryEvaluationGroup, 2)}
+	catalog := suite.CatalogJudgmentScope == "catalog"
+	if suite.CatalogJudgmentScope != "" && !catalog {
+		return DiscoveryEvaluationReport{}, errors.New("judgmentScope must be omitted or catalog")
+	}
+	result := DiscoveryEvaluationReport{K: k, CatalogJudgmentScope: suite.CatalogJudgmentScope, ByLibraryEvidence: make(map[string]DiscoveryEvaluationGroup, 2)}
+	if catalog {
+		result.CatalogCoverage = &DiscoveryCatalogCoverage{}
+	}
 	seen := make(map[string]bool, len(suite.Cases))
 	for index, item := range suite.Cases {
 		if seen[item.ID] || !validDiscoveryFixtureKey(item.ID) {
 			return DiscoveryEvaluationReport{}, fmt.Errorf("invalid case identifier at case %d", index+1)
 		}
 		seen[item.ID] = true
-		evaluation, err := evaluateDiscoveryCase(item, k)
+		evaluation, err := evaluateDiscoveryCase(item, k, catalog)
 		if err != nil {
 			return DiscoveryEvaluationReport{}, fmt.Errorf("case %d: %w", index+1, err)
 		}
@@ -103,6 +155,13 @@ func EvaluateDiscovery(suite DiscoveryEvaluationSuite, k int) (DiscoveryEvaluati
 		}
 		group := result.ByLibraryEvidence[groupKey]
 		group.CaseCount++
+		if catalog {
+			result.CatalogCoverage.add(*evaluation.CatalogCoverage)
+			if group.CatalogCoverage == nil {
+				group.CatalogCoverage = &DiscoveryCatalogCoverage{}
+			}
+			group.CatalogCoverage.add(*evaluation.CatalogCoverage)
+		}
 		group.JudgmentCoverage.add(evaluation.JudgmentCoverage)
 		group.Coverage.add(evaluation.Coverage)
 		group.Unfamiliar.add(evaluation.Unfamiliar)
@@ -123,7 +182,7 @@ type discoveryRank struct {
 	count int
 }
 
-func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int) (DiscoveryEvaluationResult, error) {
+func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int, catalog bool) (DiscoveryEvaluationResult, error) {
 	if len(item.Candidates) > 2000 || len(item.KnownFeatures) > 256 ||
 		(item.Feature != "" && !validDiscoveryFixtureKey(item.Feature)) {
 		return DiscoveryEvaluationResult{}, errors.New("invalid candidates or feature filter")
@@ -136,7 +195,8 @@ func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int) (DiscoveryEvalua
 		known[feature] = true
 	}
 	seen := make(map[string]bool, len(item.Candidates))
-	eligible := make(map[string]bool, len(item.Candidates))
+	gates := make(map[string]discoveryEvidenceGate, len(item.Candidates))
+	withoutEvidence := 0
 	var coverage, unfamiliar []discoveryRank
 	for _, candidate := range item.Candidates {
 		if !validDiscoveryFixtureKey(candidate.ID) || seen[candidate.ID] || len(candidate.Features) > 256 {
@@ -154,32 +214,81 @@ func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int) (DiscoveryEvalua
 				novel++
 			}
 		}
-		if candidate.Excluded || len(features) == 0 || (item.Feature != "" && !features[item.Feature]) {
+		switch {
+		case candidate.Excluded:
+			continue
+		case len(features) == 0:
+			gates[candidate.ID] = discoveryNoEvidence
+			withoutEvidence++
+			continue
+		case item.Feature != "" && !features[item.Feature]:
+			gates[candidate.ID] = discoveryNoFilterEvidence
 			continue
 		}
-		eligible[candidate.ID] = true
+		gates[candidate.ID] = discoveryFamiliar
 		coverage = append(coverage, discoveryRank{candidate.ID, len(features)})
 		if novel > 0 {
+			gates[candidate.ID] = discoveryNovel
 			unfamiliar = append(unfamiliar, discoveryRank{candidate.ID, novel})
 		}
 	}
+	judgable := func(id string) bool {
+		gate := gates[id]
+		return gate.rankable() || catalog && gate != 0
+	}
 	relevant := make(map[string]struct{}, len(item.Relevant))
+	result := DiscoveryEvaluationResult{ID: item.ID}
+	var catalogCoverage DiscoveryCatalogCoverage
+	eligibleRelevant := 0
 	for _, id := range item.Relevant {
 		_, duplicate := relevant[id]
-		if !eligible[id] || duplicate {
+		if !judgable(id) || duplicate {
+			if catalog {
+				return DiscoveryEvaluationResult{}, errors.New("relevant judgments must identify distinct non-excluded catalog candidates")
+			}
 			return DiscoveryEvaluationResult{}, errors.New("relevant judgments must identify distinct eligible candidates")
 		}
 		relevant[id] = struct{}{}
+		switch gates[id] {
+		case discoveryNoEvidence:
+			result.RelevantWithoutEvidenceIDs = append(result.RelevantWithoutEvidenceIDs, id)
+		case discoveryNoFilterEvidence:
+			result.RelevantWithoutFilterEvidenceIDs = append(result.RelevantWithoutFilterEvidenceIDs, id)
+		case discoveryFamiliar, discoveryNovel:
+			eligibleRelevant++
+			if gates[id] == discoveryNovel {
+				catalogCoverage.RelevantUnfamiliarEligible++
+			}
+		}
 	}
 	if len(relevant) == 0 {
 		return DiscoveryEvaluationResult{}, errors.New("at least one relevant judgment is required")
 	}
 	irrelevant := make(map[string]bool, len(item.Irrelevant))
+	eligibleIrrelevant := 0
 	for _, id := range item.Irrelevant {
-		if _, positive := relevant[id]; !eligible[id] || positive || irrelevant[id] {
+		if _, positive := relevant[id]; !judgable(id) || positive || irrelevant[id] {
+			if catalog {
+				return DiscoveryEvaluationResult{}, errors.New("irrelevant judgments must identify distinct non-excluded catalog candidates without a relevant judgment")
+			}
 			return DiscoveryEvaluationResult{}, errors.New("irrelevant judgments must identify distinct eligible candidates without a relevant judgment")
 		}
 		irrelevant[id] = true
+		if gates[id].rankable() {
+			eligibleIrrelevant++
+		}
+	}
+	if catalog {
+		slices.Sort(result.RelevantWithoutEvidenceIDs)
+		slices.Sort(result.RelevantWithoutFilterEvidenceIDs)
+		catalogCoverage.Candidates = len(gates)
+		catalogCoverage.WithoutEvidence = withoutEvidence
+		catalogCoverage.Relevant = len(relevant)
+		catalogCoverage.Irrelevant = len(irrelevant)
+		catalogCoverage.RelevantCoverageEligible = eligibleRelevant
+		catalogCoverage.RelevantWithoutEvidence = len(result.RelevantWithoutEvidenceIDs)
+		catalogCoverage.RelevantWithoutFilterEvidence = len(result.RelevantWithoutFilterEvidenceIDs)
+		result.CatalogCoverage = &catalogCoverage
 	}
 	needsReview := make(map[string]bool)
 	unjudged := func(ids []string) int {
@@ -199,19 +308,17 @@ func evaluateDiscoveryCase(item DiscoveryEvaluationCase, k int) (DiscoveryEvalua
 		reviewIDs = append(reviewIDs, id)
 	}
 	slices.Sort(reviewIDs)
-	return DiscoveryEvaluationResult{
-		JudgmentCoverage: DiscoveryJudgmentCoverage{
-			Eligible: len(eligible), Relevant: len(relevant), Irrelevant: len(irrelevant),
-			CoverageReturned: len(coverageIDs), CoverageUnjudged: coverageUnjudged,
-			UnfamiliarReturned: len(unfamiliarIDs), UnfamiliarUnjudged: unfamiliarUnjudged,
-		},
-		ID:                 item.ID,
-		Coverage:           rankingMetrics(coverageIDs, relevant, k),
-		Unfamiliar:         rankingMetrics(unfamiliarIDs, relevant, k),
-		CoverageUnjudged:   coverageUnjudged,
-		UnfamiliarUnjudged: unfamiliarUnjudged,
-		ReviewCandidateIDs: reviewIDs,
-	}, nil
+	result.JudgmentCoverage = DiscoveryJudgmentCoverage{
+		Eligible: len(coverage), Relevant: eligibleRelevant, Irrelevant: eligibleIrrelevant,
+		CoverageReturned: len(coverageIDs), CoverageUnjudged: coverageUnjudged,
+		UnfamiliarReturned: len(unfamiliarIDs), UnfamiliarUnjudged: unfamiliarUnjudged,
+	}
+	result.Coverage = rankingMetrics(coverageIDs, relevant, k)
+	result.Unfamiliar = rankingMetrics(unfamiliarIDs, relevant, k)
+	result.CoverageUnjudged = coverageUnjudged
+	result.UnfamiliarUnjudged = unfamiliarUnjudged
+	result.ReviewCandidateIDs = reviewIDs
+	return result, nil
 }
 
 func discoveryRankedIDs(ranking []discoveryRank, k int) []string {
