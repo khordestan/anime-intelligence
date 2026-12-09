@@ -90,7 +90,7 @@ func SyncQueuedProviderWithOptions(ctx context.Context,conn *pgx.Conn,provider s
   return false,ErrWorker
  }
  snapshot.ObservedAt=snapshot.ObservedAt.UTC().Truncate(time.Microsecond)
- if err=completeFetch(ctx,conn,*claim,snapshot);err!=nil{
+ if err=completeFetch(ctx,conn,*claim,snapshot,now);err!=nil{
   _=failFetch(conn,*claim,"IMPORT_FAILED",time.Now().UTC().Add(fetchRetry(claim.attempts)))
   return false,ErrWorker
  }
@@ -202,7 +202,7 @@ func claimFetch(ctx context.Context,conn *pgx.Conn,provider,scope string,ids []s
 // Lock order is import advisory lock, source, then job. Import's repeated source
 // lock is reentrant in this transaction. An expired/replaced claim cannot write
 // facts, move the high-water mark or acknowledge a newer claim.
-func completeFetch(ctx context.Context,conn *pgx.Conn,claim fetchClaim,snapshot feed.Snapshot)error{
+func completeFetch(ctx context.Context,conn *pgx.Conn,claim fetchClaim,snapshot feed.Snapshot,now time.Time)error{
  tx,err:=conn.Begin(ctx)
  if err!=nil{return ErrWorker}
  defer rollbackFetch(tx)
@@ -222,7 +222,7 @@ func completeFetch(ctx context.Context,conn *pgx.Conn,claim fetchClaim,snapshot 
   var mapped string
   if err=tx.QueryRow(ctx,`SELECT anime_id::text FROM anime_external_ids WHERE provider=$1 AND external_id=$2 AND anime_id=$3 FOR UPDATE`,claim.provider,claim.id,claim.canonicalID).Scan(&mapped);err!=nil{return ErrWorker}
  }
- if _,err=applyTx(ctx,tx,snapshot,ImportOptions{SchedulesOnly:claim.scope=="SCHEDULES"});err!=nil{return ErrWorker}
+ if _,err=applyTx(ctx,tx,snapshot,now,ImportOptions{SchedulesOnly:claim.scope=="SCHEDULES"});err!=nil{return ErrWorker}
  tag,err:=tx.Exec(ctx,`UPDATE catalog_fetch_jobs SET state='SUCCESS',attempts=0,lease_digest=NULL,
  lease_until=NULL,next_attempt_at=clock_timestamp()+($4::bigint*interval '1 second'),updated_at=clock_timestamp()
  WHERE source_id=$1 AND external_id=$2 AND state='LEASED' AND lease_digest=$3 AND import_scope=$5 AND lease_until>clock_timestamp()`,

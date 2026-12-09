@@ -71,19 +71,19 @@ func importWithOptions(ctx context.Context, conn importBeginner, s feed.Snapshot
 		return Result{}, feed.ErrInvalid
 	}
 	s.ObservedAt = s.ObservedAt.UTC().Truncate(time.Microsecond)
-	result,err := apply(ctx,conn,s,options)
+	result,err := apply(ctx,conn,s,now,options)
 	if err != nil {
 		if errors.Is(err,ErrSource) || errors.Is(err,ErrStale) || errors.Is(err,ErrConflict) { return Result{},err }
 		return Result{},ErrImport
 	}
 	return result,nil
 }
-func apply(ctx context.Context, conn importBeginner, s feed.Snapshot,options ImportOptions) (Result,error) {
+func apply(ctx context.Context, conn importBeginner, s feed.Snapshot,now time.Time,options ImportOptions) (Result,error) {
 	out := Result{}
 	tx,err := conn.Begin(ctx)
 	if err != nil { return out,err }
 	defer func(){cleanup,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel();_=tx.Rollback(cleanup)}()
-	result,err:=applyTx(ctx,tx,s,options)
+	result,err:=applyTx(ctx,tx,s,now,options)
 	if err!=nil{return Result{},err}
 	if options.Preview{if err=tx.Rollback(ctx);err!=nil{return Result{},err};result.Preview=true;return result,nil}
 	if err=tx.Commit(ctx);err!=nil{return Result{},err}
@@ -91,7 +91,7 @@ func apply(ctx context.Context, conn importBeginner, s feed.Snapshot,options Imp
 }
 // applyTx lets the durable worker atomically commit imported facts and its
 // fenced acknowledgement. Callers validate the snapshot before entering here.
-func applyTx(ctx context.Context,tx pgx.Tx,s feed.Snapshot,options ImportOptions)(Result,error){
+func applyTx(ctx context.Context,tx pgx.Tx,s feed.Snapshot,now time.Time,options ImportOptions)(Result,error){
 	out:=Result{}
 	var err error
 	// Global ordering also serializes imports from different providers which may
@@ -106,7 +106,7 @@ func applyTx(ctx context.Context,tx pgx.Tx,s feed.Snapshot,options ImportOptions
 	if err!=nil && !errors.Is(err,pgx.ErrNoRows) {return out,err}
 	if !previous.IsZero() && !s.ObservedAt.After(previous) {return out,ErrStale}
  if options.SchedulesOnly{
-  out,err=applySelectedSchedules(ctx,tx,s,source,options)
+  out,err=applySelectedSchedules(ctx,tx,s,source,now,options)
   if err!=nil{return Result{},err}
   if _,err=tx.Exec(ctx,`INSERT INTO catalog_sync_state(source_id,observed_at) VALUES($1,$2)
  ON CONFLICT(source_id) DO UPDATE SET observed_at=excluded.observed_at`,source,s.ObservedAt);err!=nil{return Result{},err}
@@ -166,7 +166,7 @@ VALUES($1,'SEASON_ANNOUNCED','ANIME',$2,'{}'::jsonb,$3) ON CONFLICT(event_key) D
 		if !known {comparison=previous}
 		observation := episodeObservation{
 			source: source, provider: s.Provider, animeID: id, mediaType: effective.MediaType,
-			observed: s.ObservedAt, previous: comparison, eligible: !previous.IsZero(),
+			observed: s.ObservedAt, previous: comparison, importedAt: now, eligible: !previous.IsZero(),
 			scheduleChanges: options.ScheduleChangeEvents,
 		}
 		for _, episode := range title.Episodes {
@@ -196,7 +196,7 @@ func equalTime(a,b *time.Time) bool {
 }
 type episodeObservation struct {
 	source, provider, animeID, mediaType string
-	observed, previous                   time.Time
+	observed, previous, importedAt       time.Time
 	eligible, scheduleChanges           bool
 }
 
@@ -204,28 +204,43 @@ type episodeSyncResult struct {
 	revisions, releases, scheduleChanges int
 }
 
+// Allow only recent gap confirmations; older corrections remain history.
+const partialScheduleConfirmationWindow = 24 * time.Hour
+
 func syncEpisode(ctx context.Context, tx pgx.Tx, observation episodeObservation, e feed.Episode) (episodeSyncResult, error) {
 	var result episodeSyncResult
 	id := observation.animeID
 	var revision int
-	var scheduled,released *time.Time
+	var scheduled, released, verified *time.Time
 	var authority string
-	err:=tx.QueryRow(ctx,`SELECT revision,scheduled_at,actual_released_at,COALESCE(source_id::text,'') FROM airing_schedule
-WHERE anime_id=$1 AND episode_number=$2 AND release_track=$3 ORDER BY revision DESC LIMIT 1 FOR UPDATE`,id,e.Number,e.Track).Scan(&revision,&scheduled,&released,&authority)
-	if err!=nil && !errors.Is(err,pgx.ErrNoRows) {return result, err}
-	if revision>0 && authority!=observation.source {return result, ErrConflict}
-	// Missing confirmation cannot retract a previously confirmed release.
-	actual:=e.ReleasedAt
-	if actual==nil {actual=released}
-	if revision>0 && equalTime(scheduled,e.ScheduledAt) && equalTime(released,actual) {
-		_,err=tx.Exec(ctx,`UPDATE airing_schedule SET last_verified_at=$4 WHERE anime_id=$1 AND episode_number=$2 AND release_track=$3 AND revision=$5`,id,e.Number,e.Track,observation.observed,revision)
+	err := tx.QueryRow(ctx, `SELECT revision,scheduled_at,actual_released_at,last_verified_at,COALESCE(source_id::text,'') FROM airing_schedule
+WHERE anime_id=$1 AND episode_number=$2 AND release_track=$3 ORDER BY revision DESC LIMIT 1 FOR UPDATE`, id, e.Number, e.Track).Scan(&revision, &scheduled, &released, &verified, &authority)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return result, err
 	}
-	status:="UNKNOWN"
-	if e.ScheduledAt!=nil {status="SCHEDULED"}
-	if actual!=nil {status="RELEASED"}
-	if _,err=tx.Exec(ctx,`INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,actual_released_at,schedule_status,source_id,last_verified_at,revision)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,id,e.Number,e.Track,e.ScheduledAt,actual,status,observation.source,observation.observed,revision+1);err!=nil {return result, err}
+	if revision > 0 && authority != observation.source {
+		return result, ErrConflict
+	}
+	// Missing confirmation cannot retract a previously confirmed release.
+	actual := e.ReleasedAt
+	if actual == nil {
+		actual = released
+	}
+	if revision > 0 && equalTime(scheduled, e.ScheduledAt) && equalTime(released, actual) {
+		_, err = tx.Exec(ctx, `UPDATE airing_schedule SET last_verified_at=$4 WHERE anime_id=$1 AND episode_number=$2 AND release_track=$3 AND revision=$5`, id, e.Number, e.Track, observation.observed, revision)
+		return result, err
+	}
+	status := "UNKNOWN"
+	if e.ScheduledAt != nil {
+		status = "SCHEDULED"
+	}
+	if actual != nil {
+		status = "RELEASED"
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO airing_schedule(anime_id,episode_number,release_track,scheduled_at,actual_released_at,schedule_status,source_id,last_verified_at,revision)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, e.Number, e.Track, e.ScheduledAt, actual, status, observation.source, observation.observed, revision+1); err != nil {
+		return result, err
+	}
 	result.revisions = 1
 	if observation.scheduleChanges && observation.eligible && !observation.previous.IsZero() &&
 		scheduled != nil && e.ScheduledAt != nil && actual == nil && !equalTime(scheduled, e.ScheduledAt) {
@@ -238,21 +253,38 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,id,e.Number,e.Track,e.ScheduledAt,actual,sta
 	// First provider imports baseline history. A new title can still report a
 	// genuinely new first release since the prior provider observation; known
 	// titles compare their own prior observation rather than unrelated updates.
-	if !observation.eligible || observation.previous.IsZero() || released!=nil || actual==nil || !actual.Truncate(time.Microsecond).After(observation.previous) {return result,nil}
-	identity,_:=json.Marshal([]any{"EPISODE_RELEASED",id,e.Number,e.Track})
-	sum:=sha256.Sum256(identity)
-	key:="episode:"+hex.EncodeToString(sum[:])
-	payload,_:=json.Marshal(struct{
-		Number int `json:"number"`
-		Track string `json:"track"`
+	if !observation.eligible || observation.previous.IsZero() || released != nil || actual == nil {
+		return result, nil
+	}
+	baseline := observation.previous
+	// A partial title refresh can advance its observation while omitting this
+	// exact track's already scheduled episode. In that case the earlier stored
+	// schedule observation still brackets a newly explicit confirmation.
+	// An unrelated track, a date-only fact, or an unknown-time row is not a
+	// schedule baseline. The source check above must also have matched.
+	releasedAt := actual.Truncate(time.Microsecond)
+	if scheduled != nil && verified != nil && verified.Before(baseline) &&
+		!releasedAt.Before(observation.importedAt.Add(-partialScheduleConfirmationWindow)) {
+		baseline = *verified
+	}
+	if !releasedAt.After(baseline) {
+		return result, nil
+	}
+	identity, _ := json.Marshal([]any{"EPISODE_RELEASED", id, e.Number, e.Track})
+	sum := sha256.Sum256(identity)
+	key := "episode:" + hex.EncodeToString(sum[:])
+	payload, _ := json.Marshal(struct {
+		Number     int       `json:"number"`
+		Track      string    `json:"track"`
 		ReleasedAt time.Time `json:"releasedAt"`
-		MediaType string `json:"mediaType"`
-	}{e.Number,e.Track,*actual,observation.mediaType})
-	tag,err:=tx.Exec(ctx,`INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
-VALUES($1,'EPISODE_RELEASED','ANIME',$2,$3,$4) ON CONFLICT(event_key) DO NOTHING`,key,id,payload,*actual)
+		MediaType  string    `json:"mediaType"`
+	}{e.Number, e.Track, *actual, observation.mediaType})
+	tag, err := tx.Exec(ctx, `INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
+VALUES($1,'EPISODE_RELEASED','ANIME',$2,$3,$4) ON CONFLICT(event_key) DO NOTHING`, key, id, payload, *actual)
 	result.releases = int(tag.RowsAffected())
 	return result, err
 }
+
 func syncRelations(ctx context.Context,tx pgx.Tx,source,provider string) (int,error) {
 	// Revisit retained observations so a later partial feed can resolve a target
 	// omitted from the earlier feed without requiring its source title again.
