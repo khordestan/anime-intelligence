@@ -38,7 +38,7 @@ try {
   await expect(panel.getByText(/MOVIE.*2001/)).toBeVisible();
   await expect(panel.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
 
-  await expect(panel.getByText("Episode total unknown", { exact: false })).toHaveCount(0);
+  await expect(panel.getByText(/^MOVIE.*No episode total is recorded for this film\.$/)).toBeVisible();
   await panel.getByText("Ask about catalog facts", { exact: true }).click();
   await panel.getByLabel("Question about this title").fill("How many episodes does it have?");
   await panel.getByRole("button", { name: "Show evidence", exact: true }).click();

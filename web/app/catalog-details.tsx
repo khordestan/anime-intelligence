@@ -76,7 +76,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
           <p className="text-xs text-slate-400">{details.anime.mediaType ? details.anime.mediaType + " · " : ""}{details.anime.season} {details.anime.releaseYear}
             {details.anime.episodeCountKnown
               ? ` · ${details.anime.episodeCount ?? 0} episodes`
-              : details.anime.mediaType !== "MOVIE" && " · Episode total unknown"}
+              : details.anime.mediaType === "MOVIE" ? " · No episode total is recorded for this film." : " · Episode total unknown"}
           </p>
           {details.seasonNumber !== undefined && (
             <p className="text-xs text-slate-300">
