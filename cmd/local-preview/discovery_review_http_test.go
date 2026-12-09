@@ -86,6 +86,16 @@ func TestFreshPreviewDiscoveryPublishedEvidenceGaps(t *testing.T) {
 			t.Fatalf("GET %s: unexpected response status or shape %d", path, w.Code)
 		}
 	}
+	// These are independently reviewed edition-specific citations. Frieren
+	// stays out of the stricter repeated-exploration filter: one multi-episode
+	// trial does not establish that exploration is central to the series.
+	const protagonist = "protagonist.overpowered"
+	const dungeon = "world.dungeon_exploration"
+	evidence := map[string]string{
+		"one-punch-man-s2":  "https://www.viz.com/anime/tv-show/one-punch-man-video/video-unit/44",
+		"mashle-s1":         "https://mashleanime.com/1st/character/",
+		"mob-psycho-100-s1": "https://mobpsycho100.com/1st/special/officialcomment01.html",
+	}
 	features := make(map[string][]string, len(exact))
 	for key, e := range exact {
 		var d store.CatalogDetails
@@ -95,10 +105,38 @@ func TestFreshPreviewDiscoveryPublishedEvidenceGaps(t *testing.T) {
 		}) {
 			t.Fatalf("the judged work %s does not identify the expected exact preview edition", key)
 		}
+		if source := evidence[key]; source != "" && !slices.ContainsFunc(d.CuratedFeatures, func(f store.CuratedCatalogFeature) bool {
+			return f.Key == protagonist && f.PublicReference == source
+		}) {
+			t.Fatalf("the independently reviewed protagonist evidence is missing for %s", key)
+		}
 		for _, f := range d.CuratedFeatures {
 			features[key] = append(features[key], f.Key)
 		}
 		slices.Sort(features[key])
+	}
+
+	if slices.Contains(features["little-witch-tv"], protagonist) || slices.Contains(features["frieren-s1"], dungeon) ||
+		!slices.Contains(features["mashle-s1"], "world.magic_academy") {
+		t.Fatal("negative controls or Mashle's existing academy evidence changed")
+	}
+	mobSequel := previewTitleID(classicBatchProvider, "mob-psycho-ii").String()
+	var sequel store.CatalogDetails
+	get("/anime/"+mobSequel+"/details", "", 200, &sequel)
+	if slices.ContainsFunc(sequel.CuratedFeatures, func(f store.CuratedCatalogFeature) bool { return f.Key == protagonist }) {
+		t.Fatal("first-season evidence leaked to Mob Psycho 100 II")
+	}
+	var comic struct{ Items []store.Anime }
+	get("/anime?style=Overpowered+protagonist&genre=Comedy", "", 200, &comic)
+	for _, id := range []string{exact["mashle-s1"].id, exact["mob-psycho-100-s1"].id} {
+		if !slices.ContainsFunc(comic.Items, func(a store.Anime) bool { return a.ID == id }) {
+			t.Fatal("reviewed protagonist style was not available alongside existing Comedy evidence")
+		}
+	}
+	for _, a := range comic.Items {
+		if a.ID == mobSequel || a.ID == exact["little-witch-tv"].id {
+			t.Fatal("the combined catalog filter included an unreviewed alternate edition")
+		}
 	}
 
 	for i := range fixture.Cases {
@@ -143,6 +181,9 @@ func TestFreshPreviewDiscoveryPublishedEvidenceGaps(t *testing.T) {
 	report, err := intelligence.EvaluateDiscovery(fixture, 5)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(report.Cases) != 2 || report.Cases[0].Coverage.Recall != 1 || report.Cases[1].Coverage.Recall != 0.75 {
+		t.Fatal("the reviewed protagonist gaps did not close or the stricter dungeon scope changed")
 	}
 	for _, c := range report.Cases {
 		t.Logf("%s: catalog recall %.2f; %d/%d relevant eligible", c.ID, c.Coverage.Recall,

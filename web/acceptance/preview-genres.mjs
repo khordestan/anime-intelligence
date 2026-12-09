@@ -42,7 +42,7 @@ try {
   await details("Solo Leveling").click();
   const panel = page.getByRole("region", { name: "Catalog details Solo Leveling", exact: true });
   await expect(panel.getByText("Genres: Action, Fantasy", { exact: true })).toBeVisible();
-  await expect(panel.getByText("Leveling outside a game", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Style source: Leveling outside a game", exact: true })).toBeVisible();
 
   const sequel = await page.request.get(api + "/anime", { params: { q: "Solo Leveling Season 2" } });
   assert.equal(sequel.status(), 200);
@@ -53,7 +53,36 @@ try {
   const edition = await response.json();
   assert.deepEqual(edition.genres, []);
   assert.equal(edition.anime.episodeCount, 13);
-  console.log("Verified genre suggestions, Comedy/Sci-Fi contrast, genre + reviewed style, and unchanged unknown sequel.");
+  await genre.fill("Comedy");
+  await style.fill("Overpowered protagonist");
+  await apply.click();
+  const reviewed = [
+    ["Mashle: Magic and Muscles", "https://mashleanime.com/1st/character/"],
+    ["Mob Psycho 100", "https://mobpsycho100.com/1st/special/officialcomment01.html"],
+  ];
+  for (const [title, source] of reviewed) {
+    await expect(details(title)).toBeVisible();
+    await details(title).click();
+    const edition = page.getByRole("region", { name: "Catalog details " + title, exact: true });
+    await expect(edition.getByRole("link", { name: "Style source: Overpowered protagonist", exact: true })).toHaveAttribute("href", source);
+    await edition.getByRole("button", { name: "Close catalog details", exact: true }).click();
+  }
+  await expect(details("Mob Psycho 100 II")).toHaveCount(0);
+  await expect(details("Little Witch Academia")).toHaveCount(0);
+
+  await genre.fill("");
+  await apply.click();
+  await details("One-Punch Man Season 2").click();
+  const punch = page.getByRole("region", { name: "Catalog details One-Punch Man Season 2", exact: true });
+  await expect(punch.getByRole("link", { name: "Style source: Overpowered protagonist", exact: true })).toHaveAttribute("href",
+    "https://www.viz.com/anime/tv-show/one-punch-man-video/video-unit/44");
+  await punch.getByRole("button", { name: "Close catalog details", exact: true }).click();
+
+  await style.fill("Dungeon exploration");
+  await apply.click();
+  await expect(details("Delicious in Dungeon")).toBeVisible();
+  await expect(details("Frieren: Beyond Journey's End")).toHaveCount(0);
+  console.log("Verified genre suggestions, Comedy/Sci-Fi contrast, combined genre/style, three exact new citations, and unchanged dungeon scope.");
 } finally {
   await browser.close();
 }
