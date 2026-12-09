@@ -84,17 +84,33 @@ A historical restore can resurrect revoked sessions, old passwords, used proofs,
 deleted accounts, outdated email ownership and queued mail. Database checksums
 and a green readiness probe cannot identify those later changes.
 
-While all writers are stopped, run the manual script against the isolated target:
+Use a distinct database name for the isolated restore. Record the expected
+name separately before connecting, and independently verify the service's host
+and port against your recovery plan. Do not copy the expected name from an
+unverified connection. A name match alone cannot distinguish same-named
+databases on different servers.
+
+While all writers are stopped, set `EXPECTED_RESTORED_DATABASE` to that recorded
+name and run the manual script against the isolated target:
 
 ```sh
-PGSERVICE=anime_isolated_restore psql -X --no-password -v ON_ERROR_STOP=1 \
-  --file=deployments/recovery-fence.sql
+: "${EXPECTED_RESTORED_DATABASE:?set the independently recorded restore database name}"
+printf '%s\n' "SET app.recovery_expected_database TO :'expected_recovery_database';" |
+  PGSERVICE=anime_isolated_restore psql -X --no-password -v ON_ERROR_STOP=1 \
+    --set=expected_recovery_database="$EXPECTED_RESTORED_DATABASE" \
+    --file=- --file=deployments/recovery-fence.sql
 ```
+
+The script refuses a missing or mismatched name before taking table locks or
+changing account/product data. A successful fence consumes the confirmation in
+that connection; deliberately set it again for an isolated retry.
 
 This administrator-only transaction takes exclusive locks, sets active accounts'
 `locked_until` to PostgreSQL infinity, revokes all sessions and unconsumed proofs,
-and **deletes every restored identity request and mail envelope**. It preserves
-product data, disabled-account state and consumed proof history. It needs no
+and **deletes every restored identity request and mail envelope**. It also clears
+restored release email consent, release-email work and browser push subscriptions,
+so external delivery requires fresh consent. It preserves product data,
+disabled-account state and consumed proof history. It needs no
 queue decryption keys. Errors roll back the entire transaction; the psql process
 must exit on failure. Five-second lock and thirty-second statement deadlines
 bound lock waits and each statement. Repeating the script while offline is safe;
@@ -157,11 +173,14 @@ CI's `recovery` job uses PostgreSQL 17 for both clients and server. It verifies:
   historical resurrection hazard after a later password change/account deletion.
 - Missing-key preservation, compatible-key inbox/mail resumption and single-use
   proof redemption, using an in-memory sender only.
-- Fencing privilege rejection, full rollback after an injected mid-script error,
-  repeatability, rejection of historical passwords/bearers/proofs, queue erasure,
+- Fencing privilege and target-name rejection, full rollback after an injected
+  mid-script error, deliberate psql retry, rejection of historical
+  passwords/bearers/proofs, and notification queue/consent erasure,
   deletion reconciliation and disabled-account recovery rejection.
 - A fresh reset using only a new key unlocks its own account while preserving
-  product data and keeping other historical credentials blocked.
+  product data and keeping other historical credentials blocked. The stock
+  authenticated download still returns both exact episode selections and
+  separate series and season-part ratings from the restored database.
 
 Without `TEST_POSTGRES_RECOVERY=1`, this test skips explicitly. When enabled, a missing
 `TEST_DATABASE_URL` or missing client fails the drill; ordinary integration tests
