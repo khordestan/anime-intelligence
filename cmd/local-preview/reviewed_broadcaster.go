@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,20 +18,23 @@ type broadcasterEdition struct {
 	key, title, format, previous string
 	year, total                  int
 	season                       int32
+	genres                       []string
 }
 
 // Each row refers to one reviewed edition, not a series bundle or streaming
 // offer. Only the exact TV special below carries a Japanese broadcast day.
+// Genre labels are a positive edition-level review, not inferred styles; nil
+// means unreviewed.
 var broadcasterEditions = []broadcasterEdition{
-	{"ippo-original-tv", "Hajime no Ippo: The Fighting!", "TV", "", 2000, 76, 1},
-	{"ippo-champion-road", "Hajime no Ippo: Champion Road", "SPECIAL", "ippo-original-tv", 2003, 1, 0},
-	{"ippo-new-challenger", "Hajime no Ippo: New Challenger", "TV", "ippo-champion-road", 2009, 26, 2},
-	{"ippo-rising", "Hajime no Ippo: Rising", "TV", "ippo-new-challenger", 2013, 25, 3},
-	{"monster-original-tv", "Monster", "TV", "", 2004, 74, 0},
-	{"berserk-original-tv", "Berserk (1997)", "TV", "", 1997, 25, 0},
-	{"nana-original-tv", "Nana", "TV", "", 2006, 47, 0},
-	{"ouran-original-tv", "Ouran High School Host Club", "TV", "", 2006, 26, 0},
-	{"parasyte-original-tv", "Parasyte -the maxim-", "TV", "", 2014, 24, 0},
+	{"ippo-original-tv", "Hajime no Ippo: The Fighting!", "TV", "", 2000, 76, 1, []string{"Sports"}},
+	{"ippo-champion-road", "Hajime no Ippo: Champion Road", "SPECIAL", "ippo-original-tv", 2003, 1, 0, []string{"Sports"}},
+	{"ippo-new-challenger", "Hajime no Ippo: New Challenger", "TV", "ippo-champion-road", 2009, 26, 2, []string{"Sports"}},
+	{"ippo-rising", "Hajime no Ippo: Rising", "TV", "ippo-new-challenger", 2013, 25, 3, []string{"Sports"}},
+	{"monster-original-tv", "Monster", "TV", "", 2004, 74, 0, []string{"Thriller"}},
+	{"berserk-original-tv", "Berserk (1997)", "TV", "", 1997, 25, 0, nil},
+	{"nana-original-tv", "Nana", "TV", "", 2006, 47, 0, []string{"Drama", "Music"}},
+	{"ouran-original-tv", "Ouran High School Host Club", "TV", "", 2006, 26, 0, []string{"Comedy"}},
+	{"parasyte-original-tv", "Parasyte -the maxim-", "TV", "", 2014, 24, 0, []string{"Horror", "Sci-Fi"}},
 }
 
 func broadcasterSnapshot(now time.Time) feed.Snapshot {
@@ -40,6 +44,7 @@ func broadcasterSnapshot(now time.Time) feed.Snapshot {
 		title := feed.Title{
 			ExternalID: edition.key, Title: edition.title, MediaType: edition.format,
 			Status: "FINISHED", ReleaseYear: edition.year, SeasonNumber: edition.season, EpisodeCount: &total,
+			Genres: slices.Clone(edition.genres),
 		}
 		if edition.previous != "" {
 			title.Relations = []feed.Relation{{ExternalID: edition.previous, Type: "PREQUEL"}}

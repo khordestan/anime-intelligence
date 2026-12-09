@@ -22,3 +22,31 @@ The four Ippo works can be found and tracked independently. Only the TV
 special has a cited historical calendar day. There are no episode timestamps,
 schedules, tracks or broadcasts promised by the app. No notices are created.
 Older retained rehearsals are not modified.
+
+## Reviewed genre filters
+
+These are positive editorial labels for the exact editions above, not a
+full genre inventory, a descriptor shared by all franchise entries, or
+scored recommendation evidence.
+
+- **Sports** for the three Ippo TV seasons and Champion Road. The separate
+  broadcaster programme pages identify competitive boxing as the focus of
+  each edition. The genre filter and the format filter can be combined to
+  separate the three television entries from the special.
+- **Thriller** for the 2004 Monster. [Nippon TV's exact edition](https://www.ntv.co.jp/english/pc/2011/02/monster.html)
+  establishes the investigation and sustained suspense; its [licensed TV listing](https://www.netflix.com/gl-en/title/81409869)
+  names thriller for that year. We do not import Netflix genres or availability.
+- **Drama, Music** for the 2006 Nana. The [English-language licensee's
+  TV edition](https://www.sentaifilmworks.com/blogs/catalog/nana) and
+  [original broadcaster](https://www.ntv.co.jp/nana/) describe personal
+  conflict alongside the professionally pursued music at the centre of
+  the story.
+- **Comedy** for the 2006 Ouran. The [original broadcaster's TV edition](https://www.ntv.co.jp/host/)
+  and [authorized Muse Asia presentation](https://www.youtube.com/watch?v=oT2Hl8vm4-A)
+  identify the exact school comedy. No platform or streaming claim is stored.
+- **Horror, Sci-Fi** for the 2014 Parasyte. The [licensed anime edition](https://www.sentaifilmworks.com/blogs/catalog/parasyte-the-maxim)
+  and [broadcaster catalogue](https://www.ntv.co.jp/english/pc/2014/07/parasyte--the-maxim-.html)
+  establish the otherworldly parasitic invasion and body horror premise.
+
+Berserk's original television entry remains unreviewed for genres in this
+pass. No styles or demographic labels are inferred from any genre.

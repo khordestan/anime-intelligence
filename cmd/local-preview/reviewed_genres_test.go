@@ -117,6 +117,13 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		"Solo Leveling":                                     {"Action", "Fantasy"},
 		"Mob Psycho 100":                                    {"Comedy", "Supernatural"},
 		"Code Geass: Lelouch of the Rebellion":              {"Sci-Fi"},
+		"Hajime no Ippo: The Fighting!":                     {"Sports"},
+		"Hajime no Ippo: New Challenger":                    {"Sports"},
+		"Hajime no Ippo: Rising":                            {"Sports"},
+		"Monster":                                           {"Thriller"},
+		"Nana":                                              {"Drama", "Music"},
+		"Ouran High School Host Club":                       {"Comedy"},
+		"Parasyte -the maxim-":                              {"Horror", "Sci-Fi"},
 	}
 	titles := map[string]store.CatalogDetails{}
 	// The original editorial review covers TV installments; the film cohort
@@ -138,8 +145,8 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		genre, style string
 		titles       []string
 	}{
-		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mob Psycho 100"}},
-		{"Sci-Fi", "", []string{"Code Geass: Lelouch of the Rebellion"}},
+		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mob Psycho 100", "Ouran High School Host Club"}},
+		{"Sci-Fi", "", []string{"Code Geass: Lelouch of the Rebellion", "Parasyte -the maxim-"}},
 		{"Fantasy", "Leveling outside a game", []string{"Is It Wrong to Try to Pick Up Girls in a Dungeon?", "Solo Leveling"}},
 		{"Shonen", "", nil},
 	}

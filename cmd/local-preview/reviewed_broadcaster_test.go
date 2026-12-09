@@ -124,6 +124,40 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 			}
 		}
 	}
+	// Same franchise and genre, but separate media scopes. A special cannot
+	// become a television season just because it has the same genre.
+	for _, filter := range []struct {
+		query string
+		keys  []string
+	}{
+		{"genre=Sports&mediaType=TV", []string{"ippo-original-tv", "ippo-new-challenger", "ippo-rising"}},
+		{"genre=Sports&mediaType=SPECIAL", []string{"ippo-champion-road"}},
+		{"genre=Thriller&releaseYear=2004", []string{"monster-original-tv"}},
+		{"genre=Horror&q=Parasyte", []string{"parasyte-original-tv"}},
+		{"genre=Music&q=Nana", []string{"nana-original-tv"}},
+		{"genre=Comedy&q=Ouran", []string{"ouran-original-tv"}},
+		{"genre=Sports&style=Overpowered+protagonist", nil},
+	} {
+		var rows list
+		call("GET", "/anime?"+filter.query, "", nil, 200, &rows)
+		var got, expected []string
+		for _, row := range rows.Items {
+			got = append(got, row.ID)
+		}
+		for _, key := range filter.keys {
+			expected = append(expected, id(key))
+		}
+		slices.Sort(got)
+		slices.Sort(expected)
+		if !slices.Equal(got, expected) {
+			t.Fatalf("unexpected reviewed genre results: %s (%d results)", filter.query, len(got))
+		}
+	}
+	var special store.CatalogDetails
+	call("GET", "/anime/"+id("ippo-champion-road")+"/details", "", nil, 200, &special)
+	if !slices.Equal(special.Genres, []string{"Sports"}) {
+		t.Fatal("special's exact genre did not reach public details")
+	}
 	var shows list
 	call("GET", "/anime?q=Hajime+no+Ippo", "", nil, 200, &shows)
 	if len(shows.Items) != 4 {
