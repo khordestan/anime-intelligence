@@ -38,11 +38,39 @@ try {
   await expect(panel.getByText(/MOVIE.*2001/)).toBeVisible();
   await expect(panel.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
 
+  await expect(panel.getByText(/^MOVIE.*No episode total is recorded for this film\.$/)).toBeVisible();
+  await panel.getByText("Ask about catalog facts", { exact: true }).click();
+  await panel.getByLabel("Question about this title").fill("How many episodes does it have?");
+  await panel.getByRole("button", { name: "Show evidence", exact: true }).click();
+  const evidence = panel.getByRole("region", { name: "Catalog evidence" });
+  await expect(evidence.getByText("No episode total is recorded for this film.", { exact: true })).toBeVisible();
+  await panel.getByText("Compare with another title", { exact: true }).click();
+  await panel.getByLabel("Find a comparison title").fill("Solo Leveling");
+  await panel.getByRole("button", { name: "Search titles", exact: true }).click();
+  await panel.getByRole("button", { name: /^Solo Leveling(?: · 2024)?$/ }).click();
+  await panel.getByLabel("Question about these titles").fill("این انیمه چند قسمت داره؟");
+  const compared = page.waitForResponse(r => r.url() === api + "/analysis/catalog" && r.request().method() === "POST");
+  await panel.getByRole("button", { name: "Show evidence", exact: true }).click();
+  const result = await (await compared).json();
+  assert.equal(result.engine, "catalog-facts-v1");
+  assert.equal(result.topicMatched, true);
+  assert.deepEqual(result.items.map(item => item.title), ["Spirited Away", "Solo Leveling"]);
+  const [[film], [series]] = result.items.map(item => item.evidence);
+  assert.equal(film.field, "episodeCount");
+  assert.equal(film.episodeCountContext, "film");
+  assert.deepEqual(film.values, []);
+  assert.equal(series.field, "episodeCount");
+  assert.equal(series.episodeCountContext, undefined);
+  assert.deepEqual(series.values, ["12"]);
+  assert.deepEqual(result.comparisons ?? [], []);
+  await expect(evidence.getByText("No episode total is recorded for this film.", { exact: true })).toBeVisible();
+  await expect(evidence.getByText("12", { exact: true })).toBeVisible();
+
   const args = { mediaType: "MOVIE", studio: "Studio Ghibli", confirmedRelease: "true" };
   const response = await page.request.get(api + "/anime", { params: args });
   assert.equal(response.status(), 200);
   assert.deepEqual((await response.json()).items, []);
-  console.log("Verified movie and studio filters, exact Japanese title search, reviewed Fantasy and no confirmed releases.");
+  console.log("Verified movie and studio filters, exact Japanese title search, reviewed Fantasy, distinct film and TV episode evidence, and no confirmed releases.");
 } finally {
   await browser.close();
 }

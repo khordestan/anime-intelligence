@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -109,6 +110,50 @@ func TestFreshPreviewReviewedFilmCatalog(t *testing.T) {
 	if len(found.Items) != 0 {
 		t.Fatal("release year unexpectedly qualified as confirmed availability")
 	}
+	get("/api/v1/anime?q=Solo%20Leveling", &found)
+	var televisionID string
+	for _, item := range found.Items {
+		if item.Title == "Solo Leveling" {
+			televisionID = item.ID
+		}
+	}
+	if televisionID == "" {
+		t.Fatal("expected the original TV installment in the preview")
+	}
+	body, err := json.Marshal(map[string]any{
+		"question": "این انیمه چند قسمت داره؟",
+		"animeIds": []string{ids["Spirited Away"], televisionID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/analysis/catalog", bytes.NewReader(body)))
+	var answer struct {
+		Engine       string
+		TopicMatched bool
+		Comparisons  []json.RawMessage
+		Items        []struct {
+			AnimeID  string
+			Evidence []struct {
+				Field, EpisodeCountContext string
+				Values                     []string
+			}
+		}
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &answer) != nil ||
+		answer.Engine != "catalog-facts-v1" || !answer.TopicMatched || len(answer.Items) != 2 ||
+		len(answer.Items[0].Evidence) != 1 || len(answer.Items[1].Evidence) != 1 || len(answer.Comparisons) != 0 {
+		t.Fatalf("unexpected offline film/TV answer: %d %s", w.Code, w.Body)
+	}
+	movie, tv := answer.Items[0], answer.Items[1]
+	if movie.AnimeID != ids["Spirited Away"] || movie.Evidence[0].Field != "episodeCount" ||
+		movie.Evidence[0].EpisodeCountContext != "film" || len(movie.Evidence[0].Values) != 0 ||
+		tv.AnimeID != televisionID || tv.Evidence[0].Field != "episodeCount" ||
+		tv.Evidence[0].EpisodeCountContext != "" || !slices.Equal(tv.Evidence[0].Values, []string{"12"}) {
+		t.Fatal("film/TV evidence conflated missing and known totals")
+	}
+
 	for i, email := range []string{previewEmail, secondEmail} {
 		password := []string{state.keys.First, state.keys.Second}[i]
 		if err := createSyntheticAccount(ctx, db, email, password); err != nil {

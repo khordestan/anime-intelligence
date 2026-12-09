@@ -30,7 +30,7 @@ for (const total of [null, 0, 12]) {
     await page.getByRole("button", { name: "View catalog details " + title, exact: true }).click();
     const panel = page.getByRole("region", { name: "Catalog details " + title, exact: true });
     await expect(panel.getByText(/MOVIE · SPRING 2028/)).toBeVisible();
-    if (total === null) await expect(panel.getByText(/Episode total unknown/)).toBeVisible();
+    if (total === null) await expect(panel.getByText(/No episode total is recorded for this film\.$/)).toBeVisible();
     else await expect(panel.getByText(new RegExp(total + " episodes$"))).toBeVisible();
     const sources = panel.getByRole("list", { name: "Field sources" });
     for (const field of ["Release year", "Airing quarter", "Format", "Episode total"])

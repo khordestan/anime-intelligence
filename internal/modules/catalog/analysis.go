@@ -19,6 +19,7 @@ import (
 type catalogAnalysisFact struct {
 	Field                    string                              `json:"field"`
 	Values                   []string                            `json:"values"`
+	EpisodeCountContext      string                              `json:"episodeCountContext,omitempty"`
 	Provider                 string                              `json:"provider,omitempty"`
 	ObservedAt               *time.Time                          `json:"observedAt,omitempty"`
 	Truncated                bool                                `json:"truncated,omitempty"`
@@ -564,6 +565,8 @@ func projectAnalysisFact(details store.CatalogDetails, field string, asOf time.T
 	case "episodeCount":
 		if details.Anime.EpisodeCountKnown {
 			fact.Values = []string{strconv.Itoa(details.Anime.EpisodeCount)}
+		} else if details.Anime.MediaType == "MOVIE" {
+			fact.EpisodeCountContext = "film"
 		}
 	case "status":
 		if details.Anime.Status != "" && details.Anime.Status != "UNKNOWN" {
