@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "judgmentScope": "catalog",
+  "cases": [
+    {
+      "id": "dominant-from-the-start",
+      "feature": "protagonist.overpowered",
+      "knownFeatures": [],
+      "candidates": [
+        {
+          "id": "danmachi-s1",
+          "features": [
+            "power.leveling_outside_game",
+            "power.leveling_system",
+            "world.dungeon_exploration"
+          ]
+        },
+        {
+          "id": "delicious-s1",
+          "features": [
+            "world.dungeon_exploration"
+          ]
+        },
+        {
+          "id": "frieren-s1",
+          "features": []
+        },
+        {
+          "id": "little-witch-tv",
+          "features": [
+            "world.magic_academy"
+          ]
+        },
+        {
+          "id": "mashle-s1",
+          "features": [
+            "world.magic_academy"
+          ]
+        },
+        {
+          "id": "mob-psycho-100-s1",
+          "features": []
+        },
+        {
+          "id": "one-punch-man-s1",
+          "features": [
+            "protagonist.overpowered"
+          ]
+        },
+        {
+          "id": "one-punch-man-s2",
+          "features": []
+        },
+        {
+          "id": "wistoria-s1",
+          "features": [
+            "world.dungeon_exploration",
+            "world.magic_academy"
+          ]
+        }
+      ],
+      "relevant": [
+        "one-punch-man-s1",
+        "one-punch-man-s2",
+        "mashle-s1",
+        "mob-psycho-100-s1"
+      ],
+      "irrelevant": [
+        "little-witch-tv"
+      ]
+    },
+    {
+      "id": "substantial-dungeon-arc",
+      "feature": "world.dungeon_exploration",
+      "knownFeatures": [],
+      "candidates": [
+        {
+          "id": "danmachi-s1",
+          "features": [
+            "power.leveling_outside_game",
+            "power.leveling_system",
+            "world.dungeon_exploration"
+          ]
+        },
+        {
+          "id": "delicious-s1",
+          "features": [
+            "world.dungeon_exploration"
+          ]
+        },
+        {
+          "id": "frieren-s1",
+          "features": []
+        },
+        {
+          "id": "little-witch-tv",
+          "features": [
+            "world.magic_academy"
+          ]
+        },
+        {
+          "id": "mashle-s1",
+          "features": [
+            "world.magic_academy"
+          ]
+        },
+        {
+          "id": "mob-psycho-100-s1",
+          "features": []
+        },
+        {
+          "id": "one-punch-man-s1",
+          "features": [
+            "protagonist.overpowered"
+          ]
+        },
+        {
+          "id": "one-punch-man-s2",
+          "features": []
+        },
+        {
+          "id": "wistoria-s1",
+          "features": [
+            "world.dungeon_exploration",
+            "world.magic_academy"
+          ]
+        }
+      ],
+      "relevant": [
+        "wistoria-s1",
+        "danmachi-s1",
+        "delicious-s1",
+        "frieren-s1"
+      ]
+    }
+  ]
+}

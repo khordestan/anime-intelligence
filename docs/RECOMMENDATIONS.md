@@ -70,6 +70,73 @@ Run the synthetic smoke fixture with `go run ./cmd/evaluate-discovery -k 1 < cmd
 
 Coverage ranks all eligible titles by positive feature count. Unfamiliar mode ranks titles by the number of features absent from the fixture library and omits titles with zero unfamiliar features. Both break ties by candidate ID and use the same judged relevant set to compute recall, rank and fill metrics. The report also gives means and case counts for fixtures with and without known library features. A library may contain titles without eligible evidence, so a case without known features can represent an empty library or a populated library without reviewed features. Use synthetic or approved fixtures. Representative evaluation still needs independent held-out judgments and a catalog with enough reviewed coverage.
 
+
+### Include relevant titles without reviewed evidence
+
+Omit the suite's `judgmentScope` to preserve the original eligible-only
+evaluation. Set `"judgmentScope":"catalog"` to judge any **non-excluded**
+candidate supplied in the fixture, including candidates with no reviewed
+features or no reviewed feature matching the selected filter. It does not
+change which titles either ranking can return. Recall and ideal nDCG use all
+explicitly judged relevant titles in the supplied catalog cohort. Unjudged
+titles are not negatives, and excluded titles (for example already tracked or
+hidden) cannot be supplied as judgments in either mode.
+
+In catalog mode, `catalogCoverage` separates zero eligible positive features,
+other reviewed features but no filter evidence, and eligibility for regular
+and unfamiliar ranking. Per-case sorted IDs identify the relevant titles
+blocked by the two evidence gates for review. The existing `judgmentCoverage`
+continues to describe just candidates passing the filter and evidence gates.
+Both reports count title-and-case pairs in aggregates. A relevant candidate
+missing a matching review is a coverage gap, not necessarily a ranking defect.
+
+### Independently judged catalog-gap probe
+
+```sh
+go run ./cmd/evaluate-discovery -k 5   < cmd/evaluate-discovery/testdata/publisher-catalog-gaps.json
+```
+
+This frozen nine-edition preview cohort has two separate editorial intents.
+**Dominant from the start** requires a central protagonist already shown to
+outclass ordinary challenges, without relying on a later transformation.
+**Substantial dungeon arc** requires party-style expedition in a dungeon
+across a material arc, not a passing scene or a generic fantasy premise.
+Judgments use the linked producer or licensee sources, not the catalog labels
+or ranked output. Existing app features are supplied separately and never
+changed by the fixture. The sample is deliberately selected, not viewer
+feedback or representative ranking accuracy.
+
+| Exact work | Independently judged intent | Reference |
+| --- | --- | --- |
+| One-Punch Man (2015) | Dominant from the start | [Producer's first-season first disc](https://onepunchman-anime.net/goods/bd/bd_1.php) presents Saitama's overwhelming strength as an existing trait. |
+| One-Punch Man Season 2 (2019) | Dominant from the start | The [second-season announcement](https://onepunchman-anime.net/news/archives/1525) identifies that same starting ability for the continuation; this is a separate edition, not a copied first-season tag. |
+| Mashle: Magic and Muscles (2023) | Dominant from the start | The [licensee's season-one coverage](https://www.crunchyroll.com/id/news/features/2023/5/23/what-makes-mashle-magic-and-muscles-so-magical) describes exceptional physical ability overcoming magical tasks from the outset. |
+| Mob Psycho 100 (2016) | Dominant from the start | The [licensed first-season Blu-ray](https://store.crunchyroll.com/products/mob-psycho-100-season-1-classics-bluray-704400103926.html) describes the lead's existing psychic power as central to the original television run. |
+| Little Witch Academia (2017 TV) | Not dominant from the start | The [producer's episode 3](https://littlewitchacademia.jp/tv1st/story/03.html) describes an inexperienced lead who cannot perform basic magic. The narrower negative is not a judgment about later abilities. |
+| Wistoria: Wand and Sword (2024) | Substantial dungeon arc | The licensee's [episode 10](https://www.crunchyroll.com/watch/G4VUWKX2G/our-dream) and [episode 11](https://www.crunchyroll.com/watch/G4VUQ597N/) describe the same party expedition through successive dungeon floors. |
+| Is It Wrong to Try to Pick Up Girls in a Dungeon? (2015) | Substantial dungeon arc | The producer's [premise](https://danmachi.com/danmachi/story/introduction.html) and [first episode](https://danmachi.com/danmachi/story/episode1.html) place the recurring adventure in the underground labyrinth. |
+| Delicious in Dungeon (2024) | Substantial dungeon arc | The [licensee's official release guide](https://www.netflix.com/tudum/articles/delicious-in-dungeon-release-date-news) describes a party's descent as the main expedition. |
+| Frieren: Beyond Journey's End (2023 first season) | Substantial dungeon arc | The [producer's second-exam arc](https://frieren-anime.jp/news/2134/) and [episode 25](https://frieren-anime.jp/story/1st/ep25/) locate the group trial in a dungeon across multiple episodes. |
+
+All other candidate/intent pairs stay unjudged. The [fixture](../cmd/evaluate-discovery/testdata/publisher-catalog-gaps.json)
+has no user accounts, saved titles, real viewing or feedback. It uses no LLM
+and imports no observations. In the current preview, the relevant titles
+eligible for filtered Discovery at `k=5` were **1 of 4** for a dominant
+protagonist and **3 of 4** for a substantial dungeon arc. In the first case,
+two relevant editions have no reviewed feature, and Mashle has reviewed
+school evidence but no reviewed dominant-protagonist feature. In the second,
+Frieren has no reviewed feature for the ranker to use. Eligible-only scoring
+on the same returned positives would show both cases as **100% recall**.
+These gaps identify candidates to review independently, not tags to copy from
+evaluation into the ranking input.
+
+With PostgreSQL 17 tools on PATH, `LOCAL_PREVIEW_INTEGRATION=1 go test -count=1
+./cmd/local-preview -run '^TestFreshPreviewDiscoveryPublishedEvidenceGaps$'`
+checks the exact nine edition mappings, projects their current reviewed
+features under the restricted runtime, and verifies membership in the actual
+filtered Discovery API under a synthetic verified account. It re-scores those
+current features against the frozen judgments without rewriting the baseline.
+
 ## Discovery
 
 GET /api/v1/recommendations/discovery returns untracked, unhidden titles for the verified caller. It works before any preferences or ratings are available. Titles are ordered by the number of distinct positive features supported by their latest eligible curated observations, with canonical ID as a stable tie-breaker. Evidence counts describe catalog coverage. The endpoint defaults to 20 titles and accepts limits from 1 to 50. Hiding or restoring a title affects its eligibility in both Personal Match and Discovery.

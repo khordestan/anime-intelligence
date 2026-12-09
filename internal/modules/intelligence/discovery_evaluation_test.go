@@ -63,3 +63,77 @@ func TestEvaluateDiscoveryComparesKnownCoverageWithUnfamiliarEvidence(t *testing
 		t.Fatal("accepted judgment for an excluded title")
 	}
 }
+
+func TestDiscoveryCatalogJudgmentsIncludeTitlesThatCannotBeRetrieved(t *testing.T) {
+	suite := DiscoveryEvaluationSuite{Version: 1, CatalogJudgmentScope: "catalog", Cases: []DiscoveryEvaluationCase{{
+		ID: "evidence-gates", Feature: "action", KnownFeatures: []string{"action"},
+		Candidates: []DiscoveryCandidate{
+			{ID: "available", Features: []string{"action", "novelty"}},
+			{ID: "familiar", Features: []string{"action"}},
+			{ID: "missing-filter", Features: []string{"magic"}},
+			{ID: "unreviewed"},
+			{ID: "negative-unreviewed"},
+			{ID: "saved", Features: []string{"action"}, Excluded: true},
+		},
+		Relevant:   []string{"available", "familiar", "missing-filter", "unreviewed"},
+		Irrelevant: []string{"negative-unreviewed"},
+	}}}
+	report, err := EvaluateDiscovery(suite, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := report.Cases[0]
+	if got.Coverage.Recall != 0.5 || got.Unfamiliar.Recall != 0.25 || got.JudgmentCoverage.Eligible != 2 ||
+		got.JudgmentCoverage.Relevant != 2 || got.JudgmentCoverage.Irrelevant != 0 {
+		t.Fatalf("catalog judgment denominator did not preserve the evidence gates: %+v", got)
+	}
+	want := DiscoveryCatalogCoverage{
+		Candidates: 5, WithoutEvidence: 2, Relevant: 4, Irrelevant: 1,
+		RelevantWithoutEvidence: 1, RelevantWithoutFilterEvidence: 1,
+		RelevantCoverageEligible: 2, RelevantUnfamiliarEligible: 1,
+	}
+	if got.CatalogCoverage == nil || *got.CatalogCoverage != want || report.CatalogCoverage == nil || *report.CatalogCoverage != want {
+		t.Fatalf("catalog counts do not identify where evidence was lost: %+v", got.CatalogCoverage)
+	}
+
+	withoutKnown := suite.Cases[0]
+	withoutKnown.ID = "empty-library"
+	withoutKnown.KnownFeatures = nil
+	suite.Cases = append(suite.Cases, withoutKnown)
+	report, err = EvaluateDiscovery(suite, 5)
+	if err != nil || report.CatalogCoverage == nil {
+		t.Fatalf("catalog cohorts failed: %v", err)
+	}
+	with, without := report.ByLibraryEvidence["withKnownFeatures"], report.ByLibraryEvidence["withoutKnownFeatures"]
+	if with.CatalogCoverage == nil || without.CatalogCoverage == nil ||
+		with.CatalogCoverage.RelevantUnfamiliarEligible != 1 || without.CatalogCoverage.RelevantUnfamiliarEligible != 2 ||
+		report.CatalogCoverage.Candidates != 10 || report.CatalogCoverage.Relevant != 8 {
+		t.Fatal("catalog coverage did not aggregate independent library-evidence cohorts")
+	}
+	suite.Cases = suite.Cases[:1]
+
+	suite.Cases[0].Relevant = []string{"unreviewed", "missing-filter"}
+	report, err = EvaluateDiscovery(suite, 5)
+	if err != nil || report.Coverage.Recall != 0 || report.Unfamiliar.Recall != 0 || report.Coverage.NDCG != 0 {
+		t.Fatalf("all-missing positive labels should produce zero recall, not an error: %+v; %v", report, err)
+	}
+
+	suite.Cases[0].Relevant = []string{"saved"}
+	if _, err := EvaluateDiscovery(suite, 5); err == nil {
+		t.Fatal("an excluded title entered the catalog judgment scope")
+	}
+	suite.Cases[0].Relevant = []string{"outside-catalog"}
+	if _, err := EvaluateDiscovery(suite, 5); err == nil {
+		t.Fatal("an unknown title entered the catalog judgment scope")
+	}
+	suite.Cases[0].Relevant = []string{"missing-filter"}
+	suite.CatalogJudgmentScope = ""
+	if _, err := EvaluateDiscovery(suite, 5); err == nil {
+		t.Fatal("catalog labels were accepted without explicitly opting in")
+	}
+	suite.Cases[0].Relevant = []string{"available"}
+	suite.CatalogJudgmentScope = "unknown"
+	if _, err := EvaluateDiscovery(suite, 5); err == nil {
+		t.Fatal("an invalid scope was accepted")
+	}
+}
