@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "provider": "offline-preview-reviewed-tv",
+  "observedAt": "2026-12-09T01:10:00Z",
+  "titles": [
+    {
+      "externalId": "C10296",
+      "title": "Naruto",
+      "nativeTitle": "NARUTO",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2002,
+      "episodeCount": 220
+    },
+    {
+      "externalId": "C10997",
+      "title": "Bleach",
+      "nativeTitle": "BLEACH",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2004,
+      "episodeCount": 366
+    },
+    {
+      "externalId": "C12499",
+      "title": "Code Geass: Lelouch of the Rebellion",
+      "nativeTitle": "コードギアス 反逆のルルーシュ",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2006,
+      "episodeCount": 25
+    },
+    {
+      "externalId": "C15838",
+      "title": "Mob Psycho 100",
+      "nativeTitle": "モブサイコ100",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2016,
+      "episodeCount": 12
+    },
+    {
+      "externalId": "C12663",
+      "title": "Cowboy Bebop",
+      "nativeTitle": "カウボーイビバップ",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 1998,
+      "episodeCount": 26
+    },
+    {
+      "externalId": "C8806",
+      "title": "Sailor Moon",
+      "nativeTitle": "美少女戦士セーラームーン",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 1992,
+      "episodeCount": 46
+    },
+    {
+      "externalId": "C9249",
+      "title": "Neon Genesis Evangelion",
+      "nativeTitle": "新世紀エヴァンゲリオン",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 1995,
+      "episodeCount": 26
+    }
+  ]
+}

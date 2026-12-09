@@ -39,6 +39,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
+	if err := seedReviewedTV(ctx, admin, now); err != nil {
+		return err
+	}
+
 	if _, err = admin.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
 		VALUES($1,'Offline synthetic local preview',true,'https://example.test/local-preview')`, demoProvider); err != nil {
 		return errors.New("could not prepare the fictional release fixture")
