@@ -43,7 +43,7 @@ func cleanEnv(dir, apiAddr string) []string {
 	return env
 }
 
-func prepareDashboard(ctx context.Context, dir string, env []string) (string, error) {
+func prepareDashboard(ctx context.Context, dir string, env []string, options npmInstall) (string, error) {
 	web := filepath.Join(dir, "web")
 	if err := os.Mkdir(web, 0700); err != nil {
 		return "", err
@@ -88,7 +88,7 @@ func prepareDashboard(ctx context.Context, dir string, env []string) (string, er
 	}
 	installCtx, cancelInstall := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancelInstall()
-	install := exec.CommandContext(installCtx, "npm", "ci", "--no-audit", "--no-fund", "--fetch-retries=1", "--fetch-timeout=30000")
+	install := exec.CommandContext(installCtx, "npm", options.args()...)
 	install.Dir, install.Env = web, slices.Clone(env)
 	// Allow an ordinary package proxy or organization CA for npm only. The
 	// runtime, database and frontend build still receive the clean environment.
@@ -99,6 +99,9 @@ func prepareDashboard(ctx context.Context, dir string, env []string) (string, er
 	}
 	install.Stdout, install.Stderr = os.Stdout, os.Stderr
 	if err := install.Run(); err != nil {
+		if options.offline {
+			return "", errors.New("could not install from the npm cache; retry without -npm-offline to fill it")
+		}
 		return "", errors.New("could not install the pinned dashboard dependencies")
 	}
 

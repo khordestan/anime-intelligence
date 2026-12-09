@@ -52,7 +52,7 @@ func TestPreviewChildEnvironmentDoesNotCarryServiceConfiguration(t *testing.T) {
 
 func TestPreviewRejectsInvalidPortsBeforeStarting(t *testing.T) {
 	for _, ports := range [][2]int{{0, 3000}, {8080, 65536}, {3000, 3000}, {80, 3000}} {
-		if err := run(context.Background(), strings.NewReader(""), io.Discard, "", ports[0], ports[1], false); err == nil ||
+		if err := run(context.Background(), strings.NewReader(""), io.Discard, "", ports[0], ports[1], false, npmInstall{}); err == nil ||
 			!strings.Contains(err.Error(), "two different local preview ports") {
 			t.Fatalf("ports %v returned %v", ports, err)
 		}
@@ -70,6 +70,21 @@ func TestLocalPreviewCanRetrySameRehearsalPathAfterDashboardPreparationFails(t *
 		}
 	}
 	t.Setenv("PATH", tools)
+	apiPort, dashboardPort := unusedPreviewPorts(t)
+	statePath := filepath.Join(t.TempDir(), "preview")
+	for attempt := range 2 {
+		err := run(context.Background(), strings.NewReader(""), io.Discard, statePath, apiPort, dashboardPort, false, npmInstall{})
+		if err == nil || !strings.Contains(err.Error(), "could not install the pinned dashboard dependencies") {
+			t.Fatalf("attempt %d did not reach dashboard preparation: %v", attempt+1, err)
+		}
+		if _, err := os.Lstat(statePath); !os.IsNotExist(err) {
+			t.Fatalf("failed dashboard preparation left the retained path behind: %v", err)
+		}
+	}
+}
+
+func unusedPreviewPorts(t *testing.T) (int, int) {
+	t.Helper()
 	var reservations []*net.TCPListener
 	for range 2 {
 		listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -85,14 +100,5 @@ func TestLocalPreviewCanRetrySameRehearsalPathAfterDashboardPreparationFails(t *
 			t.Fatal(err)
 		}
 	}
-	statePath := filepath.Join(t.TempDir(), "preview")
-	for attempt := range 2 {
-		err := run(context.Background(), strings.NewReader(""), io.Discard, statePath, apiPort, dashboardPort, false)
-		if err == nil || !strings.Contains(err.Error(), "could not install the pinned dashboard dependencies") {
-			t.Fatalf("attempt %d did not reach dashboard preparation: %v", attempt+1, err)
-		}
-		if _, err := os.Lstat(statePath); !os.IsNotExist(err) {
-			t.Fatalf("failed dashboard preparation left the retained path behind: %v", err)
-		}
-	}
+	return apiPort, dashboardPort
 }

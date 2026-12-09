@@ -46,18 +46,20 @@ func main() {
 	apiPort := flag.Int("api-port", defaultAPIPort, "Local API TCP port (loopback only)")
 	dashboardPort := flag.Int("dashboard-port", defaultDashboardPort, "Local dashboard TCP port (loopback only)")
 	addReviewedTitan := flag.Bool("add-reviewed-titan", false, "Add the three reviewed Attack on Titan seasons to a retained synthetic rehearsal")
+	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
+	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	if err := run(ctx, os.Stdin, os.Stdout, *stateDir, *apiPort, *dashboardPort, *addReviewedTitan); err != nil && ctx.Err() == nil {
+	if err := run(ctx, os.Stdin, os.Stdout, *stateDir, *apiPort, *dashboardPort, *addReviewedTitan, npmInstall{cache: *npmCache, offline: *npmOffline}); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int, addReviewedTitan bool) error {
+func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int, addReviewedTitan bool, npmOpts npmInstall) error {
 	if addReviewedTitan && stateDir == "" {
 		return errors.New("-add-reviewed-titan requires -rehearsal-state")
 	}
@@ -73,6 +75,10 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 		if _, err := executable(name); err != nil {
 			return err
 		}
+	}
+	npmOpts, err := npmOpts.resolve(stateDir)
+	if err != nil {
+		return err
 	}
 	apiListener, err := net.Listen("tcp4", apiAddr)
 	if err != nil {
@@ -91,7 +97,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 	defer os.RemoveAll(dir)
 	env := cleanEnv(dir, apiAddr)
 	fmt.Fprintln(output, "Preparing the local dashboard (installs the pinned npm dependencies)…")
-	web, err := prepareDashboard(ctx, dir, env)
+	web, err := prepareDashboard(ctx, dir, env, npmOpts)
 	if err != nil {
 		return err
 	}
