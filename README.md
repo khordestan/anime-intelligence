@@ -133,7 +133,8 @@ go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
 This one-time update adds only missing, reviewed catalog records and their
 17 historical dates. It keeps existing accounts, watch progress, ratings,
 notes and follows. If one exact source is already present, it checks that
-source without rewriting it and adds only the other. It refuses conflicting
+source without rewriting it and adds only the other. The original Black Clover
+rehearsal IDs are kept when that exact older source is present. It refuses conflicting
 or partly matching catalogs without applying any of the update. A repeat on
 the complete catalog makes no changes. Dates are not release availability,
 and no schedules, reminders or live alerts are added. Fresh previews already

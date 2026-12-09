@@ -1,10 +1,11 @@
 // Run each phase against the same isolated retained synthetic state.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
-const [state, phase, webPort = "3000", apiPort = "8080"] = process.argv.slice(2);
+const [state, phase, webPort = "3000", apiPort = "8080", legacy = "no"] = process.argv.slice(2);
 assert.ok(["old", "unchanged", "added", "replayed"].includes(phase));
+assert.ok(["yes", "no"].includes(legacy));
 const loopback = port => {
   assert.match(port, /^\d{1,5}$/);
   return "http://127.0.0.1:" + port;
@@ -34,7 +35,8 @@ try {
       assert.equal(result.status(), 200, path);
       return result.json();
     };
-    const [tracked] = (await get("/anime?q=Solo%20Leveling")).items.filter(row => row.title === "Solo Leveling");
+    const trackedTitle = legacy === "yes" ? "Black Clover" : "Solo Leveling";
+    const [tracked] = (await get("/anime?q=" + encodeURIComponent(trackedTitle))).items.filter(row => row.title === trackedTitle);
     assert.ok(tracked);
     if (phase === "old") {
       await page.getByRole("button", { name: "Import watch list", exact: true }).click();
@@ -52,7 +54,17 @@ try {
     if (i === 0) {
       const frieren = await get("/anime?q=Frieren&limit=100");
       const clover = await get("/anime?q=Black%20Clover&limit=100");
-      assert.deepEqual([frieren.items.length, clover.items.length], added ? [3,2] : [0,0]);
+      assert.deepEqual([frieren.items.length, clover.items.length], added ? [3,2] : [0, legacy === "yes" ? 2 : 0]);
+      if (legacy === "yes") {
+        const ids = clover.items.map(x => x.id).sort();
+        for (const id of ids) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4/);
+        const snapshot = state + "/synthetic-original-clover-ids.json";
+        if (phase === "old") {
+          await writeFile(snapshot, JSON.stringify(ids), {mode: 0o600, flag: "wx"});
+        } else {
+          assert.deepEqual(ids, JSON.parse(await readFile(snapshot, "utf8")));
+        }
+      }
       const search = page.getByPlaceholder("Search starter catalog…");
       await search.fill("Frieren");
       const secondSeason = page.getByRole("button", { name: "View catalog details Frieren: Beyond Journey's End Season 2", exact: true });

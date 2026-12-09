@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
@@ -253,5 +254,69 @@ func TestRetainedBroadcastCatalogCanAddOnlyMissingSource(t *testing.T) {
 	if err := admin.QueryRow(ctx, `SELECT s.observed_at FROM data_sources d JOIN catalog_sync_state s
   ON s.source_id=d.id WHERE d.provider_key=$1`, blackCloverProvider).Scan(&at); err != nil || !at.Equal(before) {
 		t.Fatal("existing exact source was rewritten", err)
+	}
+}
+
+func TestRetainedBroadcastCatalogKeepsLegacyBlackCloverIDs(t *testing.T) {
+	if os.Getenv("LOCAL_PREVIEW_INTEGRATION") != "1" {
+		t.Skip("set LOCAL_PREVIEW_INTEGRATION=1 with disposable PostgreSQL 17 tools")
+	}
+	t.Chdir("../..")
+	ctx := context.Background()
+	dir := t.TempDir()
+	state, err := openRehearsal(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.close()
+	admin, curator, db, stop, err := startDatabase(ctx, dir, cleanEnv(dir, "127.0.0.1:8080"), state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	defer admin.Close(ctx)
+	defer curator.Close(ctx)
+	defer db.Close()
+	before := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Minute)
+	// Match the first released Black Clover importer: source registered,
+	// no prebound titles, so PostgreSQL assigns legacy v4 UUIDs.
+	if _, err := admin.Exec(ctx, "INSERT INTO data_sources(provider_key,display_name,enabled,policy_url) VALUES($1,$2,true,$3)",
+		blackCloverProvider, blackCloverName, blackCloverReview); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := catalogsync.Import(ctx, admin, blackCloverBundle(before), before); err != nil {
+		t.Fatal(err)
+	}
+	var oldID string
+	if err := admin.QueryRow(ctx, "SELECT anime_id::text FROM anime_external_ids WHERE provider=$1 AND external_id='original-tv-2017'",
+		blackCloverProvider).Scan(&oldID); err != nil || oldID[14] != '4' {
+		t.Fatalf("missing legacy ID: %v", err)
+	}
+	if err := createSyntheticAccount(ctx, db, previewEmail, state.keys.First); err != nil {
+		t.Fatal(err)
+	}
+	login, err := db.Login(ctx, previewEmail, state.keys.First)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := db.Repository(login.Token)
+	entry, err := repo.Add(ctx, oldID, "WATCHING", 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added, err := addPreviewBroadcastCatalog(ctx, admin, time.Now().UTC()); added != 3 || err != nil {
+		t.Fatalf("existing exact legacy source refused: %d %v", added, err)
+	}
+	if added, err := addPreviewBroadcastCatalog(ctx, admin, time.Now().UTC()); added != 0 || err != nil {
+		t.Fatalf("legacy replay should be read-only: %d %v", added, err)
+	}
+	rows, err := repo.Library(ctx)
+	if err != nil || len(rows) != 1 || !reflect.DeepEqual(rows[0], entry) {
+		t.Fatalf("legacy track state changed: %v", err)
+	}
+	var at time.Time
+	if err := admin.QueryRow(ctx, `SELECT s.observed_at FROM data_sources d JOIN catalog_sync_state s
+  ON s.source_id=d.id WHERE d.provider_key=$1`, blackCloverProvider).Scan(&at); err != nil || !at.Equal(before) {
+		t.Fatal("legacy source was rewritten", err)
 	}
 }
