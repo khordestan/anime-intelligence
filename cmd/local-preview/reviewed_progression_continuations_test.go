@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -113,8 +115,18 @@ func TestFreshPreviewContinuationsRespectExactAnchorsAndStyles(t *testing.T) {
 		if d.Provider != progressionContinuationsProvider || d.SeasonNumber != edition.season || d.Anime.ID != id ||
 			d.Anime.Title != edition.title || d.Anime.ReleaseYear != edition.year || !d.Anime.EpisodeCountKnown ||
 			d.Anime.EpisodeCount != expectedContinuationTotal[edition.title] || len(d.Episodes) != 0 ||
-			len(d.ConfirmedEpisodeDates) != 0 || len(d.CuratedFeatures) != 0 || d.Anime.Synopsis != "" {
+			len(d.CuratedFeatures) != 0 || d.Anime.Synopsis != "" {
 			t.Fatalf("wrong continuation detail or inherited fact: %+v", d)
+		}
+		var wantDates []store.CatalogConfirmedEpisodeDate
+		if edition.key == "shangri-la-frontier-s2" {
+			wantDates = []store.CatalogConfirmedEpisodeDate{
+				{Number: 24, Date: "2025-03-23", Reference: "https://www.telasa.jp/videos/250193"},
+				{Number: 25, Date: "2025-03-30", Reference: "https://www.telasa.jp/videos/250726"},
+			}
+		}
+		if len(d.ConfirmedEpisodeDates) != len(wantDates) || (len(wantDates) > 0 && !reflect.DeepEqual(d.ConfirmedEpisodeDates, wantDates)) {
+			t.Fatalf("unexpected dates for %s: %+v", edition.key, d.ConfirmedEpisodeDates)
 		}
 		previous := ""
 		for _, rel := range d.Relations {
@@ -126,6 +138,61 @@ func TestFreshPreviewContinuationsRespectExactAnchorsAndStyles(t *testing.T) {
 			t.Fatalf("%s linked to %q instead of %q", edition.title, previous, ids[edition.prequel])
 		}
 		ids[edition.key] = id
+	}
+	id2 := ids["shangri-la-frontier-s2"]
+	id3 := previewTitleID(progressionContinuationsProvider, "shangri-la-frontier-s3").String()
+	var upcoming store.CatalogDetails
+	get("/api/v1/anime/"+id3+"/details", &upcoming)
+	if upcoming.SeasonNumber != 3 || upcoming.Anime.Status != "ANNOUNCED" || upcoming.Anime.EpisodeCountKnown ||
+		len(upcoming.Episodes)+len(upcoming.ConfirmedEpisodeDates) != 0 || len(upcoming.Relations) != 1 ||
+		upcoming.Relations[0].Type != "PREQUEL" || upcoming.Relations[0].AnimeID != id2 {
+		t.Fatalf("announcement scope: %+v", upcoming)
+	}
+	for _, tc := range []struct {
+		number     int
+		track, day string
+	}{
+		{24, "", "2025-03-23"}, {25, "", "2025-03-30"}, {49, "", ""}, {50, "", ""}, {25, "SUB", ""}, {24, "DUB", ""},
+	} {
+		titleIDs := []string{id2, id3}
+		body, err := json.Marshal(map[string]any{"animeIds": titleIDs, "topics": []string{"confirmedReleases"}, "releaseScope": map[string]any{"episodeNumber": tc.number, "track": tc.track}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/analysis/catalog", bytes.NewReader(body)))
+		var result struct {
+			Items []struct {
+				AnimeID  string
+				Evidence []struct {
+					ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate
+					EpisodeFacts          []json.RawMessage
+				}
+			}
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result.Items) != len(titleIDs) {
+			t.Fatalf("scope request: %d %s", w.Code, w.Body)
+		}
+		for i, item := range result.Items {
+			if item.AnimeID != titleIDs[i] || len(item.Evidence) != 1 {
+				t.Fatalf("scope identity: %+v", item)
+			}
+			fact := item.Evidence[0]
+			if len(fact.EpisodeFacts) != 0 {
+				t.Fatal("unexpected timed confirmation")
+			}
+			dates := fact.ConfirmedEpisodeDates
+			if i == 0 && tc.day != "" {
+				if len(dates) != 1 || dates[0].Number != tc.number || dates[0].Date != tc.day {
+					t.Fatalf("missing scoped date: %+v", dates)
+				}
+			} else if len(dates) != 0 {
+				t.Fatalf("out-of-scope date: %+v", dates)
+			}
+		}
+	}
+	if added, err := addProgressionContinuations(ctx, admin, now.Add(time.Second)); err != nil || added {
+		t.Fatal("retained opt-in changed fresh data", err)
 	}
 	var graph store.Continuity
 	get("/api/v1/anime/"+ids["shield-hero-s1"]+"/continuity", &graph)

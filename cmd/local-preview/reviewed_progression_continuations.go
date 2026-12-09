@@ -43,22 +43,44 @@ func progressionContinuationSnapshot(now time.Time) feed.Snapshot {
 	return s
 }
 
+// Keep the original retained upgrade immutable. New rehearsals include two
+// reviewed broadcast days and a separate season-level announcement.
+func freshContinuationSnapshot(now time.Time) feed.Snapshot {
+	s := progressionContinuationSnapshot(now)
+	for i := range s.Titles {
+		if s.Titles[i].ExternalID == "shangri-la-frontier-s2" {
+			s.Titles[i].ConfirmedEpisodeDates = []feed.ConfirmedEpisodeDate{
+				{Number: 24, Date: "2025-03-23", Reference: "https://www.telasa.jp/videos/250193"},
+				{Number: 25, Date: "2025-03-30", Reference: "https://www.telasa.jp/videos/250726"},
+			}
+		}
+	}
+	s.Titles = append(s.Titles, feed.Title{ExternalID: "shangri-la-frontier-s3", Title: "Shangri-La Frontier Season 3",
+		MediaType: "TV", Status: "ANNOUNCED", SeasonNumber: 3, ReleaseYear: 2027,
+		Synopsis:  "The producer announced January 10, 2027 as the planned Japanese TV premiere.",
+		Relations: []feed.Relation{{ExternalID: "shangri-la-frontier-s2", Type: "PREQUEL"}},
+	})
+	return s
+}
+
 var errPreviewContinuations = errors.New("could not add the reviewed continuations: this rehearsal does not match expected catalog records")
 
 func seedProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	_, err := addProgressionContinuations(ctx, admin, now)
+	_, err := importProgressionContinuations(ctx, admin, freshContinuationSnapshot(now), 2, now)
 	return err
 }
 
-// The separate retained-rehearsal operation uses exactly the fresh-preview
-// dataset. Validate existing scope and commit only an add-only import.
+// Explicit upgrades of retained rehearsals still add only the original six titles.
 func addProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time.Time) (bool, error) {
+	return importProgressionContinuations(ctx, admin, progressionContinuationSnapshot(now), 0, now)
+}
+
+func importProgressionContinuations(ctx context.Context, admin *pgx.Conn, s feed.Snapshot, dateCount int, now time.Time) (bool, error) {
 	added := false
 	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(742019684)"); err != nil {
 			return err
 		}
-		s := progressionContinuationSnapshot(now)
 		anchors, err := continuationAnchors(ctx, tx)
 		if err != nil {
 			return err
@@ -69,7 +91,8 @@ func addProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time.
 			return err
 		}
 		if sourceExists {
-			if !progressionContinuationsPresent(ctx, tx, s, anchors) {
+			if !progressionContinuationsPresent(ctx, tx, s, anchors) &&
+				!progressionContinuationsPresent(ctx, tx, freshContinuationSnapshot(now), anchors) {
 				return errPreviewContinuations
 			}
 			return nil
@@ -104,7 +127,7 @@ func addProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time.
 		}
 		result, err := catalogsync.ImportInTransaction(ctx, tx, s, now)
 		if err != nil || result.Titles != len(s.Titles) || result.UnresolvedRelations != 0 ||
-			result.ConfirmedEpisodeDateRows != 0 || result.ScheduleRevisions != 0 ||
+			result.ConfirmedEpisodeDateRows != dateCount || result.ScheduleRevisions != 0 ||
 			result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 ||
 			!progressionContinuationsPresent(ctx, tx, s, anchors) {
 			return errPreviewContinuations
@@ -169,10 +192,10 @@ func progressionContinuationsPresent(ctx context.Context, tx pgx.Tx, s feed.Snap
 			JOIN catalog_metadata m ON m.anime_id=a.id AND m.source_id=d.id
 			JOIN anime_relations r ON r.source_id=d.id AND r.source_anime_id=a.id
 			WHERE i.provider=$1 AND i.external_id=$2 AND a.id=$3 AND a.canonical_title=$4
-			AND a.episode_count=$5 AND a.media_type='TV' AND a.release_year=$6 AND a.status='FINISHED'
+			AND a.episode_count IS NOT DISTINCT FROM $5 AND a.media_type='TV' AND a.release_year=$6 AND a.status=$10
 			AND b.payload=$7::jsonb AND m.payload=$7::jsonb AND r.target_anime_id=$8 AND r.relation_type=$9)`,
-			s.Provider, title.ExternalID, ids[title.ExternalID], title.Title, *title.EpisodeCount,
-			title.ReleaseYear, body, ids[edge.ExternalID], edge.Type).Scan(&good)
+			s.Provider, title.ExternalID, ids[title.ExternalID], title.Title, title.EpisodeCount,
+			title.ReleaseYear, body, ids[edge.ExternalID], edge.Type, title.Status).Scan(&good)
 		if err != nil || !good {
 			return false
 		}
