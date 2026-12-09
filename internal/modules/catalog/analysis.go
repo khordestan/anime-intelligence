@@ -443,11 +443,11 @@ func selectEnglishAnalysisFields(question string, releaseScoped bool) ([]string,
 	asksPastEpisodeDate := episodeContext && asksTime && (cameOut ||
 		strings.Contains(phrase, " was released ") || strings.Contains(phrase, " were released ") ||
 		strings.Contains(phrase, " was it released ") || strings.Contains(phrase, " were they released ") ||
-		tokens["did"] && (comeOut || tokens["air"] || tokens["release"]))
+		tokens["did"] && (comeOut || tokens["air"] || tokens["release"] || tokens["premiere"]))
 	explicitFuture := tokens["will"] || tokens["planned"] || tokens["scheduled"] || tokens["upcoming"]
 	asksFutureDate := asksTime && (explicitFuture && (comeOut || tokens["air"] || tokens["airing"] ||
-		tokens["release"] || tokens["released"]) ||
-		(tokens["does"] || tokens["is"]) && (comeOut || tokens["air"] || tokens["airing"]))
+		tokens["release"] || tokens["released"] || tokens["premiere"]) ||
+		(tokens["does"] || tokens["is"]) && (comeOut || tokens["air"] || tokens["airing"] || tokens["premiere"]))
 	asksPrice := tokens["price"] || tokens["pricing"] || (tokens["cost"] && tokens["rent"])
 	asksEpisodeOpinion := (tokens["best"] && tokens["ending"]) || strings.Contains(phrase, " most heartbreaking ")
 	if asksFormat {

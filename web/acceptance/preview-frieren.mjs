@@ -54,7 +54,7 @@ try {
   await expect(panel(3).getByRole("link", { name: "Premiere announcement source", exact: true }))
     .toHaveAttribute("href", "https://frieren-anime.jp/news/5417/");
   await panel(3).getByText("Ask about catalog facts", { exact: true }).click();
-  await panel(3).getByLabel("Question about this title", { exact: true }).fill("فصل سوم فریرن کی پخش می‌شه؟");
+  await panel(3).getByLabel("Question about this title", { exact: true }).fill("فصل سوم فریرن کی شروع می‌شه؟");
   const showPlan = panel(3).getByRole("button", { name: "Show evidence", exact: true });
   const upcoming = panel(3).getByRole("region", { name: "Catalog evidence", exact: true });
   await showPlan.click();

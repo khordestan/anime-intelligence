@@ -59,8 +59,8 @@ func TestFreshPreviewPremierePlansAreNotEpisodeEvidence(t *testing.T) {
 	for _, c := range []struct {
 		provider, key, period, reference, question string
 	}{
-		{frierenPreviewProvider, "frieren-s3", "2027-10", "https://frieren-anime.jp/news/5417/", "فصل سوم فریرن کی پخش می‌شه؟"},
-		{progressionContinuationsProvider, "shangri-la-frontier-s3", "2027-01-10", "https://anime.shangrilafrontier.com/onair/", "When will the third season of Shangri-La Frontier air?"},
+		{frierenPreviewProvider, "frieren-s3", "2027-10", "https://frieren-anime.jp/news/5417/", "فصل سوم فریرن کی شروع می‌شه؟"},
+		{progressionContinuationsProvider, "shangri-la-frontier-s3", "2027-01-10", "https://anime.shangrilafrontier.com/onair/", "When will the third season of Shangri-La Frontier premiere?"},
 		{doroProvider, "season-3", "", "", "When does Dorohedoro Season 3 come out?"},
 	} {
 		id := previewTitleID(c.provider, c.key).String()
