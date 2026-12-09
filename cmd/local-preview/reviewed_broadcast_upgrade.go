@@ -69,12 +69,19 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 				added += len(b.snapshot.Titles)
 			}
 			if err := checkReviewedPreviewBatch(ctx, tx, b); err != nil {
-				if !present || b.snapshot.Provider != blackCloverProvider {
+				if !present {
 					return err
 				}
-				// Do not rewrite an intact earlier pack. Accept only the
-				// entire original source and both exact installment payloads.
-				previous := reviewedPreviewBatch{blackCloverOriginalBundle(now), blackCloverName, blackCloverReview, 2}
+				// Validate an intact earlier revision without rewriting it.
+				var previous reviewedPreviewBatch
+				switch b.snapshot.Provider {
+				case blackCloverProvider:
+					previous = reviewedPreviewBatch{blackCloverOriginalBundle(now), blackCloverName, blackCloverReview, 2}
+				case frierenPreviewProvider:
+					previous = reviewedPreviewBatch{frierenOriginalSnapshot(now), frierenPreviewName, frierenPreviewReview, 15}
+				default:
+					return err
+				}
 				if err := checkReviewedPreviewBatch(ctx, tx, previous); err != nil {
 					return err
 				}

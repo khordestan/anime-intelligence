@@ -6,6 +6,7 @@ import CatalogAnalysis from "./catalog-analysis";
 import CatalogContinuity from "./catalog-continuity";
 import CharacterCredits, { CreditList, type Credit } from "./catalog-credits";
 import ProviderCredit from "./provider-credit";
+import PremierePlanEvidence, { type PremierePlan } from "./premiere-plan-evidence";
 import ScheduleHistory from "./schedule-history";
 import StyleEvidenceLink, { type ReviewedFeature } from "./style-evidence-link";
 
@@ -21,6 +22,7 @@ type Details = {
   anime: { id: string; title: string; mediaType?: string; nativeTitle?: string; synopsis?: string; season?: string; releaseYear?: number; episodeCount?: number; episodeCountKnown: boolean };
   provider?: string; observedAt?: string; genres: string[]; tags: string[]; themes?: string[]; demographics?: string[]; studios: string[]; synonyms: string[];
   relations: { animeId: string; type: string; title?: string; mediaType?: string; status?: string }[];
+  premierePlan?: PremierePlan;
   confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[];
   episodes: { provider?: string; number: number; track: string; scheduledAt?: string; releasedAt?: string; revision: number }[];
 };
@@ -84,6 +86,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
               Season {details.seasonNumber}{details.partNumber !== undefined && " · Part " + details.partNumber}
             </p>
           )}
+          {details.premierePlan && <PremierePlanEvidence plan={details.premierePlan} />}
           <p className="text-xs">Genres: {details.genres.join(", ") || "Not available"}</p>
           <p className="text-xs">Demographics: {details.demographics?.join(", ") || "Not available"}</p>
           <p className="text-xs">Studios: {details.studios.join(", ") || "Not available"}</p>

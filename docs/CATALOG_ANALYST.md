@@ -38,7 +38,7 @@ Apply migration 000025 and refresh the restricted runtime grants before upgrade.
 
 When both returned evidence lists contain the same genre or studio label, the comparison includes that value in `sharedEvidence`. Matching ignores case and keeps the first title's spelling. The dashboard shows these shared values above the title evidence and its sources. A missing shared value may reflect unknown or truncated evidence.
 
-Release evidence lists up to 20 of the latest confirmed observations at or before the response time, with attribution per episode and track. Upcoming schedules show up to 20 future predictions, soonest first. They are labelled unconfirmed. Both use the latest catalog revision per episode and track.
+Release evidence lists up to 20 of the latest confirmed observations at or before the response time, with attribution per episode and track. Upcoming schedules show up to 20 future predictions, soonest first. They are labelled unconfirmed. Both use the latest catalog revision per episode and track. An announced title can also have a cited premiere plan at month or day precision. Details show the recorded plan separately from episodes; unscoped upcoming evidence shows it only until its recorded month or day passes. It is not shown for a selected episode or track, never confirms release, and creates no episode or notification.
 
 Continuity evidence includes up to 20 direct prequel or sequel links and their recorded source labels. A limited result can reflect the evidence cap or the catalog graph cap. Link direction describes the recorded relationship and does not suggest a viewing order.
 

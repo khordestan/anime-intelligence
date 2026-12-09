@@ -2048,6 +2048,12 @@ components:
                 type: array
                 maxItems: 20
                 items: { type: string }
+    CatalogPremierePlan:
+      type: object
+      required: [period, reference]
+      properties:
+        period: { type: string, pattern: '^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$', description: 'A published civil month or day, at the exact announced precision. Never a release timestamp.' }
+        reference: { type: string, format: uri, description: Public HTTPS announcement citation. }
     CatalogAnalysisFact:
       type: object
       description: A fact may provide scalar values or typed evidence. A fact with no entries represents an unknown value.
@@ -2091,6 +2097,9 @@ components:
           properties:
             seasonNumber: { type: integer, minimum: 1, maximum: 2147483647 }
             partNumber: { type: integer, minimum: 1, maximum: 2147483647 }
+        premierePlan:
+          description: A not-yet-past title-level plan in unscoped upcoming evidence only. Not a numbered episode, track or availability.
+          $ref: '#/components/schemas/CatalogPremierePlan'
         confirmedEpisodeDates:
           type: array
           description: Confirmed calendar dates with unknown release time and track, available only when no track is requested.
@@ -2188,6 +2197,9 @@ components:
               title: { type: string }
               mediaType: { type: string }
               status: { type: string }
+        premierePlan:
+          description: The recorded title-level plan when the exact title is announced. Not an episode schedule or confirmation.
+          $ref: '#/components/schemas/CatalogPremierePlan'
         confirmedEpisodeDates:
           type: array
           description: Primary calendar dates and eligible, explicitly accepted secondary dates for missing episodes. Release time, track and territory are unknown.

@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 )
 
 // CatalogDetails contains public catalog facts only, never account progress.
@@ -26,6 +28,7 @@ type CatalogDetails struct {
 	Studios                  []string                      `json:"studios"`
 	Relations                []CatalogRelation             `json:"relations"`
 	ConfirmedEpisodeDates    []CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
+	PremierePlan             *premiere.Plan                `json:"premierePlan,omitempty"`
 	Episodes                 []CatalogEpisode              `json:"episodes"`
 }
 type CatalogFieldSource struct {

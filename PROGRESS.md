@@ -51,7 +51,7 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
 
 - **Preview Frieren seasons.** Three distinct [reviewed television records](docs/evidence/preview-frieren/README.md)
   keep the 28- and 10-episode seasons separate. The October 2027 plan for the
-  third season is an announcement, not a counted episode, schedule or alert. An
+  third season is displayed with its source at month precision, separate from the day-precision Shangri-La Frontier plan. Neither creates an episode, schedule or alert, and Dorohedoro Season 3 stays undated. An
   [opt-in retained update](README.md#disposable-postgresql-preview) adds these
   three and two reviewed Black Clover records without resetting synthetic
   watch history. It verifies already installed sources and rolls back both

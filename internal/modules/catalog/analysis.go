@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -27,6 +28,7 @@ type catalogAnalysisFact struct {
 	EpisodeFacts             []analysisEpisodeFact               `json:"episodeFacts,omitempty"`
 	ContinuityFacts          []analysisContinuityFact            `json:"continuityFacts,omitempty"`
 	StaffCredits             []store.CatalogCredit               `json:"staffCredits,omitempty"`
+	PremierePlan             *premiere.Plan                      `json:"premierePlan,omitempty"`
 	Installment              *analysisInstallment                `json:"installment,omitempty"`
 	CuratedFeatures          []store.CuratedCatalogFeature       `json:"curatedFeatures,omitempty"`
 	RequestedCuratedFeatures []requestedCuratedFeature           `json:"requestedCuratedFeatures,omitempty"`
@@ -605,6 +607,10 @@ func projectAnalysisFact(details store.CatalogDetails, field string, asOf time.T
 		return fact
 	case "confirmedReleases", "upcomingSchedule":
 		fact.EpisodeFacts, fact.Truncated = analysisEpisodeFacts(details.Episodes, field == "confirmedReleases", asOf, scope)
+		if field == "upcomingSchedule" && !scope.active() && details.PremierePlan.ValidFor(details.Anime.Status, details.Anime.ReleaseYear) &&
+			details.PremierePlan.NotPassed(asOf) {
+			fact.PremierePlan = details.PremierePlan
+		}
 		if field == "confirmedReleases" && scope.Track == "" {
 			var datesTruncated bool
 			fact.ConfirmedEpisodeDates, datesTruncated = analysisEpisodeDates(details.ConfirmedEpisodeDates, asOf, scope.EpisodeNumber)
