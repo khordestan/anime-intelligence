@@ -49,6 +49,14 @@ go run ./cmd/local-preview
 
 Open the loopback dashboard URL and use the disposable preview sign-in printed in the terminal. The command starts a fresh private PostgreSQL database, installs the pinned dashboard dependencies in a temporary directory, and loads the small built-in catalog plus five reviewed style samples and [seven classic TV titles with independently checked episode totals](docs/evidence/preview-tv/README.md). It does not read an existing database or dotenv file, start a worker, connect to a catalog provider, send email, or expose a public service. Use test data only. Ctrl-C stops the processes and deletes the temporary database; the preview is not persistent.
 
+To rehearse a restart **with synthetic data only**, explicitly choose a new state directory outside the checkout, under an existing private parent:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
+```
+
+Open the dashboard and use either of the two test accounts listed in that directory's private `synthetic-accounts.txt` file. Stop with Ctrl-C and rerun the same command to keep and verify each account's separate progress. State and credentials are local and must not be shared. This mode never adopts an unrelated or partially initialized database. After an interrupted first start, use a different new directory; after an unclean stop, only clear the empty `.active` directory if you have verified that the old rehearsal and PostgreSQL have stopped. Without the flag, the preview still discards its state. This is not a persistent beta for real accounts or a live source.
+
 For the alert walkthrough, add **Local Preview: Sample Season 1** to My Library, then choose **Manage release alerts** and follow it with **SUB** and **All linked seasons**. Type `release` in the preview terminal, then choose **Refresh alerts** in the dashboard. The fictional Season 2 episode is confirmed only in this disposable database and can notify only an eligible follow. Running `release` again does not create a duplicate. This is a local rehearsal, not a live availability feed or a public beta.
 
 ### Single-user development

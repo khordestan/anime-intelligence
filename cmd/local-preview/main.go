@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,11 +23,13 @@ import (
 
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
+	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 )
 
 const apiAddr = "127.0.0.1:8080"
 const webAddr = "127.0.0.1:3000"
 const previewEmail = "preview@example.test"
+const secondEmail = "preview-second@example.test"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -39,13 +42,19 @@ func main() {
 			_ = os.Unsetenv(key)
 		}
 	}
-	if err := run(ctx, os.Stdin, os.Stdout); err != nil && ctx.Err() == nil {
+	stateDir := flag.String("rehearsal-state", "", "Retain only synthetic rehearsal data in this private directory (optional)")
+	flag.Parse()
+	if flag.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
+		os.Exit(2)
+	}
+	if err := run(ctx, os.Stdin, os.Stdout, *stateDir); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, input io.Reader, output io.Writer) error {
+func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string) error {
 	if _, err := os.Stat("deployments/runtime-role.sql"); err != nil {
 		return errors.New("run local-preview from the repository root")
 	}
@@ -69,6 +78,11 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 		return errors.New("could not create disposable workspace")
 	}
 	defer os.RemoveAll(dir)
+	state, err := openRehearsal(dir, stateDir)
+	if err != nil {
+		return err
+	}
+	defer state.close()
 	env := cleanEnv(dir)
 	fmt.Fprintln(output, "Preparing the local dashboard (installs the pinned npm dependencies)…")
 	web, err := prepareDashboard(ctx, dir, env)
@@ -76,8 +90,8 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 		return err
 	}
 
-	fmt.Fprintln(output, "Starting a fresh PostgreSQL 17 database on loopback…")
-	admin, curator, database, stopDatabase, err := startDatabase(ctx, dir, env)
+	fmt.Fprintln(output, "Starting the local PostgreSQL 17 database on loopback…")
+	admin, curator, database, stopDatabase, err := startDatabase(ctx, dir, env, state)
 	if err != nil {
 		return err
 	}
@@ -86,18 +100,21 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 	defer curator.Close(context.Background())
 	defer database.Close()
 
-	now := time.Now().UTC()
-	if err := seedPreviewCatalog(ctx, admin, curator, now); err != nil {
-		return err
-	}
-	password := randomToken()
-	s, err := database.Register(ctx, previewEmail, password)
-	if err != nil {
-		return errors.New("could not create the synthetic preview account")
-	}
-	proof, err := database.IssueEmailVerification(ctx, s.Token)
-	if err != nil || proof == nil || database.VerifyEmail(ctx, proof.Token) != nil || database.Logout(ctx, s.Token) != nil {
-		return errors.New("could not complete the synthetic ownership challenge")
+	if state.fresh {
+		if err := seedPreviewCatalog(ctx, admin, curator, time.Now().UTC()); err != nil {
+			return err
+		}
+		if err := createSyntheticAccount(ctx, database, previewEmail, state.keys.First); err != nil {
+			return err
+		}
+		if state.keep {
+			if err := createSyntheticAccount(ctx, database, secondEmail, state.keys.Second); err != nil {
+				return err
+			}
+			if err := state.finish(); err != nil {
+				return err
+			}
+		}
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -119,8 +136,14 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 		return err
 	}
 
-	fmt.Fprintf(output, "\nLocal preview ready: http://%s\nSign in: %s\nDisposable password: %s\n", webAddr, previewEmail, password)
-	fmt.Fprintln(output, "Use synthetic data only. Ctrl-C stops the preview and discards all of its changes.")
+	fmt.Fprintf(output, "\nLocal preview ready: http://%s\n", webAddr)
+	if state.keep {
+		fmt.Fprintf(output, "Synthetic sign-in details: %s\n", filepath.Join(state.root, rehearsalAccounts))
+		fmt.Fprintln(output, "Use synthetic data only. Ctrl-C stops the rehearsal and keeps its progress.")
+	} else {
+		fmt.Fprintf(output, "Sign in: %s\nDisposable password: %s\n", previewEmail, state.keys.First)
+		fmt.Fprintln(output, "Use synthetic data only. Ctrl-C stops the preview and discards all of its changes.")
+	}
 	fmt.Fprintln(output, "To test an alert: add Local Preview: Sample Season 1 to My Library, follow it on SUB with All linked seasons, then type release here and press Enter.")
 	commands := make(chan string)
 	go func() {
@@ -158,6 +181,18 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 			fmt.Fprintln(output, "Simulated Season 2, episode 1 (SUB). Choose Refresh alerts in the dashboard to check the in-app alert.")
 		}
 	}
+}
+
+func createSyntheticAccount(ctx context.Context, database *postgres.DB, email, password string) error {
+	s, err := database.Register(ctx, email, password)
+	if err != nil {
+		return errors.New("could not create the synthetic preview account")
+	}
+	proof, err := database.IssueEmailVerification(ctx, s.Token)
+	if err != nil || proof == nil || database.VerifyEmail(ctx, proof.Token) != nil || database.Logout(ctx, s.Token) != nil {
+		return errors.New("could not complete the synthetic ownership challenge")
+	}
+	return nil
 }
 
 func randomToken() string {

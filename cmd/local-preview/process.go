@@ -161,7 +161,7 @@ func waitHTTP(ctx context.Context, endpoint string, done <-chan error) error {
 
 var pg17 = regexp.MustCompile(`^postgres \(PostgreSQL\) 17([. \r\n]|$)`)
 
-func startDatabase(ctx context.Context, dir string, env []string) (*pgx.Conn, *pgx.Conn, *postgres.DB, func(), error) {
+func startDatabase(ctx context.Context, dir string, env []string, state rehearsalState) (*pgx.Conn, *pgx.Conn, *postgres.DB, func(), error) {
 	bad := func(msg string) (*pgx.Conn, *pgx.Conn, *postgres.DB, func(), error) {
 		return nil, nil, nil, nil, errors.New(msg)
 	}
@@ -170,17 +170,18 @@ func startDatabase(ctx context.Context, dir string, env []string) (*pgx.Conn, *p
 	if reported, err := version.Output(); err != nil || !pg17.Match(reported) {
 		return bad("local preview requires PostgreSQL 17 on PATH")
 	}
-	secret := randomToken()
-	pwFile := filepath.Join(dir, "pg-password")
-	if err := os.WriteFile(pwFile, []byte(secret+"\n"), 0600); err != nil {
-		return bad("could not provision disposable database credentials")
-	}
-	defer os.Remove(pwFile)
-	data := filepath.Join(dir, "pgdata")
-	init := exec.CommandContext(ctx, "initdb", "-D", data, "-U", "preview_admin", "--auth=scram-sha-256", "--pwfile="+pwFile, "--no-locale", "-E", "UTF8")
-	init.Env = env
-	if err := init.Run(); err != nil {
-		return bad("could not initialize disposable PostgreSQL; run as a non-root user")
+	data := filepath.Join(state.root, "pgdata")
+	if state.fresh {
+		pwFile := filepath.Join(dir, "pg-password")
+		if err := os.WriteFile(pwFile, []byte(state.keys.Admin+"\n"), 0600); err != nil {
+			return bad("could not provision local database credentials")
+		}
+		defer os.Remove(pwFile)
+		init := exec.CommandContext(ctx, "initdb", "-D", data, "-U", "preview_admin", "--auth=scram-sha-256", "--pwfile="+pwFile, "--no-locale", "-E", "UTF8")
+		init.Env = env
+		if err := init.Run(); err != nil {
+			return bad("could not initialize local PostgreSQL; run as a non-root user")
+		}
 	}
 	address, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -207,7 +208,7 @@ func startDatabase(ctx context.Context, dir string, env []string) (*pgx.Conn, *p
 	defer cancel()
 	var admin *pgx.Conn
 	for admin == nil {
-		conn, err := pgx.Connect(pgctx, dsn("preview_admin", secret))
+		conn, err := pgx.Connect(pgctx, dsn("preview_admin", state.keys.Admin))
 		if err == nil {
 			admin = conn
 			break
@@ -237,18 +238,19 @@ func startDatabase(ctx context.Context, dir string, env []string) (*pgx.Conn, *p
 			return bad("could not provision the restricted preview roles")
 		}
 	}
-	runtimePassword, curatorPassword := randomToken(), randomToken()
-	if _, err = admin.Exec(ctx, "ALTER ROLE anime_runtime PASSWORD '"+runtimePassword+"'"); err != nil {
-		return bad("could not set the disposable runtime password")
+	if state.fresh {
+		if _, err = admin.Exec(ctx, "ALTER ROLE anime_runtime PASSWORD '"+state.keys.Runtime+"'"); err != nil {
+			return bad("could not set the local runtime password")
+		}
+		if _, err = admin.Exec(ctx, "ALTER ROLE anime_curator PASSWORD '"+state.keys.Curator+"'"); err != nil {
+			return bad("could not set the local curator password")
+		}
 	}
-	if _, err = admin.Exec(ctx, "ALTER ROLE anime_curator PASSWORD '"+curatorPassword+"'"); err != nil {
-		return bad("could not set the disposable curator password")
-	}
-	db, err := postgres.Open(ctx, dsn("anime_runtime", runtimePassword))
+	db, err := postgres.Open(ctx, dsn("anime_runtime", state.keys.Runtime))
 	if err != nil {
 		return bad("could not open PostgreSQL with the restricted runtime role")
 	}
-	curator, err := pgx.Connect(ctx, dsn("anime_curator", curatorPassword))
+	curator, err := pgx.Connect(ctx, dsn("anime_curator", state.keys.Curator))
 	if err != nil {
 		db.Close()
 		return bad("could not open PostgreSQL with the restricted curator role")
