@@ -13,7 +13,7 @@ import (
 // applySelectedSchedules uses only existing exact provider mappings. A first
 // scoped observation baselines historical confirmations independently for each
 // title. Missing fields never claim metadata authority or retract confirmations.
-func applySelectedSchedules(ctx context.Context, tx pgx.Tx, s feed.Snapshot, source string, options ImportOptions) (Result, error) {
+func applySelectedSchedules(ctx context.Context, tx pgx.Tx, s feed.Snapshot, source string, now time.Time, options ImportOptions) (Result, error) {
 	out := Result{SchedulesOnly: true}
 	for _, title := range s.Titles {
 		var id string
@@ -60,7 +60,7 @@ func applySelectedSchedules(ctx context.Context, tx pgx.Tx, s feed.Snapshot, sou
 		}
 		observation := episodeObservation{
 			source: source, provider: s.Provider, animeID: id, mediaType: mediaType,
-			observed: s.ObservedAt, previous: previous, eligible: known,
+			observed: s.ObservedAt, previous: previous, importedAt: now, eligible: known,
 			scheduleChanges: options.ScheduleChangeEvents,
 		}
 		for _, episode := range title.Episodes {
