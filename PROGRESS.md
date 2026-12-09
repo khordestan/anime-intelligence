@@ -45,6 +45,8 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   It keeps existing owners' history and doesn't add schedules or alerts. Fresh
   previews already include the films.
 
+- **Preview Demon Slayer.** Five [reviewed TV arcs](docs/evidence/preview-demon-slayer/README.md) keep their own episode totals. The seven-episode Mugen Train TV arc and its theatrical alternative have different IDs and separate tracking. No release evidence or live availability was added. Fresh previews only.
+
 - **Preview Frieren seasons.** Three distinct [reviewed television records](docs/evidence/preview-frieren/README.md)
   keep the 28- and 10-episode seasons separate. The October 2027 plan for the
   third season is an announcement, not a counted episode, schedule or alert. An

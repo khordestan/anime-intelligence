@@ -86,6 +86,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
+	if err := seedPreviewDemonSlayer(ctx, admin, now); err != nil {
+		return err
+	}
+
 	if err := seedPreviewFilms(ctx, admin, now); err != nil {
 		return err
 	}
