@@ -10,13 +10,14 @@ import (
 )
 
 var (
-	ErrWatchListImport = errors.New("invalid watch list")
+	ErrWatchListImport  = errors.New("invalid watch list")
 	ErrWatchListCatalog = errors.New("watch list does not match the catalog")
 )
 
 type WatchListImportResult struct {
-	Added int `json:"added"`
-	Skipped int `json:"skipped"`
+	Added      int `json:"added"`
+	Skipped    int `json:"skipped"`
+	Redirected int `json:"redirected,omitempty"`
 }
 
 const watchListRows = `jsonb_to_recordset($1::jsonb) AS x(
@@ -78,59 +79,59 @@ func (r *Repository) processWatchList(ctx context.Context, list WatchListExport,
 	if err != nil {
 		return WatchListImportResult{}, err
 	}
-	var valid bool
-	var added []string
+	// Only the catalog's reviewed canonical redirects can replace supplied IDs.
+	// Resolve and validate once in the same statement as the insert. In
+	// particular, the progress and rating rows must follow exactly the IDs
+	// inserted by this import, not a separately looked up mapping.
 	const input = `WITH input AS MATERIALIZED (
-		SELECT x.*, a.id IS NOT NULL AND (a.episode_count IS NULL OR
-			COALESCE(x."watchedEpisodeNumbers"[cardinality(x."watchedEpisodeNumbers")], 0) <= a.episode_count) AS valid
-		FROM `+watchListRows+` LEFT JOIN anime a ON a.id=x."animeId"
+		SELECT COALESCE(d.anime_id, x."animeId") AS "animeId", x."watchStatus",
+			x."episodesWatched", x."watchedEpisodeNumbers", x.rating,
+			d.retired_id IS NOT NULL AS redirected,
+			a.id IS NOT NULL AND (a.episode_count IS NULL OR
+				COALESCE(x."watchedEpisodeNumbers"[cardinality(x."watchedEpisodeNumbers")], 0) <= a.episode_count) AS valid
+		FROM ` + watchListRows + `
+		LEFT JOIN anime_redirects d ON d.retired_id=x."animeId"
+		LEFT JOIN anime a ON a.id=COALESCE(d.anime_id, x."animeId")
 	), validation AS (
-		SELECT COALESCE(bool_and(valid), true) AS valid FROM input
+		SELECT COALESCE(bool_and(valid), true) AND count(DISTINCT "animeId")=count(*) AS valid,
+			count(*) FILTER (WHERE redirected) AS redirected
+		FROM input
 	)`
-	if preview {
-		var count int
-		err = tx.QueryRow(ctx, input+` SELECT validation.valid, (
-			SELECT count(*) FROM input WHERE NOT EXISTS (
-				SELECT 1 FROM user_anime WHERE user_id=$2 AND anime_id=input."animeId"
-			) ) FROM validation`, payload, owner.ID).Scan(&valid, &count)
-		if err != nil {
-			return WatchListImportResult{}, err
-		}
-		if !valid {
-			return WatchListImportResult{}, ErrWatchListCatalog
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return WatchListImportResult{}, err
-		}
-		return WatchListImportResult{Added: count, Skipped: len(list.Entries) - count}, nil
-	}
-	err = tx.QueryRow(ctx, input+`, inserted AS (
+	const previewRows = ` SELECT validation.valid, validation.redirected, (
+		SELECT count(*) FROM input WHERE NOT EXISTS (
+			SELECT 1 FROM user_anime WHERE user_id=$2 AND anime_id=input."animeId"
+		) ) FROM validation`
+	const applyRows = `, inserted AS (
 		INSERT INTO user_anime(user_id,anime_id,watch_status)
 		SELECT $2, "animeId", "watchStatus" FROM input
 		WHERE (SELECT valid FROM validation) ORDER BY "animeId"
 		ON CONFLICT (user_id,anime_id) DO NOTHING RETURNING anime_id
-	)
-	SELECT validation.valid, ARRAY(SELECT anime_id::text FROM inserted) FROM validation`, payload, owner.ID).Scan(&valid, &added)
+	), progress AS (
+		INSERT INTO watch_progress(user_id,anime_id,episodes_watched,watched_episode_numbers)
+		SELECT $2, i.anime_id, x."episodesWatched", x."watchedEpisodeNumbers"
+		FROM inserted i JOIN input x ON x."animeId"=i.anime_id
+	), ratings AS (
+		INSERT INTO user_ratings(user_id,anime_id,scope,score)
+		SELECT $2, i.anime_id, 'SERIES', x.rating
+		FROM inserted i JOIN input x ON x."animeId"=i.anime_id WHERE x.rating IS NOT NULL
+	) SELECT validation.valid, validation.redirected, (SELECT count(*) FROM inserted) FROM validation`
+
+	var valid bool
+	var result WatchListImportResult
+	query := input + applyRows
+	if preview {
+		query = input + previewRows
+	}
+	err = tx.QueryRow(ctx, query, payload, owner.ID).Scan(&valid, &result.Redirected, &result.Added)
 	if err != nil {
 		return WatchListImportResult{}, err
 	}
 	if !valid {
 		return WatchListImportResult{}, ErrWatchListCatalog
 	}
-	if len(added) > 0 {
-		if _, err := tx.Exec(ctx, `INSERT INTO watch_progress(user_id,anime_id,episodes_watched,watched_episode_numbers)
-			SELECT $2, x."animeId", x."episodesWatched", x."watchedEpisodeNumbers"
-			FROM `+watchListRows+` WHERE x."animeId"::text=ANY($3::text[])`, payload, owner.ID, added); err != nil {
-			return WatchListImportResult{}, err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO user_ratings(user_id,anime_id,scope,score)
-			SELECT $2, x."animeId", 'SERIES', x.rating
-			FROM `+watchListRows+` WHERE x."animeId"::text=ANY($3::text[]) AND x.rating IS NOT NULL`, payload, owner.ID, added); err != nil {
-			return WatchListImportResult{}, err
-		}
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return WatchListImportResult{}, err
 	}
-	return WatchListImportResult{Added: len(added), Skipped: len(list.Entries)-len(added)}, nil
+	result.Skipped = len(list.Entries) - result.Added
+	return result, nil
 }
