@@ -45,18 +45,22 @@ func main() {
 	stateDir := flag.String("rehearsal-state", "", "Retain only synthetic rehearsal data in this private directory (optional)")
 	apiPort := flag.Int("api-port", defaultAPIPort, "Local API TCP port (loopback only)")
 	dashboardPort := flag.Int("dashboard-port", defaultDashboardPort, "Local dashboard TCP port (loopback only)")
+	addReviewedTitan := flag.Bool("add-reviewed-titan", false, "Add the three reviewed Attack on Titan seasons to a retained synthetic rehearsal")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	if err := run(ctx, os.Stdin, os.Stdout, *stateDir, *apiPort, *dashboardPort); err != nil && ctx.Err() == nil {
+	if err := run(ctx, os.Stdin, os.Stdout, *stateDir, *apiPort, *dashboardPort, *addReviewedTitan); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int) error {
+func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int, addReviewedTitan bool) error {
+	if addReviewedTitan && stateDir == "" {
+		return errors.New("-add-reviewed-titan requires -rehearsal-state")
+	}
 	if apiPort < 1024 || apiPort > 65535 || dashboardPort < 1024 || dashboardPort > 65535 || apiPort == dashboardPort {
 		return errors.New("choose two different local preview ports between 1024 and 65535")
 	}
@@ -121,6 +125,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			if err := state.finish(); err != nil {
 				return err
 			}
+		}
+	} else if addReviewedTitan {
+		added, err := seedTitanSeasons(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added {
+			fmt.Fprintln(output, "Added the reviewed Attack on Titan seasons. Existing accounts, progress and follows were kept.")
+		} else {
+			fmt.Fprintln(output, "The reviewed Attack on Titan seasons are already present; no catalog changes were made.")
 		}
 	}
 

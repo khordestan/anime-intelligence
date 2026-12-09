@@ -1,6 +1,6 @@
 # Original Attack on Titan TV seasons in a fresh local preview
 
-Search for **Attack on Titan** in the dashboard. Open any season’s catalog details or add it to My Library. **Browse linked titles** shows the two prequel-to-sequel links. A fresh preview loads this offline slice once. Previously initialized rehearsal directories keep their existing catalog.
+Search for **Attack on Titan** in the dashboard. Open any season’s catalog details or add it to My Library. **Browse linked titles** shows the two prequel-to-sequel links. A fresh preview loads this offline slice once. Previously initialized rehearsal directories keep their existing catalog by default. To add just this review to an older synthetic rehearsal while keeping progress, stop it and restart with the same `-rehearsal-state` path and `-add-reviewed-titan`. This reuses the original UUID, refuses conflicting or incomplete mappings, and does not create schedules, events or notifications.
 
 | Exact TV work | Preview source key | Regular episodes | Identity and scope |
 | --- | --- | ---: | --- |
@@ -27,3 +27,14 @@ node web/acceptance/preview-titan.mjs /path/to/rehearsal-parent/state
 ```
 
 The script signs in to the generated first test account, requires an empty library, opens the three exact records, checks both continuity edges, and adds the seasons separately through the dashboard. It verifies three distinct tracker entries and zero schedules, domain events, notifications and release email jobs in the isolated database. Stop the preview and discard this test directory after use.
+
+
+## Retained-state upgrade regression
+
+With PostgreSQL 17 tools on PATH, run from the checkout root:
+
+```sh
+LOCAL_PREVIEW_INTEGRATION=1 go test -race -v ./cmd/local-preview -run '^TestReviewedTitan'
+```
+
+The test owns a new disposable PostgreSQL state, saves different progress and follows for both synthetic accounts, and opens it again before attempting the catalog change. A lookalike row blocks the import, and a forced database failure rolls back both the provider setup and the title changes. A subsequent successful run adds exactly three reviewed mappings and two continuity edges, with no change to either owner's tracker or follows. Replaying the option leaves the bundle alone.

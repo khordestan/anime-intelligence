@@ -49,7 +49,7 @@ func TestPreviewChildEnvironmentDoesNotCarryServiceConfiguration(t *testing.T) {
 
 func TestPreviewRejectsInvalidPortsBeforeStarting(t *testing.T) {
 	for _, ports := range [][2]int{{0, 3000}, {8080, 65536}, {3000, 3000}, {80, 3000}} {
-		if err := run(context.Background(), strings.NewReader(""), io.Discard, "", ports[0], ports[1]); err == nil ||
+		if err := run(context.Background(), strings.NewReader(""), io.Discard, "", ports[0], ports[1], false); err == nil ||
 			!strings.Contains(err.Error(), "two different local preview ports") {
 			t.Fatalf("ports %v returned %v", ports, err)
 		}
