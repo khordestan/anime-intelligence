@@ -1,0 +1,82 @@
+{
+  "titles": [
+    {
+      "key": "laputa",
+      "nativeTitle": "天空の城ラピュタ",
+      "producerDay": "1986-08-02",
+      "reference": "https://www.ghibli.jp/works/laputa/",
+      "collection": "C410078",
+      "item": "M3309"
+    },
+    {
+      "key": "totoro",
+      "nativeTitle": "となりのトトロ",
+      "producerDay": "1988-04-16",
+      "reference": "https://www.ghibli.jp/works/totoro/",
+      "collection": "C410174",
+      "item": "M3417"
+    },
+    {
+      "key": "majo",
+      "nativeTitle": "魔女の宅急便",
+      "producerDay": "1989-07-29",
+      "reference": "https://www.ghibli.jp/works/majo/",
+      "collection": "C410277",
+      "item": "M3531"
+    },
+    {
+      "key": "mononoke",
+      "nativeTitle": "もののけ姫",
+      "producerDay": "1997-07-12",
+      "reference": "https://www.ghibli.jp/works/mononoke/",
+      "collection": "C413820",
+      "item": "M4206"
+    },
+    {
+      "key": "chihiro",
+      "nativeTitle": "千と千尋の神隠し",
+      "producerDay": "2001-07-20",
+      "reference": "https://www.ghibli.jp/works/chihiro/",
+      "collection": "C411128",
+      "item": "M4511"
+    },
+    {
+      "key": "howl",
+      "nativeTitle": "ハウルの動く城",
+      "producerDay": "2004-11-20",
+      "reference": "https://www.ghibli.jp/works/howl/",
+      "collection": "C411318",
+      "item": "M4721"
+    },
+    {
+      "key": "ponyo",
+      "nativeTitle": "崖の上のポニョ",
+      "producerDay": "2008-07-19",
+      "reference": "https://www.ghibli.jp/works/ponyo/",
+      "collection": "C411554",
+      "item": "M4987"
+    },
+    {
+      "key": "kazetachinu",
+      "nativeTitle": "風立ちぬ",
+      "producerDay": "2013-07-20",
+      "reference": "https://www.ghibli.jp/works/kazetachinu/",
+      "collection": "C413315",
+      "item": "M6957"
+    },
+    {
+      "key": "kaguyahime",
+      "nativeTitle": "かぐや姫の物語",
+      "producerDay": "2013-11-23",
+      "reference": "https://www.ghibli.jp/works/kaguyahime/",
+      "collection": "C413314",
+      "item": "M6956"
+    },
+    {
+      "key": "kimitachi",
+      "nativeTitle": "君たちはどう生きるか",
+      "producerDay": "2023-07-14",
+      "reference": "https://www.ghibli.jp/works/kimitachi/"
+    }
+  ]
+}

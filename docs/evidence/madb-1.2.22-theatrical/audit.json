@@ -1,0 +1,88 @@
+{
+    "dataset": "MADB 1.2.22",
+    "titles": 10,
+    "reviewedPairs": 9,
+    "exactDays": 9,
+    "dateDiscrepancy": 0,
+    "noReviewedIdPair": 1,
+    "rows": [
+        {
+            "key": "laputa",
+            "collection": "C410078",
+            "item": "M3309",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "totoro",
+            "collection": "C410174",
+            "item": "M3417",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "majo",
+            "collection": "C410277",
+            "item": "M3531",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "mononoke",
+            "collection": "C413820",
+            "item": "M4206",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "chihiro",
+            "collection": "C411128",
+            "item": "M4511",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "howl",
+            "collection": "C411318",
+            "item": "M4721",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "ponyo",
+            "collection": "C411554",
+            "item": "M4987",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "kazetachinu",
+            "collection": "C413315",
+            "item": "M6957",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "kaguyahime",
+            "collection": "C413314",
+            "item": "M6956",
+            "outcome": "exact_producer_day",
+            "exactLabelCollections": 1,
+            "exactLabelItems": 1
+        },
+        {
+            "key": "kimitachi",
+            "outcome": "no_reviewed_id_pair",
+            "exactLabelCollections": 0,
+            "exactLabelItems": 0
+        }
+    ]
+}

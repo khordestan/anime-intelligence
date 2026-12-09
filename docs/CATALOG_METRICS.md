@@ -65,6 +65,15 @@ A [second MADB 1.2.22 comparison](evidence/madb-1.2.22-episode-scope/README.md) 
 
 The pinned MADB converter has an explicit [episode-total audit](evidence/madb-1.2.22-regular-totals/README.md) with nine actual TV editions. Its output distinguishes three agreements, five conflicts, and one missing declaration against publisher-reviewed counts. It cannot be used as an import snapshot, and the normal title/year projection does not promote those counts. The sample is intentionally nonrepresentative.
 
+### Original Japanese theatrical-date audit
+
+The pinned [MADB 1.2.22 theatrical comparison](evidence/madb-1.2.22-theatrical/README.md)
+checks explicitly reviewed collection/item pairs for ten films. Nine matched
+both the archive publication and start dates to the studio's original
+Japanese release day; one had no reviewed pair or exact label in these two
+files. The audit is not an import or a current-availability source and is
+separate from the regular-episode check.
+
 ## Reviewed style coverage
 
 Run `go run ./cmd/catalog-style-coverage` with `CATALOG_DATABASE_URL` set to the read-only diagnostics role provisioned by `deployments/catalog-reader-role.sql`. After the migration, reapply the diagnostics grants before using the command. It returns one JSON snapshot with the canonical total and three disjoint groups:
