@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "provider": "offline-regular-tv-totals",
+  "observedAt": "2026-12-09T04:13:00Z",
+  "titles": [
+    {
+      "externalId": "C10296",
+      "title": "Naruto",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2002,
+      "episodeCount": 220
+    },
+    {
+      "externalId": "C10997",
+      "title": "Bleach",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2004,
+      "episodeCount": 366
+    },
+    {
+      "externalId": "C12499",
+      "title": "Code Geass: Lelouch of the Rebellion",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2006,
+      "episodeCount": 25
+    },
+    {
+      "externalId": "C15838",
+      "title": "Mob Psycho 100",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2016,
+      "episodeCount": 12
+    },
+    {
+      "externalId": "C12663",
+      "title": "Cowboy Bebop",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 1998,
+      "episodeCount": 26
+    },
+    {
+      "externalId": "C8806",
+      "title": "Sailor Moon",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 1992,
+      "episodeCount": 46
+    },
+    {
+      "externalId": "C9249",
+      "title": "Neon Genesis Evangelion",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 1995,
+      "episodeCount": 26
+    },
+    {
+      "externalId": "C16209",
+      "title": "進撃の巨人 Season 2",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2017,
+      "episodeCount": 12
+    },
+    {
+      "externalId": "C440816",
+      "title": "進撃の巨人 Season 3",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2018,
+      "episodeCount": 22
+    }
+  ]
+}
