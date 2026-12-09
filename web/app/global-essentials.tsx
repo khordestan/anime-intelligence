@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import CatalogDetails from "./catalog-details";
 import { ApiClient } from "../lib/api";
 
 type Evidence = {
@@ -38,6 +39,7 @@ export default function GlobalEssentials({ baseURL }: { baseURL: string }) {
   return (
     <section aria-labelledby="global-essentials-title" className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
       <h2 id="global-essentials-title" className="font-semibold">Global Essentials</h2>
+      <p className="mt-1 text-sm text-slate-300">Everyone sees the same list. Titles with more kinds of reviewed award or preservation evidence appear first, then those recognized by more independent organizations. Ties use catalog ID, so their order says nothing about quality.</p>
       {items === null && (
         <button type="button" disabled={busy} onClick={load} className="mt-3 rounded-lg border border-white/20 px-3 py-2 text-sm">
           {busy ? "Loading…" : failed ? "Retry Global Essentials" : "Browse Global Essentials"}
@@ -45,10 +47,11 @@ export default function GlobalEssentials({ baseURL }: { baseURL: string }) {
       )}
       {failed && <p role="status" className="mt-2 text-sm">Could not load Global Essentials.</p>}
       {items !== null && (
-        <ol className="mt-3 list-decimal space-y-3 pl-6">
+        <ul className="mt-3 space-y-3">
           {items.map((item) => (
             <li key={item.animeId}>
               <h3 className="font-medium">{item.title}</h3>
+              <CatalogDetails client={client} id={item.animeId} title={item.title} />
               <ul className="mt-1 space-y-1 text-sm">
                 {item.evidence.map((evidence) => (
                   <li key={JSON.stringify(evidence)}>
@@ -60,7 +63,7 @@ export default function GlobalEssentials({ baseURL }: { baseURL: string }) {
               </ul>
             </li>
           ))}
-        </ol>
+        </ul>
       )}
     </section>
   );
