@@ -67,6 +67,9 @@ func seedBleachContinuation(ctx context.Context, admin *pgx.Conn, now time.Time)
 		Status: "FINISHED", ReleaseYear: 2022, EpisodeCount: &total, Synonyms: []string{"Bleach TYBW"},
 		Relations: []feed.Relation{{ExternalID: bleachClassicKey, Type: "PREQUEL"}},
 	}}}
+	if err := bindNewPreviewTitles(ctx, tx, bleachPreviewProvider, s.Titles); err != nil {
+		return errBleachPreview
+	}
 	result, err := catalogsync.ImportInTransaction(ctx, tx, s, now)
 	if err != nil || result.Titles != 1 || result.UnresolvedRelations != 0 || result.ScheduleRevisions != 0 ||
 		result.ConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {

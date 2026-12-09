@@ -53,6 +53,9 @@ func seedBlackClover(ctx context.Context, admin *pgx.Conn, now time.Time) error 
 			VALUES($1,'Offline preview: reviewed Black Clover broadcast days',true,$2)`, blackCloverProvider, blackCloverReview); err != nil {
 			return err
 		}
+		if err := bindNewPreviewTitles(ctx, tx, blackCloverProvider, s.Titles); err != nil {
+			return err
+		}
 		result, err := catalogsync.ImportInTransaction(ctx, tx, s, now)
 		if err != nil || result.Titles != 2 || result.ConfirmedEpisodeDateRows != 2 ||
 			result.UnresolvedRelations != 0 || result.ScheduleRevisions != 0 || result.ReleaseEvents != 0 ||

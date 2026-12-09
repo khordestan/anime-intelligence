@@ -9,7 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
-	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 )
 
 const doroFixture = "docs/evidence/preview-dorohedoro/catalog.json"
@@ -68,14 +67,5 @@ func seedDoroRehearsal(ctx context.Context, admin *pgx.Conn, now time.Time) erro
 		return err
 	}
 	const review = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-dorohedoro/README.md"
-	if _, err := admin.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
-		VALUES($1,'Offline preview: reviewed Dorohedoro release days',true,$2)`, doroProvider, review); err != nil {
-		return errors.New("could not prepare Dorohedoro preview source")
-	}
-	result, err := catalogsync.Import(ctx, admin, s, now)
-	if err != nil || result.Titles != 3 || result.ConfirmedEpisodeDateRows != 2 || result.ScheduleRevisions != 0 ||
-		result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 || result.UnresolvedRelations != 0 {
-		return errors.New("could not load exact Dorohedoro preview dates without release events")
-	}
-	return nil
+	return seedNewPreviewSnapshot(ctx, admin, s, now, "Offline preview: reviewed Dorohedoro release days", review, 2)
 }
