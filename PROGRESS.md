@@ -80,8 +80,10 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
 
 - **Stock API private-beta rehearsal.** A repeatable loopback test covers ordinary
   verification, attributed offline catalog reads, and isolated exact tracking
-  and ratings across a stock API restart. No live catalog or release delivery is
-  enabled. [Rehearsal and remaining launch gates](docs/RELEASE_BUNDLE.md#rehearse-the-stock-private-beta-path)
+  and ratings across stock API restarts. A separate fictional sequel creates
+  exactly one in-app alert for the franchise follower. It stays private,
+  unread and unique across re-observation and restart. Real calendar days
+  remain silent; no live catalog or release delivery is enabled. [Rehearsal and remaining launch gates](docs/RELEASE_BUNDLE.md#rehearse-the-stock-private-beta-path)
 
 - **Recorded finale evidence.** The deterministic dashboard can answer a bounded
   Persian or English finale-date question using the exact finished installment's

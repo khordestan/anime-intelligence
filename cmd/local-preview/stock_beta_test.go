@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 	"github.com/khordestan/anime-intelligence/internal/testutil/mailbox"
@@ -305,15 +307,84 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 	}
 	call("GET", "/follows/"+season1, owners[1].Token, nil, 404, nil)
 
-	if os.Getenv("STOCK_BETA_BROWSER") == "1" {
-		checkStockBetaDashboard(ctx, t, root, apiAddr, owners)
-	}
-
+	// A separate fictional franchise proves the positive path without
+	// converting a publisher's historical day into an eligible event.
 	var unexpected int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule) + (SELECT count(*) FROM domain_events)
 	    + (SELECT count(*) FROM notifications) + (SELECT count(*) FROM release_email_jobs)
 	    + (SELECT count(*) FROM release_push_subscriptions) + (SELECT count(*) FROM catalog_fetch_jobs)`).Scan(&unexpected); err != nil || unexpected != 0 {
-		t.Fatal("offline rehearsal produced new schedules, jobs, events, or notifications")
+		t.Fatal("historical offline dates unexpectedly produced schedules, jobs, events, or notifications")
+	}
+	baseline := time.Now().UTC().Truncate(time.Microsecond)
+	if err := seedNewPreviewSnapshot(ctx, admin, previewRelease(baseline, false), baseline,
+		"Offline fictional stock rehearsal", "https://example.test/stock-rehearsal", 0); err != nil {
+		t.Fatal("could not prepare the fictional stock release baseline")
+	}
+	sample1, sample2 := previewTitleID(demoProvider, "one").String(), previewTitleID(demoProvider, "two").String()
+	for i, o := range owners {
+		call("POST", "/tracker", o.Token, map[string]any{"animeId": sample1, "watchStatus": "COMPLETED", "episodesWatched": 3}, 201, nil)
+		call("PUT", "/follows/"+sample1, o.Token, map[string]string{"track": "SUB", "scope": []string{"FRANCHISE", "ANIME"}[i]}, 204, nil)
+		var before struct{ Items []postgres.Notification }
+		call("GET", "/notifications", o.Token, nil, 200, &before)
+		if len(before.Items) != 0 {
+			t.Fatal("the fictional baseline unexpectedly generated a notification")
+		}
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	release := previewRelease(now, true)
+	result, err := catalogsync.Import(ctx, admin, release, now)
+	if err != nil || result.ReleaseEvents != 1 {
+		t.Fatal("explicit synthetic confirmation did not record exactly one release event")
+	}
+	notices := func(owner stockBetaOwner) []postgres.Notification {
+		t.Helper()
+		var result struct{ Items []postgres.Notification }
+		call("GET", "/notifications", owner.Token, nil, 200, &result)
+		return result.Items
+	}
+	checkRelease := func(n []postgres.Notification) {
+		t.Helper()
+		if len(n) != 1 || n[0].ID == "" || n[0].AnimeID != sample2 ||
+			n[0].AnimeTitle != "Local Preview: Sample Season 2" || n[0].Title != "New episode released" ||
+			n[0].Body != "Local Preview: Sample Season 2 · Episode 1 (SUB)" || n[0].ReadAt != nil {
+			t.Fatal("wrong fictional notification: expected one unread exact season, episode, and track")
+		}
+	}
+	initial := notices(owners[0])
+	checkRelease(initial)
+	if len(notices(owners[1])) != 0 {
+		t.Fatal("season-only follower received the sequel alert")
+	}
+	call("PATCH", "/notifications/"+initial[0].ID+"/read", owners[1].Token, nil, 404, nil)
+	if _, err := catalogsync.Import(ctx, admin, release, now); !errors.Is(err, catalogsync.ErrStale) {
+		t.Fatal("the already-accepted fictional observation was not rejected as stale")
+	}
+	release.ObservedAt = time.Now().UTC().Truncate(time.Microsecond)
+	result, err = catalogsync.Import(ctx, admin, release, release.ObservedAt)
+	if err != nil || result.ReleaseEvents != 0 {
+		t.Fatal("a newer observation of the same fictional release did not import idempotently")
+	}
+
+	stopSecond()
+	client.CloseIdleConnections()
+	stopThird := start()
+	defer stopThird()
+	retained := notices(owners[0])
+	checkRelease(retained)
+	if retained[0].ID != initial[0].ID || len(notices(owners[1])) != 0 {
+		t.Fatal("stock restart or rejected cross-owner read changed the original notification")
+	}
+
+	if os.Getenv("STOCK_BETA_BROWSER") == "1" {
+		checkStockBetaDashboard(ctx, t, root, apiAddr, owners)
+	}
+
+	var events, inApp, outbound int
+	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM domain_events),
+	    (SELECT count(*) FROM notifications),
+	    (SELECT count(*) FROM release_email_jobs) + (SELECT count(*) FROM release_push_subscriptions)
+	    + (SELECT count(*) FROM catalog_fetch_jobs)`).Scan(&events, &inApp, &outbound); err != nil || events != 1 || inApp != 1 || outbound != 0 {
+		t.Fatal("fictional rehearsal must produce exactly one event and one in-app notice, with zero outbound jobs")
 	}
 	if len(mail.Messages()) != len(owners) {
 		t.Fatal("rehearsal delivered mail other than the two synthetic identity proofs")
@@ -354,15 +425,16 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	type browserOwner struct {
 		Email, Password                string
 		Episodes, Rating, SeasonRating int
+		ExpectsRelease                 bool
 	}
 	input := struct {
 		APIAddress string
 		Owners     []browserOwner
 	}{APIAddress: apiAddr}
-	for _, o := range owners {
+	for i, o := range owners {
 		input.Owners = append(input.Owners, browserOwner{
 			Email: o.Email, Password: o.Password, Episodes: len(o.Numbers),
-			Rating: o.Rating, SeasonRating: o.SeasonRating,
+			Rating: o.Rating, SeasonRating: o.SeasonRating, ExpectsRelease: i == 0,
 		})
 	}
 	data, err := json.Marshal(input)
@@ -385,7 +457,7 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	if err != nil {
 		switch report {
 		case "Stock beta browser failed: sign-in", "Stock beta browser failed: private library",
-			"Stock beta browser failed: cited catalog":
+			"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts":
 			t.Fatal(report)
 		default:
 			t.Fatal("isolated Chromium did not complete verification")
@@ -394,5 +466,5 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	if report != "Stock beta browser verified" {
 		t.Fatal("isolated Chromium did not report completed checks")
 	}
-	t.Log("stock dashboard: both owners' progress and ratings, plus attributed catalog evidence")
+	t.Log("stock dashboard: both owners' progress and ratings, attributed dates and isolated fictional alerts")
 }
