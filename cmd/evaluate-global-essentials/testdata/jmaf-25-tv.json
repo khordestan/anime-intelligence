@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "candidates": [
+    {
+      "animeId": "32800000-0000-4000-8000-000000000003",
+      "title": "Pui Pui Molcar (original TV series)",
+      "evidence": [
+        {
+          "kind": "JURIED_AWARD_WIN",
+          "publisherId": "japan-media-arts-festival",
+          "sourceUrl": "https://www.bunka.go.jp/j-mediaarts-festival/award/single/pui-pui-molcar/index.html"
+        }
+      ]
+    },
+    {
+      "animeId": "32800000-0000-4000-8000-000000000004",
+      "title": "Extra Olympia Kyklos",
+      "evidence": []
+    },
+    {
+      "animeId": "32800000-0000-4000-8000-000000000001",
+      "title": "Sonny Boy",
+      "evidence": [
+        {
+          "kind": "JURIED_AWARD_WIN",
+          "publisherId": "japan-media-arts-festival",
+          "sourceUrl": "https://www.bunka.go.jp/j-mediaarts-festival/award/single/sonny-boy/index.html"
+        }
+      ]
+    },
+    {
+      "animeId": "32800000-0000-4000-8000-000000000005",
+      "title": "Demon Slayer: Kimetsu no Yaiba the Movie – Mugen Train",
+      "evidence": []
+    },
+    {
+      "animeId": "32800000-0000-4000-8000-000000000002",
+      "title": "Odd Taxi (TV series)",
+      "evidence": [
+        {
+          "kind": "JURIED_AWARD_WIN",
+          "publisherId": "japan-media-arts-festival",
+          "sourceUrl": "https://www.bunka.go.jp/j-mediaarts-festival/award/single/oddtaxi/index.html"
+        }
+      ]
+    }
+  ]
+}
