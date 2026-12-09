@@ -241,8 +241,8 @@ WHERE r.user_id=$1 AND r.scope='SERIES' AND r.season_key IS NULL ORDER BY r.rate
 		}
 		out.Profile = append(out.Profile, signal)
 	}
-	if scoringKeys := intelligence.PersonalMatchFeatureKeys(profile); len(scoringKeys) != 0 {
-		candidates, err := recommendationCandidates(ctx, tx, u.ID, scoringKeys, out.CandidateLimit)
+	if scoringKeys, preferredKeys := intelligence.PersonalMatchRetrievalKeys(profile); len(scoringKeys) != 0 {
+		candidates, err := recommendationCandidates(ctx, tx, u.ID, scoringKeys, preferredKeys, out.CandidateLimit)
 		if err != nil {
 			return out, err
 		}
@@ -253,21 +253,25 @@ WHERE r.user_id=$1 AND r.scope='SERIES' AND r.season_key IS NULL ORDER BY r.rate
 
 const eligibleRecommendationObservation = curation.EligibleObservationSQL
 
-func recommendationCandidates(ctx context.Context, tx pgx.Tx, ownerID string, keys []string, limit int) ([]intelligence.Candidate, error) {
+func recommendationCandidates(ctx context.Context, tx pgx.Tx, ownerID string, keys, preferredKeys []string, limit int) ([]intelligence.Candidate, error) {
 	// Choose the latest eligible observation before testing value. Filtering
 	// positive values first would bring a superseded assertion back to life.
 	rows, err := tx.Query(ctx, `WITH latest AS (
-		SELECT DISTINCT ON(o.anime_id,o.feature_id) o.anime_id,o.feature_id,o.value
+		SELECT DISTINCT ON(o.anime_id,o.feature_id) o.anime_id,o.feature_id,o.value,
+			f.feature_key=ANY($4::text[]) AS preferred
 		FROM anime_feature_observations o JOIN anime_features f ON f.id=o.feature_id
 		WHERE f.feature_key=ANY($2::text[]) AND `+eligibleRecommendationObservation+`
 		AND NOT EXISTS (SELECT 1 FROM user_anime ua WHERE ua.user_id=$1 AND ua.anime_id=o.anime_id)
 		AND NOT EXISTS (SELECT 1 FROM personal_match_dismissals d WHERE d.user_id=$1 AND d.anime_id=o.anime_id)
 		ORDER BY o.anime_id,o.feature_id,o.observed_at DESC,o.id DESC
 	), supported AS (
-		SELECT anime_id,count(*) AS overlap FROM latest WHERE value>0 GROUP BY anime_id
+		SELECT anime_id,count(*) AS overlap,count(*) FILTER (WHERE preferred) AS positive
+		FROM latest WHERE value>0 GROUP BY anime_id
 	)
 	SELECT a.id::text,a.canonical_title FROM supported JOIN anime a ON a.id=supported.anime_id
-	ORDER BY supported.overlap DESC,a.id LIMIT $3`, ownerID, keys, limit)
+	ORDER BY supported.positive DESC,
+		CASE WHEN supported.positive>0 THEN -supported.overlap ELSE supported.overlap END DESC,
+		a.id LIMIT $3`, ownerID, keys, limit, preferredKeys)
 	if err != nil {
 		return nil, err
 	}
