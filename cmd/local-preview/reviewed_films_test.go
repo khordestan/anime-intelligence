@@ -38,6 +38,9 @@ func TestFreshPreviewReviewedFilmCatalog(t *testing.T) {
 	if err := seedPreviewCatalog(ctx, admin, curator, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
+	if added, err := addPreviewFilms(ctx, admin, time.Now().UTC()); added || err != nil {
+		t.Fatalf("fresh film fixture should be acknowledged without changes: %v %v", added, err)
+	}
 	h := httpapi.NewLocalPreviewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db, 3000)
 	get := func(path string, dst any) {
 		t.Helper()

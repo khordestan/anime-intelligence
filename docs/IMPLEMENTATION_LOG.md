@@ -1248,3 +1248,15 @@ Fresh previews now show two [reviewed Shangri-La Frontier broadcast days and a s
 Fresh PostgreSQL previews attach eight [exact-edition editorial genre reviews](evidence/preview-genres/README.md) to their existing seed identities, independently of reviewed styles and release evidence.
 
 Fresh PostgreSQL previews include [ten reviewed original Studio Ghibli films](evidence/preview-films/README.md), separately from television entries and without invented episode counts or release availability.
+
+### Retained local film catalog
+
+Older synthetic rehearsals can explicitly add the same ten Studio Ghibli films
+as a fresh preview, with the same stable IDs. The update checks existing source
+mappings and title collisions before the atomic import, then verifies exact
+attributed payloads. An exact repeat does not write or refresh any catalog
+data; a conflict or incomplete cohort is refused, not repaired. This adds only
+offline movie facts, with no schedule, notice, provider activation or owner
+data change. The retained PostgreSQL regression checks two synthetic owners
+with different notes, ratings, exact progress and follow settings across a
+restart, late-write rollback, and unchanged observations on repeat.

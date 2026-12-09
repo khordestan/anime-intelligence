@@ -122,6 +122,19 @@ verifies the existing batch and makes no catalog changes. Use at most one
 catalog update flag per run. Fresh previews already have the continuations.
 No production sources, schedules or notices are added.
 
+To add the [ten reviewed Studio Ghibli films](docs/evidence/preview-films/README.md)
+to an older retained synthetic rehearsal, stop it and start the updated checkout
+with the same state path:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-films
+```
+
+Open the catalog and filter by **Movie** and **Studio Ghibli**. This optional
+update keeps both accounts and their existing progress, ratings, notes and
+follows. It refuses conflicting or incomplete film records, and a repeat on an
+intact batch makes no catalog changes. It adds no release dates or notices.
+
 In a fresh preview, search for **Dorohedoro** to try [three linked installments and two cited historical release days](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
 
 In a fresh preview, compare **Solo Leveling** and **Shangri-La Frontier** using **Ask about catalog facts**. Try “Does leveling happen outside the game or inside the game?” or `لول‌آپش خارج از بازیه یا داخل بازی؟`. [The five reviewed first seasons](docs/evidence/progression/PREVIEW.md) show positive evidence by exact installment and leave unreviewed features unknown. This sample is not copied into an existing rehearsal.

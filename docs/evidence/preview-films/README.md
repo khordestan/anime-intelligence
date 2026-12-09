@@ -1,4 +1,4 @@
-# Studio Ghibli films in the fresh local preview
+# Studio Ghibli films in the local preview
 
 This manually reviewed film cohort retains the original Japanese theatrical
 identity rather than packaging, rerelease or streaming dates. The studio's
@@ -37,10 +37,12 @@ restrict this cohort to the three reviewed films. English and Japanese title
 search reach the same stable identity. Movie records do not invent television
 episode counts, times, tracks or relationships. They can still be marked
 completed by a verified synthetic account. No release events, jobs or alerts
-are created, and older retained rehearsals are not changed.
+are created. Older retained rehearsals only receive the cohort when explicitly
+started with `-add-reviewed-films` and their existing `-rehearsal-state` path.
+A retry against the intact exact cohort does not rewrite it.
 
 ```sh
-LOCAL_PREVIEW_INTEGRATION=1 go test -race -count=1 ./cmd/local-preview -run TestFreshPreviewReviewedFilmCatalog
+LOCAL_PREVIEW_INTEGRATION=1 go test -race -count=1 ./cmd/local-preview -run 'TestReviewedFilm|TestFreshPreviewReviewedFilm'
 ```
 
 With the pinned web dependencies and Playwright Chromium installed and a

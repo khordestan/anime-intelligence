@@ -68,6 +68,10 @@ jobs:
           postgres --version
           initdb --version
           psql --version
+      - name: Verify add-only film upgrade on retained PostgreSQL
+        env:
+          LOCAL_PREVIEW_INTEGRATION: "1"
+        run: go test -count=1 -v -run 'TestReviewedFilm|TestFreshPreviewReviewedFilm' ./cmd/local-preview
       - name: Install pinned dashboard and browser dependencies
         working-directory: web
         run: |

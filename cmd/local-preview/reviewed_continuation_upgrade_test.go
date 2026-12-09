@@ -16,10 +16,10 @@ import (
 )
 
 func TestReviewedContinuationFlagRequiresExclusiveRetainedUpdate(t *testing.T) {
-	if _, err := selectedPreviewUpgrade(true, true); err == nil {
+	if _, err := selectedPreviewUpgrade(true, true, false); err == nil {
 		t.Fatal("two explicit update flags were accepted")
 	}
-	entry, err := selectedPreviewUpgrade(false, true)
+	entry, err := selectedPreviewUpgrade(false, true, false)
 	if err != nil || entry != continuationUpgrade {
 		t.Fatal("wrong continuation upgrade")
 	}
