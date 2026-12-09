@@ -141,3 +141,63 @@ func TestReviewedEpisodeAccuracyUsesExactTitleEpisodeAndTrack(t *testing.T) {
 		t.Fatalf("unexpected episode quality: %+v, %v", result, err)
 	}
 }
+
+func TestQualityGateChecksOptInObservationSkew(t *testing.T) {
+	policy, err := DecodeQualityPolicy(strings.NewReader(`{
+		"version":1,"minTitles":1,"maxObservationSkewSeconds":300,
+		"accuracy":{"status":{"minJudgments":1,"minCorrectRate":1}}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 1, 16, 0, 0, 0, time.UTC)
+	snapshot := Snapshot{Version: 1, Provider: "synthetic", ObservedAt: now.Add(-time.Hour), Titles: []Title{
+		{ExternalID: "one", Title: "Synthetic installment", MediaType: "TV", Status: "RELEASING"},
+	}}
+	for _, tc := range []struct {
+		name  string
+		delta time.Duration
+		pass  bool
+	}{
+		{"same instant, different zone", 0, true},
+		{"at the inclusive cutoff", 5 * time.Minute, true},
+		{"over the cutoff", 5*time.Minute + time.Microsecond, false},
+		{"reference older than candidate", -10 * time.Minute, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reference := snapshot
+			reference.ObservedAt = snapshot.ObservedAt.Add(tc.delta).In(time.FixedZone("Fixture", 9*60*60))
+			scored, err := CompareReviewedFields(snapshot, reference, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			report, err := EvaluateQuality(policy, snapshot.Coverage(), &scored)
+			if err != nil || report.Passed != tc.pass || !report.Accuracy["status"].Passed ||
+				report.ObservationSkew == nil || report.ObservationSkew.Passed != tc.pass ||
+				report.ObservationSkew.Seconds != tc.delta.Abs().Seconds() || report.ObservationSkew.MaxSeconds != 300 {
+				t.Fatalf("unexpected report: %+v %v", report, err)
+			}
+		})
+	}
+	if _, err := EvaluateQuality(policy, snapshot.Coverage(), nil); err == nil {
+		t.Fatal("accepted a skew threshold without a reference")
+	}
+	ref := FieldAccuracy{CandidateObservedAt: now}
+	if _, err := EvaluateQuality(policy, snapshot.Coverage(), &ref); err == nil {
+		t.Fatal("accepted missing reference observation time")
+	}
+	ref.ReferenceObservedAt = now.In(time.FixedZone("Another zone", -5*60*60))
+	ref.Fields = map[string]JudgedField{"status": {Correct: 1}}
+	for _, invalid := range []int{-1, 366*24*60*60 + 1} {
+		policy.MaxObservationSkewSeconds = &invalid
+		if _, err := EvaluateQuality(policy, snapshot.Coverage(), &ref); err == nil {
+			t.Fatalf("accepted out-of-range threshold %d", invalid)
+		}
+	}
+	zero := 0
+	policy.MaxObservationSkewSeconds = &zero
+	report, err := EvaluateQuality(policy, snapshot.Coverage(), &ref)
+	if err != nil || !report.Passed || report.ObservationSkew == nil || !report.ObservationSkew.Passed {
+		t.Fatalf("zero threshold must accept the same instant: %+v %v", report, err)
+	}
+}
