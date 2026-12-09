@@ -47,6 +47,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
+	if err := seedBleachContinuation(ctx, admin, now); err != nil {
+		return err
+	}
+
 	if _, err := seedTitanSeasons(ctx, admin, now); err != nil {
 		return err
 	}
