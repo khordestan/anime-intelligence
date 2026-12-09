@@ -174,6 +174,8 @@ intact batch makes no catalog changes. It adds no release dates or notices.
 
 In a fresh preview, search for **Dorohedoro** to try [three linked installments and two cited historical release days](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
 
+In a fresh preview, [**Overgeared** (also searchable as **Tempal**)](docs/evidence/preview-overgeared/README.md) has one 12-episode TV record, reviewed in-game progression, and two historical distributor days. The separate Japanese TV plans do not appear as releases or create alerts.
+
 In a fresh preview, search for [**Demon Slayer**](docs/evidence/preview-demon-slayer/README.md). The five linked TV arcs have independent totals of 26, 7, 11, 11, and 8. **Mugen Train** is also listed as a separate movie entry tracked by watch status rather than episodes. No release availability or alerts are added. The optional catalog refresh above also adds this pack to a compatible retained preview.
 
 In a fresh preview, the [original Naruto, Shippuden, original Bleach and Thousand-Year Blood War finales](docs/evidence/preview-finales/README.md) show separately cited TV Tokyo broadcast days. Choosing a SUB or DUB track does not turn an untracked day into an availability claim.
