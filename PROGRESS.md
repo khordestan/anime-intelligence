@@ -59,6 +59,13 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
 
 - **Recovery rehearsal.** The offline fence requires an independently recorded, matching restore database name before it changes account state. A disposable PostgreSQL logical restore and fresh reset confirmed that the stock API still returns both exact episode selections and separate series/season-part ratings. This does not activate a backup service or certify production recovery. [Recovery runbook](docs/BACKUP_RECOVERY.md)
 
+- **Preview Attack on Titan finale editions.** A bounded producer/licensee
+  audit found four missing identities. Fresh previews and an explicit retained
+  upgrade distinguish the two regular parts (16 and 12), the original two
+  long specials with cited Japanese broadcast days, and the separately tracked
+  theatrical alternate cut. No release events or notices are generated.
+  [Finale edition review](docs/evidence/preview-titan-final/README.md)
+
 - **Stock API private-beta rehearsal.** A repeatable loopback test covers ordinary
   verification, attributed offline catalog reads, and isolated exact tracking
   and ratings across a stock API restart. No live catalog or release delivery is

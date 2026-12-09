@@ -36,6 +36,7 @@ type previewUpgrade string
 const (
 	noPreviewUpgrade        previewUpgrade = ""
 	titanPreviewUpgrade     previewUpgrade = "add-reviewed-titan"
+	titanFinalUpgrade       previewUpgrade = "add-reviewed-titan-finale"
 	continuationUpgrade     previewUpgrade = "add-reviewed-continuations"
 	filmPreviewUpgrade      previewUpgrade = "add-reviewed-films"
 	broadcastPreviewUpgrade previewUpgrade = "add-reviewed-broadcast-catalog"
@@ -57,6 +58,7 @@ func main() {
 	apiPort := flag.Int("api-port", defaultAPIPort, "Local API TCP port (loopback only)")
 	dashboardPort := flag.Int("dashboard-port", defaultDashboardPort, "Local dashboard TCP port (loopback only)")
 	addReviewedTitan := flag.Bool("add-reviewed-titan", false, "Add the three reviewed Attack on Titan seasons to a retained synthetic rehearsal")
+	addTitanFinale := flag.Bool(string(titanFinalUpgrade), false, "Add four reviewed Attack on Titan finale editions to an existing synthetic rehearsal")
 	addReviewedContinuations := flag.Bool(string(continuationUpgrade), false, "Add six reviewed TV continuations to a retained synthetic rehearsal")
 	addReviewedFilms := flag.Bool(string(filmPreviewUpgrade), false, "Add ten reviewed Studio Ghibli films to a retained synthetic rehearsal")
 	addReviewedBroadcast := flag.Bool(string(broadcastPreviewUpgrade), false, "Add five reviewed Frieren and Black Clover installments to a retained synthetic rehearsal")
@@ -68,7 +70,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed)
+	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed, *addTitanFinale)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -79,12 +81,12 @@ func main() {
 	}
 }
 
-func selectedPreviewUpgrade(titan, continuations, films, broadcast, refresh bool) (previewUpgrade, error) {
+func selectedPreviewUpgrade(titan, continuations, films, broadcast, refresh, titanFinale bool) (previewUpgrade, error) {
 	selected := noPreviewUpgrade
 	for _, option := range []struct {
 		set     bool
 		upgrade previewUpgrade
-	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}, {broadcast, broadcastPreviewUpgrade}, {refresh, refreshPreviewUpgrade}} {
+	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}, {broadcast, broadcastPreviewUpgrade}, {refresh, refreshPreviewUpgrade}, {titanFinale, titanFinalUpgrade}} {
 		if !option.set {
 			continue
 		}
@@ -141,7 +143,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 
 	// A temporary dashboard install or build failure must not create or
 	// lock the retained rehearsal. Touch it only once the dashboard is ready.
-	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade)
+	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade || upgrade == titanFinalUpgrade)
 	if err != nil {
 		return err
 	}
@@ -181,6 +183,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			fmt.Fprintln(output, "Added the reviewed Attack on Titan seasons. Existing accounts, progress and follows were kept.")
 		} else {
 			fmt.Fprintln(output, "The reviewed Attack on Titan seasons are already present; no catalog changes were made.")
+		}
+	} else if upgrade == titanFinalUpgrade {
+		added, err := seedTitanFinalSeasons(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added {
+			fmt.Fprintln(output, "Added four reviewed Attack on Titan finale editions. Existing accounts, progress and follows were kept.")
+		} else {
+			fmt.Fprintln(output, "The reviewed Attack on Titan finale editions are already present; no catalog changes were made.")
 		}
 	} else if upgrade == continuationUpgrade {
 		added, err := addProgressionContinuations(ctx, admin, time.Now().UTC())

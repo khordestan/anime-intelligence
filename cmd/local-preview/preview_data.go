@@ -78,6 +78,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
+	if _, err := seedTitanFinalSeasons(ctx, admin, now); err != nil {
+		return err
+	}
+
 	if err := seedDoroRehearsal(ctx, admin, now); err != nil {
 		return err
 	}

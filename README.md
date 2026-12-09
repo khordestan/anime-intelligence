@@ -107,6 +107,17 @@ go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
 
 This bundled update preserves the existing original-series ID, synthetic accounts, progress and follows. It adds no schedules or notices, requires no provider connection, and safely does nothing on a second run. It refuses to guess if existing records conflict. Omit the option for normal starts. New rehearsal directories already include these seasons.
 
+The [four reviewed Attack on Titan finale editions](docs/evidence/preview-titan-final/README.md)
+are also included in fresh previews. To add them to an existing private
+synthetic rehearsal that already contains the original-season bundle:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-titan-finale
+```
+
+This opt-in retains existing accounts, progress and follows. The film is an
+alternate cut, not another TV episode or sequel.
+
 If your retained rehearsal already has the five reviewed first seasons for
 Solo Leveling, Shangri-La Frontier, BOFURI, Shield Hero and One-Punch Man, stop it
 and add the six reviewed continuations without replacing the state directory:
