@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/local-preview-macos.yml"
       - "cmd/local-preview/**"
+      - "cmd/api/**"
       - "internal/**"
       - "migrations/**"
       - "deployments/*-role.sql"
@@ -19,6 +20,7 @@ on:
     paths:
       - ".github/workflows/local-preview-macos.yml"
       - "cmd/local-preview/**"
+      - "cmd/api/**"
       - "internal/**"
       - "migrations/**"
       - "deployments/*-role.sql"
@@ -74,8 +76,18 @@ jobs:
         run: go test -count=1 -v -run 'TestReviewedFilm|TestFreshPreviewReviewedFilm|TestFreshPreviewFinalesKeepBroadcastScope|TestFreshPreviewFrierenScopesSeasonsAndBroadcasts|TestFreshPreviewReviewsOnlyExactContinuationStyles|TestRetainedBroadcastCatalog|TestFreshPreviewWatchListPortability' ./cmd/local-preview
       - name: Install pinned dashboard and browser dependencies
         working-directory: web
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/stock-beta-browsers
         run: |
           npm ci
           npm exec -- playwright install chromium
+      - name: Rehearse stock API and dashboard private-beta path
+        env:
+          LOCAL_PREVIEW_INTEGRATION: "1"
+          STOCK_BETA_BROWSER: "1"
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/stock-beta-browsers
+        run: go test -count=1 -v -run '^TestStockPrivateBetaRehearsal$' ./cmd/local-preview
       - name: Rehearse loopback progress and synthetic alerts
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/stock-beta-browsers
         run: bash scripts/check-retained-alerts.sh

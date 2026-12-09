@@ -1,0 +1,59 @@
+// Test-only: receive synthetic credentials over stdin, never args or logs.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium, expect } from "@playwright/test";
+
+const { APIAddress, Owners } = JSON.parse(readFileSync(0, "utf8"));
+const dashboard = "http://127.0.0.1:3000";
+assert.match(APIAddress, /^127\.0\.0\.1:[1-9][0-9]{0,4}$/);
+assert.equal(Owners.length, 2);
+const api = "http://" + APIAddress;
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+let phase = "sign-in";
+try {
+  for (const owner of Owners) {
+    assert.match(owner.Email, /^stock-(one|two)@example\.test$/);
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    try {
+      await context.route("**/*", route => {
+        const { origin } = new URL(route.request().url());
+        return origin === dashboard || origin === api ? route.continue() : route.abort();
+      });
+      const page = await context.newPage();
+      phase = "sign-in";
+      await page.goto(dashboard);
+      await page.getByLabel("Email", { exact: true }).fill(owner.Email);
+      await page.getByLabel("Password", { exact: true }).fill(owner.Password);
+      const signIn = page.waitForResponse(response => response.url() === api + "/api/v1/auth/login" && response.request().method() === "POST");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      assert.equal((await signIn).status(), 200);
+      phase = "private library";
+      const library = page.getByRole("region", { name: "My Library", exact: true });
+      const entry = library.getByRole("article");
+      await expect(entry).toHaveCount(1);
+      await expect(entry).toContainText("Dorohedoro Season 2");
+      await expect(entry).toContainText(owner.Episodes + "/11 episodes watched");
+      await expect(entry.getByLabel("Rating Dorohedoro Season 2", { exact: true })).toHaveValue(String(owner.Rating));
+      await expect(entry.getByLabel("Season rating Dorohedoro Season 2", { exact: true })).toHaveValue(String(owner.SeasonRating));
+
+      phase = "cited catalog";
+      // Search hides items already in the signed-in owner's library.
+      // Open the reviewed installment from that library entry instead.
+      await entry.getByRole("button", { name: "View catalog details Dorohedoro Season 2", exact: true }).click();
+      const details = entry.getByRole("region", { name: "Catalog details Dorohedoro Season 2", exact: true });
+      const dates = details.getByRole("region", { name: "Confirmed episode dates", exact: true });
+      const day = dates.getByText("2026-04-22", { exact: true });
+      await expect(day).toBeVisible();
+      const row = dates.getByRole("listitem").filter({ hasText: "2026-04-22" });
+      await expect(row.getByRole("link", { name: "Release source", exact: true })).toHaveAttribute("href", "https://dorohedoro.net/news/news_20260428_01.html");
+    } finally {
+      await context.close();
+    }
+  }
+  console.log("Stock beta browser verified");
+} catch {
+  console.log("Stock beta browser failed: " + phase);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

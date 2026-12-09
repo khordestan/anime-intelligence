@@ -36,6 +36,41 @@ The reviewed-style filter first applies the other catalog filters. It uses an in
 
 The PostgreSQL reliability test `TestDashboardProgressRetryAfterReplicaResponseLoss` drops an HTTP response after the first replica commits, then takes that replica offline. The second replica remains ready, rejects the stale retry and accepts the next update after the dashboard rereads progress.
 
+## Rehearse the stock private-beta path
+
+From the repository root with Go and PostgreSQL 17 tools on PATH, run:
+
+```sh
+LOCAL_PREVIEW_INTEGRATION=1 go test -count=1 -v   -run '^TestStockPrivateBetaRehearsal$' ./cmd/local-preview
+```
+
+This builds and starts the stock `cmd/api` executable, not the local preview
+router. It creates a new local database, uses the restricted API role, and
+adds the already reviewed offline Dorohedoro broadcast sample to the default
+migration data. It uses
+real registration and email verification for two disposable `example.test`
+accounts through the loopback TLS mailbox. It stops the API and checks that
+both owners' different exact progress and scores for the same title survive
+restart, while attempts to read or mutate the other owner's entry fail.
+The franchise follow remains private, and historical source dates do not
+generate release or delivery jobs. No host configuration or existing database
+is used; the disposable database and proof mailbox are removed at exit.
+
+With the pinned web dependencies and Playwright's Chromium installed, set
+`STOCK_BETA_BROWSER=1` on the same command and keep loopback port 3000 free.
+The optional phase builds the stock dashboard and signs both owners in through
+separate clean browser contexts after the API restart. It checks each owner's
+own progress and ratings and verifies the catalog's exact source link.
+Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` or `PLAYWRIGHT_BROWSERS_PATH` to point
+to the installed browser, and optionally `STOCK_BETA_NPM_CACHE` for an
+existing private npm cache outside the checkout and temporary test data.
+
+This is not proof of dashboard deployment, production email delivery, or
+catalog-wide coverage. Before a private environment can be used with real
+accounts, review its data scope and backing sources,
+operator and access boundaries, identity delivery, monitoring and recovery.
+No source, delivery worker or deployment is enabled by this test.
+
 ## Plan a controlled rollout
 
 The runbook assumes a separately authorized environment with private database access, a deployment operator and an approved application commit. Rehearse the sequence on disposable or authorized staging infrastructure before scheduling a production change.
