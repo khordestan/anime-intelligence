@@ -47,6 +47,22 @@ To try the tracker, reviewed style filters and a simulated in-app release alert 
 go run ./cmd/local-preview
 ```
 
+On macOS with Apple Silicon, put Homebrew's PostgreSQL 17 tools on your PATH
+before starting the preview. With Go 1.26 and Node.js 22 installed, run:
+
+```sh
+brew install postgresql@17
+export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+postgres --version
+go run ./cmd/local-preview
+```
+
+Leave PostgreSQL services stopped unless you need one for something else. The
+preview starts its own disposable loopback database, so no Homebrew service,
+external account or database credentials are needed. The
+[Apple Silicon rehearsal](.github/workflows/local-preview-macos.yml) runs the
+same preview with two synthetic accounts and a simulated release on macOS 26.
+
 Open the loopback dashboard URL and use the disposable preview sign-in printed in the terminal. The command starts a fresh private PostgreSQL database, installs the pinned dashboard dependencies in a temporary directory, and loads the small built-in catalog plus five reviewed style samples and [seven classic TV titles with independently checked episode totals](docs/evidence/preview-tv/README.md). It does not read an existing database or dotenv file, start a worker, connect to a catalog provider, send email, or expose a public service. Use test data only. Ctrl-C stops the processes and deletes the temporary database; the preview is not persistent.
 
 If another local service uses port 3000 or 8080, choose distinct unused ports above 1023, for example:
