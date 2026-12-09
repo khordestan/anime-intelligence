@@ -24,7 +24,16 @@
       "episodeCount": 11,
       "relations": [{"externalId": "season-1", "type": "PREQUEL"}],
       "confirmedEpisodeDates": [
+        {"number": 1, "date": "2026-04-01", "reference": "https://www.crunchyroll.com/ar/watch/GE00375261ENUS/lets-use-our-resources-with-care--horror-bloody-mansion-slaughter-dance"},
+        {"number": 2, "date": "2026-04-01", "reference": "https://www.crunchyroll.com/watch/GE00375262JAJP/meoto-zenzai--mastema-subnade--the-tragic-tale-of-the-cross-eyes"},
+        {"number": 3, "date": "2026-04-01", "reference": "https://www.crunchyroll.com/watch/GE00375263JAJP/sweet-home--shining-youth--memories-keep-circling-round-and-round--come-back-home"},
+        {"number": 4, "date": "2026-04-08", "reference": "https://www.crunchyroll.com/watch/GE00375264JAJP/golden-beetles-are-rich--cute-butcher--door-to-the-past"},
+        {"number": 5, "date": "2026-04-15", "reference": "https://www.crunchyroll.com/watch/GE00375265JAJP/meeting-in-the-rain--travel-companions--final-night-for-two"},
         {"number": 6, "date": "2026-04-22", "reference": "https://dorohedoro.net/news/news_20260428_01.html"},
+        {"number": 7, "date": "2026-04-29", "reference": "https://www.crunchyroll.com/watch/GE00375267JAJP/my-secret-plancross-eye-expeditiondeformed-reunion"},
+        {"number": 8, "date": "2026-05-06", "reference": "https://dorohedoro.net/news/news_20260507_01.html"},
+        {"number": 9, "date": "2026-05-13", "reference": "https://www.primevideo.com/-/fil/detail/0OF5X8JSOR3G488NN4AB2YZE9X"},
+        {"number": 10, "date": "2026-05-20", "reference": "https://www.crunchyroll.com/watch/GE00375270JAJP/episode-10"},
         {"number": 11, "date": "2026-05-27", "reference": "https://dorohedoro.net/news/news_20260527_01.html"}
       ]
     },

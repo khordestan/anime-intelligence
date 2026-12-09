@@ -21,6 +21,17 @@ func TestDorohedoroPreviewAllowsReviewedDaysNotReleaseObservations(t *testing.T)
 	if err != nil || len(s.Titles) != 3 {
 		t.Fatal("reviewed franchise could not load", err)
 	}
+	wantDays := []string{"2026-04-01", "2026-04-01", "2026-04-01", "2026-04-08", "2026-04-15",
+		"2026-04-22", "2026-04-29", "2026-05-06", "2026-05-13", "2026-05-20", "2026-05-27"}
+	if got := s.Titles[1].ConfirmedEpisodeDates; len(got) != len(wantDays) {
+		t.Fatalf("expected all 11 exact past dates, got %d", len(got))
+	} else {
+		for i, date := range got {
+			if date.Number != i+1 || date.Date != wantDays[i] {
+				t.Fatalf("episode %d: unexpected date %+v", i+1, date)
+			}
+		}
+	}
 	for name, modify := range map[string]func(*feed.Snapshot){
 		"season one date spill": func(s *feed.Snapshot) {
 			s.Titles[0].ConfirmedEpisodeDates = []feed.ConfirmedEpisodeDate{s.Titles[1].ConfirmedEpisodeDates[0]}
