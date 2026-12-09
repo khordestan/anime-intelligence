@@ -57,6 +57,24 @@ go run ./cmd/local-preview -dashboard-port 13000 -api-port 18080
 
 Open the exact dashboard URL printed by the command. Both ports still bind only to `127.0.0.1`. The two options also work with retained rehearsal state.
 
+If you plan to run the preview more than once, opt into a private npm cache.
+The first run still installs the pinned packages. Subsequent runs can reuse
+the downloads, including when the npm registry is unavailable:
+
+```sh
+mkdir -m 700 "$HOME/anime-intelligence-npm-cache"
+go run ./cmd/local-preview -npm-cache "$HOME/anime-intelligence-npm-cache"
+# After a successful first run, while using the same dependency versions:
+go run ./cmd/local-preview -npm-cache "$HOME/anime-intelligence-npm-cache" -npm-offline
+```
+
+The cache is separate from the checkout and any retained rehearsal state.
+It stores npm's cache, not the dashboard build, watch history or account data.
+The preview still builds in a temporary directory, including in offline npm
+mode. Go needs its own dependencies already downloaded if you are offline.
+When the lockfile or platform changes and a package is missing, rerun without
+`-npm-offline` to fill the cache.
+
 To rehearse a restart **with synthetic data only**, explicitly choose a new state directory outside the checkout, under an existing private parent:
 
 ```sh
