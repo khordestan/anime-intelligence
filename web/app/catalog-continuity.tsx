@@ -14,7 +14,7 @@ type Graph = {
 };
 
 export default function CatalogContinuity({ client, id, title, onSelect, onError }: {
-  client: ApiClient; id: string; title: string; onSelect: (id: string) => void; onError: (error: unknown) => void;
+  client: ApiClient; id: string; title: string; onSelect: (id: string) => void; onError?: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [graph, setGraph] = useState<Graph | null>(null);
@@ -31,7 +31,7 @@ export default function CatalogContinuity({ client, id, title, onSelect, onError
       const next = await client.request<Graph>("/anime/" + id + "/continuity");
       if (alive.current && current === revision.current) setGraph(next);
     } catch (err) {
-      if (alive.current && current === revision.current) { setError("Could not load linked titles. Try again."); onError(err); }
+      if (alive.current && current === revision.current) { setError("Could not load linked titles. Try again."); onError?.(err); }
     } finally { if (alive.current && current === revision.current) setBusy(false); }
   }
   const titles = new Map(graph?.nodes.map(node => [node.id, node.title]) ?? []);

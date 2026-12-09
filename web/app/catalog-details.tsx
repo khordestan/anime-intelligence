@@ -24,7 +24,7 @@ type Details = {
   episodes: { provider?: string; number: number; track: string; scheduledAt?: string; releasedAt?: string; revision: number }[];
 };
 export default function CatalogDetails({ client, id, title, onError, assistedAnalysis }: {
-  client: ApiClient; id: string; title: string; assistedAnalysis?: boolean; onError: (error: unknown) => void;
+  client: ApiClient; id: string; title: string; assistedAnalysis?: boolean; onError?: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [requestedId, setRequestedId] = useState(id);
@@ -45,15 +45,21 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
       const next = await client.request<Details>("/anime/" + nextId + "/details");
       if (alive.current && current === revision.current) setDetails(next);
     } catch (err) {
-      if (alive.current && current === revision.current) { setError("Could not load catalog details. Try again."); onError(err); }
+      if (alive.current && current === revision.current) { setError("Could not load catalog details. Try again."); onError?.(err); }
     } finally { if (alive.current && current === revision.current) setBusy(false); }
   }
   const categorized = new Set([...(details?.themes ?? []), ...(details?.demographics ?? [])].map(value => value.toLowerCase()));
   const otherTags = details?.tags.filter(value => !categorized.has(value.toLowerCase())) ?? [];
-  return <div className="mt-3 text-sm">
-    {!open ? <button aria-label={"View catalog details " + title} onClick={() => void load()} className="text-xs text-violet-200 underline">View catalog details</button> :
-      <section aria-label={"Catalog details " + title} className="rounded-xl border border-white/10 p-3">
-        <button onClick={() => { revision.current++; setOpen(false); setBusy(false); }} className="text-xs underline">Close catalog details</button>
+  return <section aria-label={open ? "Catalog details " + title : undefined}
+    className={open ? "mt-3 rounded-xl border border-white/10 p-3 text-sm" : "mt-3 text-sm"}>
+    <button type="button" aria-expanded={open} aria-label={open ? undefined : "View catalog details " + title}
+      onClick={() => {
+        if (open) { revision.current++; setOpen(false); setBusy(false); }
+        else void load();
+      }} className="text-xs text-violet-200 underline">
+      {open ? "Close catalog details" : "View catalog details"}
+    </button>
+    {open && <>
         {requestedId !== id && <button type="button" disabled={busy} onClick={() => void load(id)}
           className="ml-3 text-xs underline disabled:opacity-50">Back to {title}</button>}
         {busy && <p role="status" className="mt-2 text-xs text-slate-400">Loading catalog details…</p>}
@@ -125,6 +131,6 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
           {details.episodes.length > limit && <button onClick={() => setLimit(limit + 20)} className="text-xs underline">Show more episode schedules</button>}
           <p className="text-xs text-slate-500">Scheduled dates can change. A scheduled date alone does not confirm availability.</p>
         </div>}
-      </section>}
-  </div>;
+    </>}
+  </section>;
 }
