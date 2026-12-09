@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "candidateLimit": 3,
+  "cases": [
+    {
+      "id": "magic-school-premise",
+      "preferences": {
+        "world.magic_academy": {
+          "weight": 1,
+          "confidence": 1
+        }
+      },
+      "candidates": [
+        {
+          "animeId": "33100000-0000-4000-8000-000000000001",
+          "title": "Wistoria: Wand and Sword",
+          "features": [
+            {"key": "world.magic_academy", "value": 1, "confidence": 1},
+            {"key": "world.dungeon_exploration", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000002",
+          "title": "Mashle: Magic and Muscles",
+          "features": [
+            {"key": "world.magic_academy", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000003",
+          "title": "Little Witch Academia",
+          "features": [
+            {"key": "world.magic_academy", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000004",
+          "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+          "features": [
+            {"key": "world.dungeon_exploration", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000005",
+          "title": "Delicious in Dungeon",
+          "features": [
+            {"key": "world.dungeon_exploration", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "30000000-0000-4000-8000-000000000681",
+          "title": "Overlord",
+          "features": [
+            {"key": "protagonist.overpowered", "value": 1, "confidence": 1},
+            {"key": "power.magic", "value": 1, "confidence": 1},
+            {"key": "world.dark_fantasy", "value": 1, "confidence": 0.95}
+          ]
+        }
+      ],
+      "relevant": [
+        "33100000-0000-4000-8000-000000000001",
+        "33100000-0000-4000-8000-000000000002",
+        "33100000-0000-4000-8000-000000000003"
+      ],
+      "irrelevant": [
+        "33100000-0000-4000-8000-000000000004",
+        "33100000-0000-4000-8000-000000000005"
+      ]
+    },
+    {
+      "id": "dungeon-expedition-premise",
+      "preferences": {
+        "world.dungeon_exploration": {
+          "weight": 1,
+          "confidence": 1
+        }
+      },
+      "candidates": [
+        {
+          "animeId": "33100000-0000-4000-8000-000000000001",
+          "title": "Wistoria: Wand and Sword",
+          "features": [
+            {"key": "world.magic_academy", "value": 1, "confidence": 1},
+            {"key": "world.dungeon_exploration", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000002",
+          "title": "Mashle: Magic and Muscles",
+          "features": [
+            {"key": "world.magic_academy", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000003",
+          "title": "Little Witch Academia",
+          "features": [
+            {"key": "world.magic_academy", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000004",
+          "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+          "features": [
+            {"key": "world.dungeon_exploration", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "33100000-0000-4000-8000-000000000005",
+          "title": "Delicious in Dungeon",
+          "features": [
+            {"key": "world.dungeon_exploration", "value": 1, "confidence": 1}
+          ]
+        },
+        {
+          "animeId": "30000000-0000-4000-8000-000000000681",
+          "title": "Overlord",
+          "features": [
+            {"key": "protagonist.overpowered", "value": 1, "confidence": 1},
+            {"key": "power.magic", "value": 1, "confidence": 1},
+            {"key": "world.dark_fantasy", "value": 1, "confidence": 0.95}
+          ]
+        }
+      ],
+      "relevant": [
+        "33100000-0000-4000-8000-000000000001",
+        "33100000-0000-4000-8000-000000000004",
+        "33100000-0000-4000-8000-000000000005"
+      ],
+      "irrelevant": [
+        "33100000-0000-4000-8000-000000000002",
+        "33100000-0000-4000-8000-000000000003"
+      ]
+    }
+  ]
+}

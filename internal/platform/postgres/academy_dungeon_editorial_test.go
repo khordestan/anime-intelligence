@@ -23,6 +23,7 @@ import (
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/curation"
+	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
@@ -179,4 +180,69 @@ func TestReviewedSeasonOneAcademyAndDungeon(t *testing.T) {
 			t.Fatalf("wrong scope or extra evidence for %s: %+v", c.external, details)
 		}
 	}
+
+	// Give two verified synthetic owners the contrasting offline probe intents.
+	call := func(method, path, token, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		handler.ServeHTTP(w, req)
+		return w
+	}
+	declare := func(email, key string) string {
+		t.Helper()
+		account, err := db.Register(ctx, email, "synthetic-settings-profile-password")
+		if err != nil {
+			t.Fatal(err)
+		}
+		verifyAccount(t, db, account.Token)
+		w := call(http.MethodPut, "/preferences/"+key, account.Token, `{"weight":1}`)
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("declare %s: %d %s", key, w.Code, w.Body)
+		}
+		return account.Token
+	}
+	assertMatches := func(token, key string, want []string) {
+		t.Helper()
+		w := call(http.MethodGet, "/recommendations?limit=3", token, "")
+		var page postgres.PersonalMatches
+		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" ||
+			json.Unmarshal(w.Body.Bytes(), &page) != nil {
+			t.Fatalf("evaluate %s: %d %s", key, w.Code, w.Body)
+		}
+		var got []string
+		for _, match := range page.Items {
+			got = append(got, match.AnimeID)
+			if len(match.Evidence) != 1 || match.Evidence[0].FeatureKey != key ||
+				match.Evidence[0].Direction != "match" {
+				t.Fatalf("unexpected evidence for %s: %+v", key, match)
+			}
+		}
+		slices.Sort(got)
+		if len(page.Profile) != 1 || page.Profile[0].Key != key || !slices.Equal(got, want) {
+			t.Fatalf("preference %s: got matches %v and profile %+v; want %v", key, got, page.Profile, want)
+		}
+	}
+	schoolToken := declare("settings-school@example.test", academy)
+	dungeonToken := declare("settings-expedition@example.test", dungeon)
+	assertMatches(schoolToken, academy, []string{ids[0], ids[1], ids[2]})
+	assertMatches(dungeonToken, dungeon, []string{ids[0], ids[3], ids[4]})
+
+	// Simulate a later withdrawal only in this test database. The source
+	// fixture is unchanged; this does not assert an actual publisher revision.
+	zero, certain := 0.0, 1.0
+	probe := curation.Snapshot{
+		Version: 1, ObservedAt: snapshot.ObservedAt.Add(time.Second),
+		Records: []curation.Record{{
+			AnimeID: ids[0], FeatureKey: dungeon, Value: &zero, Confidence: &certain,
+			Reference: "https://example.test/coverage-ablation",
+		}},
+	}
+	if got, err := curation.Apply(ctx, curator, probe, now); err != nil || got.Inserted != 1 {
+		t.Fatalf("coverage probe: %+v %v", got, err)
+	}
+	assertMatches(schoolToken, academy, []string{ids[0], ids[1], ids[2]})
+	assertMatches(dungeonToken, dungeon, []string{ids[3], ids[4]})
 }

@@ -22,6 +22,26 @@ Run `go run ./cmd/evaluate-personal-match -k 10 < fixture.json` to compare Perso
 
 Run the synthetic smoke fixture with `go run ./cmd/evaluate-personal-match -k 1 < cmd/evaluate-personal-match/testdata/synthetic.json`.
 
+### Publisher-premise quality probe
+
+```sh
+go run ./cmd/evaluate-personal-match -k 3 < cmd/evaluate-personal-match/testdata/publisher-settings.json
+```
+
+This offline probe uses the same six exact TV entries for two synthetic preferences, with no ratings, reactions, real accounts, or private histories. The recommender gets positive evidence and a single declared preference, not the relevance labels. The labels are editorial judgments from premise descriptions, not measurements of viewer satisfaction. The two intents are (1) a story substantially set around attending a magic school, and (2) a story where adventurers meaningfully explore an underground dungeon. Other uses of magic or a passing dungeon appearance do not suffice. The contrast judgments describe only these intents, not the absence of a setting everywhere in a series.
+
+| Entry | Magic school | Dungeon expedition | Primary reference and basis |
+| --- | --- | --- | --- |
+| Wistoria: Wand and Sword (2024) | Relevant | Relevant | [Official anime site](https://wistoria-anime-en.com/1st/) describes Will attending an academy and undertaking dungeon expeditions for credits. |
+| Mashle: Magic and Muscles (2023) | Relevant | Irrelevant | [Official anime site](https://mashleanime.com/1st/) centers the premise on enrollment and advancement at wizard school, not an expedition into a dungeon. |
+| Little Witch Academia (2017 TV) | Relevant | Irrelevant | [Official TV episode one](https://littlewitchacademia.jp/tv1st/story/01.html) centers the premise on Akko gaining entry to Luna Nova and starting school. |
+| Is It Wrong to Try to Pick Up Girls in a Dungeon? (2015) | Irrelevant | Relevant | [Official first-season premise](https://danmachi.com/danmachi/story/introduction.html) and [episode one](https://danmachi.com/danmachi/story/episode1.html) describe Bell's adventures in Orario's underground labyrinth, not school attendance. |
+| Delicious in Dungeon (2024) | Irrelevant | Relevant | [Official first-season introduction](https://delicious-in-dungeon.com/en/) follows a party descending through the dungeon on a rescue, not school attendance. |
+| Overlord (2015) | Unjudged | Unjudged | [Official first-season introduction](https://overlord-anime.com/_season1/introduction.html) supports a magical dark-fantasy premise. This probe does not resolve either narrower setting for this title. |
+
+The scorer inputs reuse the positive observations in [academy/dungeon evidence](evidence/academy-dungeon/features.json) and [protagonist premises](evidence/protagonist-premises/features.json) for the corresponding fixture IDs. A cap of three intentionally exercises a narrow preselection. Each probe retrieved and ranked all three judged matches in its first three places; alphabetical order found one of three school matches and two of three dungeon matches. At `-k 5`, Overlord is returned by the baseline and counted as unjudged, not a reviewed negative. A regression also removes only Wistoria's dungeon observation while keeping its positive judgment: dungeon retrieval and ranking recall both drop to two of three, while school ranking and the alphabetical baseline stay unchanged. This shows how an evidence gap can hide a relevant title. The restricted PostgreSQL API regression imports the five reviewed setting titles with the curator role and checks the corresponding lists for two verified synthetic owners. It then applies a simulated withdrawal for Wistoria’s dungeon observation through the curator, checks that only the dungeon list changes, and leaves the original source fixture untouched. The titles were chosen for contrast and the input features and judgments share premise sources; this is neither representative nor independent human review and does not measure live database coverage.
+
+
 The output gives recall@k and reciprocal rank@k per case and the mean across cases. Recall divides relevant hits by the number of relevant candidates. Reciprocal rank is the inverse of the first relevant result position within k, or zero if no relevant result appears. Use reviewed or synthetic fixtures without account identifiers or real watch histories.
 
 ```json
