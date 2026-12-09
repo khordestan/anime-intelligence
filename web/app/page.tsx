@@ -38,6 +38,7 @@ type Anime = {
 };
 type Entry = {
   id: string;
+  mediaType?: string;
   animeId: string;
   title: string;
   watchStatus: string;
@@ -51,6 +52,12 @@ type Entry = {
   seasonRatingAvailable?: boolean;
   updatedAt?: string;
 };
+// Empty episodic data is normal for a film. Keep any existing episodic
+// data editable, and do not infer a film from a title or a missing count.
+function isStatusOnlyFilm(entry: Entry): boolean {
+  return entry.mediaType === "MOVIE" && entry.episodesWatched === 0 && !entry.exactProgress &&
+    !(entry.totalEpisodes && entry.totalEpisodes > 0) && entry.storedEpisodeTotal == null;
+}
 type BulkStatusTarget = { id: string; title: string; expectedUpdatedAt?: string; expectedCycle: number; expectedEpisodesWatched: number; canAdvance: boolean; expectedTotalEpisodes?: number };
 const maxBulkStatusEntries = 25;
 
@@ -350,7 +357,7 @@ export default function Home() {
     const entries = library.filter(entry =>
       (filter === "ALL" || entry.watchStatus === filter) &&
       entry.title.toLowerCase().includes(titleQuery) &&
-      (libraryProgress === "ALL" || (libraryProgress === "EXACT" ? entry.exactProgress === true : entry.exactProgress !== true)) &&
+      (libraryProgress === "ALL" || (libraryProgress === "EXACT" ? entry.exactProgress === true : !entry.exactProgress && !isStatusOnlyFilm(entry))) &&
       (libraryRating === "ALL" ||
         (libraryRating === "UNRATED" ? entry.rating == null :
           libraryRating === "RATED" ? entry.rating != null :
@@ -953,7 +960,7 @@ export default function Home() {
                                 expectedCycle: e.watchCycle ?? 1,
                                 expectedEpisodesWatched: e.episodesWatched,
                                 expectedTotalEpisodes: e.totalEpisodes && e.totalEpisodes > e.episodesWatched ? e.totalEpisodes : undefined,
-                                canAdvance: !e.exactProgress && e.episodesWatched < (e.totalEpisodes || 100000),
+                                canAdvance: !isStatusOnlyFilm(e) && !e.exactProgress && e.episodesWatched < (e.totalEpisodes || 100000),
                               }];
                             });
                           }} />
@@ -962,9 +969,8 @@ export default function Home() {
                     )}
                     {mode === "postgres" && <p className="mt-1 text-xs text-slate-500">Viewing pass {e.watchCycle ?? 1}</p>}
                     <p className="mt-1 text-xs text-slate-500">
-                      {e.episodesWatched}
-                      {e.totalEpisodes ? "/" + e.totalEpisodes : ""} episodes
-                      watched
+                      {isStatusOnlyFilm(e) ? "Film · tracked by watch status" :
+                        <>{e.episodesWatched}{e.totalEpisodes ? "/" + e.totalEpisodes : ""} episodes watched</>}
                     </p>
                   </div>
                   <select
@@ -1000,7 +1006,7 @@ export default function Home() {
                       </option>
                     ))}
                   </select>
-                  <button
+                  {!isStatusOnlyFilm(e) && <button
                     disabled={busy || !!e.exactProgress}
                     title={e.exactProgress ? "Use Edit watched episodes to preserve exact selections." : undefined}
                     onClick={() =>
@@ -1009,7 +1015,7 @@ export default function Home() {
                     className="rounded-lg border border-white/10 px-3 py-2 text-xs"
                   >
                     +1 episode
-                  </button>
+                  </button>}
                 </div>
                 {mode === "postgres" && e.seasonRatingAvailable && (
                   <label className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-400">
@@ -1030,7 +1036,7 @@ export default function Home() {
                   </label>
                 )}
                 <CatalogDetails key={`catalog:${session?.user.id ?? "public"}:${e.animeId}`} client={client} id={e.animeId} title={e.title} onError={handleError} assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified} />
-                {mode === "postgres" && session?.user.emailVerified && (
+                {mode === "postgres" && session?.user.emailVerified && !isStatusOnlyFilm(e) && (
                   <EpisodeEditor key={`episodes:${session.user.id}:${e.id}`} client={client} id={e.id} title={e.title} disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
                 )}
                 {mode === "postgres" && session?.user.emailVerified && (

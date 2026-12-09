@@ -27,3 +27,18 @@ as an earlier row, or has exact episode selections unsupported by the
 destination. Correct the file or choose an installation with the same
 reviewed catalog before retrying. It never echoes file titles or private
 tracker data in a validation error.
+
+## Film viewing status
+
+The dashboard uses the catalog's explicit movie format. A film without a
+positive catalog episode total or any saved episode progress or total shows
+watch status and rating instead of episode controls. It remains eligible for
+bulk status and rating changes, but is not eligible for bulk episode progress
+or the episode-count view. Film entries with stored progress or totals keep
+those controls; unknown formats are not assumed to be films. This changes
+presentation, not the tracker API's mutation rules or exported data.
+
+For the two-account browser check, start a new local synthetic rehearsal with
+the documented `-rehearsal-state` option, then pass that rehearsal's
+`synthetic-accounts.txt` path to `node web/acceptance/movie-library.mjs`.
+The script acts only on the two synthetic accounts and loopback addresses.

@@ -1320,6 +1320,7 @@ paths:
     get:
       security: [{ bearerAuth: [] }]
       summary: List library entries
+      description: PostgreSQL entries include the canonical mediaType. A legacy JSON-mode entry may omit it.
       responses:
         "200": { description: User library }
         "401": { description: Missing or invalid session in PostgreSQL mode }
@@ -1339,7 +1340,7 @@ paths:
                 watchStatus: { type: string, enum: [PLANNING, WATCHING, COMPLETED, ON_HOLD, DROPPED] }
                 episodesWatched: { type: integer, minimum: 0 }
       responses:
-        "201": { description: Library entry created }
+        "201": { description: Library entry created; PostgreSQL responses include canonical mediaType }
         "401": { description: Missing or invalid session in PostgreSQL mode }
         "403": { description: email_verification_required in PostgreSQL mode; account controls remain accessible }
   /api/v1/tracker/export:
@@ -1562,6 +1563,7 @@ paths:
                         watchStatus: { type: string }
                         episodesWatched: { type: integer }
                         exactProgress: { type: boolean }
+                        mediaType: { type: string, enum: [TV, MOVIE, OVA, ONA, SPECIAL, MUSIC, UNKNOWN], description: Canonical catalog format when available }
                         storedEpisodeTotal: { type: integer, minimum: 0, description: Episode total stored with the owner’s progress when present }
                         watchCycle: { type: integer }
                         updatedAt: { type: string, format: date-time }
