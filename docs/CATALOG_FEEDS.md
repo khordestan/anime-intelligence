@@ -72,6 +72,8 @@ Use a policy file to check minimum title counts, field presence in the candidate
 go run ./cmd/catalog-check -input snapshot.json -reference reviewed.json -quality-policy policy.json
 ```
 
+For a time-sensitive comparison, add `"maxObservationSkewSeconds": 300` (example tolerance: five minutes). The policy requires a reviewed reference, measures the absolute difference between the two recorded observation times, and fails the overall gate if that difference exceeds the inclusive limit. Values range from 0 (the same instant) to 31,622,400 (366 days). See `quality.observationSkew` for the measured difference, limit and decision. The field tallies still show raw agreement for diagnosis; an otherwise good score cannot override a failed time check. Omit the option for historical comparisons where the difference is intentional. Comparable timestamps alone do not prove source freshness, licensing or actual episode availability.
+
 The example policy below is for a synthetic test. Choose field thresholds and minimum sample sizes after review for each actual source and scope.
 
 ```json

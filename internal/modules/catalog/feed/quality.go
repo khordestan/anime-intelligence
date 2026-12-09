@@ -5,13 +5,15 @@ import (
 	"io"
 	"math"
 	"slices"
+	"time"
 )
 
 type QualityPolicy struct {
-	Version   int                          `json:"version"`
-	MinTitles int                          `json:"minTitles"`
-	Presence  map[string]*float64          `json:"presence"`
-	Accuracy  map[string]AccuracyThreshold `json:"accuracy"`
+	Version                   int                          `json:"version"`
+	MinTitles                 int                          `json:"minTitles"`
+	Presence                  map[string]*float64          `json:"presence"`
+	Accuracy                  map[string]AccuracyThreshold `json:"accuracy"`
+	MaxObservationSkewSeconds *int                         `json:"maxObservationSkewSeconds,omitempty"`
 }
 
 type AccuracyThreshold struct {
@@ -26,11 +28,18 @@ type QualityResult struct {
 	Passed      bool     `json:"passed"`
 }
 
+type ObservationSkewResult struct {
+	Seconds    float64 `json:"seconds"`
+	MaxSeconds int     `json:"maxSeconds"`
+	Passed     bool    `json:"passed"`
+}
+
 type QualityReport struct {
 	Passed           bool                     `json:"passed"`
 	EnoughCandidates bool                     `json:"enoughCandidates"`
 	Presence         map[string]QualityResult `json:"presence,omitempty"`
 	Accuracy         map[string]QualityResult `json:"accuracy,omitempty"`
+	ObservationSkew  *ObservationSkewResult   `json:"observationSkew,omitempty"`
 }
 
 func DecodeQualityPolicy(reader io.Reader) (QualityPolicy, error) {
@@ -52,6 +61,18 @@ func EvaluateQuality(policy QualityPolicy, coverage SnapshotCoverage, reference 
 	}
 	out := QualityReport{EnoughCandidates: coverage.Titles >= policy.MinTitles}
 	out.Passed = out.EnoughCandidates
+	if limit := policy.MaxObservationSkewSeconds; limit != nil {
+		const maxPolicySkewSeconds = 366 * 24 * 60 * 60
+		if *limit < 0 || *limit > maxPolicySkewSeconds || reference == nil ||
+			reference.CandidateObservedAt.IsZero() || reference.ReferenceObservedAt.IsZero() {
+			return QualityReport{}, ErrInvalid
+		}
+		skew := reference.CandidateObservedAt.Sub(reference.ReferenceObservedAt).Abs()
+		out.ObservationSkew = &ObservationSkewResult{
+			Seconds: skew.Seconds(), MaxSeconds: *limit, Passed: skew <= time.Duration(*limit)*time.Second,
+		}
+		out.Passed = out.Passed && out.ObservationSkew.Passed
+	}
 	if len(policy.Presence) > 0 {
 		out.Presence = make(map[string]QualityResult, len(policy.Presence))
 	}
