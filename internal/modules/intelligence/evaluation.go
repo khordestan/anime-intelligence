@@ -373,31 +373,48 @@ func rankingMetrics(ids []string, relevant map[string]struct{}, k int) RankingMe
 // Fixtures supply current eligible evidence. This mirrors the PostgreSQL
 // overlap order without reproducing the database's evidence eligibility checks.
 func retrieveEvaluationCandidates(profile TasteProfile, eligible []Candidate, limit int) []Candidate {
-	keys := make(map[string]bool)
-	for _, key := range PersonalMatchFeatureKeys(profile) {
+	scoring, preferences := PersonalMatchRetrievalKeys(profile)
+	keys := make(map[string]bool, len(scoring))
+	preferred := make(map[string]bool, len(preferences))
+	for _, key := range scoring {
 		keys[key] = true
+	}
+	for _, key := range preferences {
+		preferred[key] = true
 	}
 	type supportedCandidate struct {
 		candidate Candidate
 		overlap   int
+		positive  int
 	}
 	supported := make([]supportedCandidate, 0, len(eligible))
 	for _, candidate := range eligible {
 		seen := make(map[string]bool)
+		positive := 0
 		for _, feature := range candidate.Features {
-			if keys[feature.Key] && hasPositiveFeatureEvidence(feature) {
+			if keys[feature.Key] && !seen[feature.Key] && hasPositiveFeatureEvidence(feature) {
 				seen[feature.Key] = true
+				if preferred[feature.Key] {
+					positive++
+				}
 			}
 		}
 		if len(seen) > 0 {
-			supported = append(supported, supportedCandidate{candidate: candidate, overlap: len(seen)})
+			supported = append(supported, supportedCandidate{candidate: candidate, overlap: len(seen), positive: positive})
 		}
 	}
 	sort.Slice(supported, func(i, j int) bool {
-		if supported[i].overlap == supported[j].overlap {
-			return supported[i].candidate.AnimeID < supported[j].candidate.AnimeID
+		a, b := supported[i], supported[j]
+		if a.positive != b.positive {
+			return a.positive > b.positive
 		}
-		return supported[i].overlap > supported[j].overlap
+		if a.overlap == b.overlap {
+			return a.candidate.AnimeID < b.candidate.AnimeID
+		}
+		if a.positive > 0 {
+			return a.overlap < b.overlap
+		}
+		return a.overlap > b.overlap
 	})
 	count := min(limit, len(supported))
 	result := make([]Candidate, 0, count)

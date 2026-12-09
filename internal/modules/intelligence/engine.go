@@ -222,28 +222,38 @@ func (p TasteProfile) AlgorithmVersion() string {
 
 // PersonalMatchFeatureKeys returns features that can contribute to ranking with the default weights.
 func PersonalMatchFeatureKeys(profile TasteProfile) []string {
+	scoring, _ := PersonalMatchRetrievalKeys(profile)
+	return scoring
+}
+
+// PersonalMatchRetrievalKeys returns the default scoring keys and the subset
+// that positively support a match. Avoided keys still affect final scores and
+// evidence, but must not be mistaken for a reason to prioritize a candidate.
+func PersonalMatchRetrievalKeys(profile TasteProfile) (scoring, preferred []string) {
 	options := preferenceWeights(profile, Options{})
-	keys := make([]string, 0, len(profile.Explicit)+len(profile.Inferred))
+	all := make(map[string]struct{}, len(profile.Explicit)+len(profile.Inferred)+len(profile.Feedback))
 	for key := range profile.Explicit {
-		preference, _ := combinedPreference(profile, key, options)
-		if preference.Weight != 0 && preference.Confidence > 0 {
-			keys = append(keys, key)
+		all[key] = struct{}{}
+	}
+	for key := range profile.Inferred {
+		all[key] = struct{}{}
+	}
+	for key := range profile.Feedback {
+		all[key] = struct{}{}
+	}
+	for key := range all {
+		weight, ok := combinedPreference(profile, key, options)
+		if !ok || weight.Weight == 0 || weight.Confidence <= 0 {
+			continue
+		}
+		scoring = append(scoring, key)
+		if weight.Weight > 0 {
+			preferred = append(preferred, key)
 		}
 	}
-	for key, preference := range profile.Inferred {
-		if _, declared := profile.Explicit[key]; !declared && preference.Weight != 0 && preference.Confidence > 0 {
-			keys = append(keys, key)
-		}
-	}
-	for key, preference := range profile.Feedback {
-		_, declared := profile.Explicit[key]
-		_, inferred := profile.Inferred[key]
-		if !declared && !inferred && preference.Weight != 0 && preference.Confidence > 0 {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	return keys
+	sort.Strings(scoring)
+	sort.Strings(preferred)
+	return scoring, preferred
 }
 
 func preferenceWeights(profile TasteProfile, options Options) Options {
