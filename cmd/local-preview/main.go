@@ -37,6 +37,7 @@ const (
 	noPreviewUpgrade    previewUpgrade = ""
 	titanPreviewUpgrade previewUpgrade = "add-reviewed-titan"
 	continuationUpgrade previewUpgrade = "add-reviewed-continuations"
+	filmPreviewUpgrade  previewUpgrade = "add-reviewed-films"
 )
 
 func main() {
@@ -55,6 +56,7 @@ func main() {
 	dashboardPort := flag.Int("dashboard-port", defaultDashboardPort, "Local dashboard TCP port (loopback only)")
 	addReviewedTitan := flag.Bool("add-reviewed-titan", false, "Add the three reviewed Attack on Titan seasons to a retained synthetic rehearsal")
 	addReviewedContinuations := flag.Bool(string(continuationUpgrade), false, "Add six reviewed TV continuations to a retained synthetic rehearsal")
+	addReviewedFilms := flag.Bool(string(filmPreviewUpgrade), false, "Add ten reviewed Studio Ghibli films to a retained synthetic rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	flag.Parse()
@@ -62,7 +64,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations)
+	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -73,17 +75,21 @@ func main() {
 	}
 }
 
-func selectedPreviewUpgrade(titan, continuations bool) (previewUpgrade, error) {
-	if titan && continuations {
-		return noPreviewUpgrade, errors.New("select only one reviewed catalog update per run")
+func selectedPreviewUpgrade(titan, continuations, films bool) (previewUpgrade, error) {
+	selected := noPreviewUpgrade
+	for _, option := range []struct {
+		set     bool
+		upgrade previewUpgrade
+	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}} {
+		if !option.set {
+			continue
+		}
+		if selected != noPreviewUpgrade {
+			return noPreviewUpgrade, errors.New("select only one reviewed catalog update per run")
+		}
+		selected = option.upgrade
 	}
-	if titan {
-		return titanPreviewUpgrade, nil
-	}
-	if continuations {
-		return continuationUpgrade, nil
-	}
-	return noPreviewUpgrade, nil
+	return selected, nil
 }
 
 func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int, upgrade previewUpgrade, npmOpts npmInstall) error {
@@ -181,6 +187,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			fmt.Fprintln(output, "Added six reviewed TV continuations. Existing accounts, progress and follows were kept.")
 		} else {
 			fmt.Fprintln(output, "The six reviewed TV continuations are already present; no catalog changes were made.")
+		}
+	} else if upgrade == filmPreviewUpgrade {
+		added, err := addPreviewFilms(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added {
+			fmt.Fprintln(output, "Added ten reviewed Studio Ghibli films. Existing accounts, progress and follows were kept.")
+		} else {
+			fmt.Fprintln(output, "The ten reviewed Studio Ghibli films are already present; no catalog changes were made.")
 		}
 	}
 
