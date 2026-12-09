@@ -47,6 +47,10 @@ func seedReviewedTV(ctx context.Context, admin *pgx.Conn, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	s, dates, err := withReviewedFinaleDates(s)
+	if err != nil {
+		return err
+	}
 	const review = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-tv/README.md"
-	return seedNewPreviewSnapshot(ctx, admin, s, now, "Offline preview: reviewed television metadata", review, 0)
+	return seedNewPreviewSnapshot(ctx, admin, s, now, "Offline preview: reviewed television metadata", review, dates)
 }

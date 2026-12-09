@@ -137,6 +137,8 @@ intact batch makes no catalog changes. It adds no release dates or notices.
 
 In a fresh preview, search for **Dorohedoro** to try [three linked installments and two cited historical release days](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
 
+In a fresh preview, the [original Naruto, Shippuden, original Bleach and Thousand-Year Blood War finales](docs/evidence/preview-finales/README.md) show separately cited TV Tokyo broadcast days. Choosing a SUB or DUB track does not turn an untracked day into an availability claim.
+
 In a fresh preview, compare **Solo Leveling** and **Shangri-La Frontier** using **Ask about catalog facts**. Try “Does leveling happen outside the game or inside the game?” or `لول‌آپش خارج از بازیه یا داخل بازی؟`. [The five reviewed first seasons](docs/evidence/progression/PREVIEW.md) show positive evidence by exact installment and leave unreviewed features unknown. This sample is not copied into an existing rehearsal.
 
 Their [reviewed TV continuations](docs/evidence/preview-progression-continuations/README.md)

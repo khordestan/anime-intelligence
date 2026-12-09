@@ -1,6 +1,8 @@
 # Seven reviewed classic TV records for the disposable preview
 
-These are exact television installments, not whole franchises or current streaming records. Use the checked totals for library progress only. The fixture leaves status unknown, supplies no episode dates, confirmed availability, genres, prose or broad source approval, and does not change the default catalog or runtime provider configuration.
+These are exact television installments, not whole franchises or current streaming records. Use the checked totals for library progress only. The base fixture leaves status unknown and supplies no episode dates, confirmed availability, genres, prose or broad source approval, and does not change the default catalog or runtime provider configuration.
+
+The fresh preview separately seeds [attributed dates for the original Naruto and Bleach finales](../preview-finales/README.md), without release tracks or confirmed availability.
 
 | Exact TV installment | Start year | MADB 1.2.22 record and reported count | Regular TV total | Primary publisher evidence |
 | --- | ---: | --- | ---: | --- |

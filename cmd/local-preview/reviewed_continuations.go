@@ -134,6 +134,10 @@ func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error
 	if err != nil {
 		return err
 	}
+	snapshot, dates, err := withReviewedFinaleDates(snapshot)
+	if err != nil {
+		return errClassicBatch
+	}
 	tx, err := admin.Begin(ctx)
 	if err != nil {
 		return errClassicBatch
@@ -176,7 +180,7 @@ func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error
 	}
 	result, err := catalogsync.ImportInTransaction(ctx, tx, snapshot, now)
 	if err != nil || result.Titles != len(snapshot.Titles) || result.UnresolvedRelations != 0 ||
-		result.ScheduleRevisions != 0 || result.ConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
+		result.ScheduleRevisions != 0 || result.ConfirmedEpisodeDateRows != dates || result.SkippedConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
 		return errClassicBatch
 	}
 	if err := tx.Commit(ctx); err != nil {
