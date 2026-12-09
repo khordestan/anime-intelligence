@@ -180,6 +180,60 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 			delete(expected, item.AnimeID)
 		}
 	}
+	// Exact questions use the same reviewed evidence, not merely a generic
+	// leveling trait. A sibling has no reviewed style of its own.
+	const sibling = "d1d2b823-a588-4b54-a907-47af09713442"
+	queueExec(t, owner, `INSERT INTO anime(id,canonical_title) VALUES($1,'Solo Leveling: synthetic sibling')`, sibling)
+	queueExec(t, owner, `INSERT INTO anime_relations(source_anime_id,target_anime_id,relation_type) VALUES($1,$2,'SEQUEL')`, solo, sibling)
+	askStyle := func(question string, ids, requested []string, want map[string][]string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		body, err := json.Marshal(map[string]any{"animeIds": ids, "question": question})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/analysis/catalog", bytes.NewReader(body)))
+		var response struct {
+			TopicMatched bool
+			Items        []struct {
+				AnimeID  string
+				Evidence []struct {
+					Field                    string
+					Truncated                bool
+					RequestedCuratedFeatures []struct{ Key, Name string }
+					CuratedFeatures          []store.CuratedCatalogFeature
+				}
+			}
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &response) != nil || !response.TopicMatched || len(response.Items) != len(ids) {
+			t.Fatalf("exact style question %q: %d %s", question, w.Code, w.Body)
+		}
+		for i, item := range response.Items {
+			if item.AnimeID != ids[i] || len(item.Evidence) != 1 || item.Evidence[0].Field != "curatedFeatures" || item.Evidence[0].Truncated {
+				t.Fatalf("exact title and topic for %q: %+v", question, item)
+			}
+			fact := item.Evidence[0]
+			var got, requestedKeys []string
+			for _, feature := range fact.CuratedFeatures {
+				got = append(got, feature.Key)
+			}
+			for _, feature := range fact.RequestedCuratedFeatures {
+				if feature.Name == "" {
+					t.Fatalf("missing label: %+v", feature)
+				}
+				requestedKeys = append(requestedKeys, feature.Key)
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, want[item.AnimeID]) || !slices.Equal(requestedKeys, requested) {
+				t.Fatalf("%q %s: reviewed %v requested %v", question, item.AnimeID, got, requestedKeys)
+			}
+		}
+	}
+	askStyle("Does this have in-game progression?", []string{solo, frontier}, []string{inGame}, map[string][]string{frontier: {inGame}})
+	askStyle("لول‌آپش خارج از بازیه یا داخل بازی؟", []string{solo, frontier}, []string{outside, inGame}, map[string][]string{solo: {outside}, frontier: {inGame}})
+	askStyle("سیستم لول‌آپ داره؟", []string{solo, onePunch}, []string{leveling}, map[string][]string{solo: {leveling}})
+	askStyle("Does this have leveling outside a game?", []string{solo, sibling}, []string{outside}, map[string][]string{solo: {outside}})
+
 	session, err := db.Register(ctx, "progression-filter@example.test", "synthetic-progression-password")
 	if err != nil {
 		t.Fatal(err)
@@ -227,4 +281,20 @@ func TestReviewedSeasonOneProgression(t *testing.T) {
 			t.Fatalf("discovery %s: got %v, want %v", filter.key, ids, filter.ids)
 		}
 	}
+	// A real positive review below the generic twenty-feature display cap
+	// still answers the exact question. A later withdrawal remains unknown.
+	queueExec(t, owner, `INSERT INTO anime_features(feature_key,display_name,category)
+		SELECT 'a_synthetic.strong.'||n,'Synthetic strong '||n,'synthetic' FROM generate_series(1,21) n`)
+	queueExec(t, owner, `INSERT INTO anime_feature_observations(anime_id,feature_id,value,confidence,source_kind,evidence,observed_at)
+		SELECT $1,id,1,1,'CURATED','{"reference":"https://example.test/strong"}',$2
+		FROM anime_features WHERE feature_key LIKE 'a_synthetic.strong.%'`, solo, now)
+	unscoped, found, err := db.Repository("").CatalogDetails(ctx, solo)
+	if err != nil || !found || !unscoped.CuratedFeaturesTruncated || slices.ContainsFunc(unscoped.CuratedFeatures, func(item store.CuratedCatalogFeature) bool { return item.Key == outside }) {
+		t.Fatalf("the generic twenty-feature list must not include the exact style: %v %v", unscoped.CuratedFeatures, err)
+	}
+	askStyle("Does this have leveling outside a game?", []string{solo, sibling}, []string{outside}, map[string][]string{solo: {outside}})
+	queueExec(t, owner, `INSERT INTO anime_feature_observations(anime_id,feature_id,value,confidence,source_kind,evidence,observed_at)
+		SELECT $1,id,0,1,'CURATED','{"reference":"https://example.test/withdrawn"}',$2
+		FROM anime_features WHERE feature_key=$3`, solo, now.Add(time.Second), outside)
+	askStyle("Does this have leveling outside a game?", []string{solo}, []string{outside}, nil)
 }

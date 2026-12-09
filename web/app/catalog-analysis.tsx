@@ -6,7 +6,9 @@ import ProviderCredit from "./provider-credit";
 
 type ComparisonTitle = { id: string; title: string; releaseYear?: number };
 type ContinuityFact = { animeId: string; title: string; relation: "PREQUEL" | "SEQUEL"; providers: string[] | null };
-type Fact = { field: string; values: string[]; provider?: string; observedAt?: string; truncated?: boolean; confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: { key: string; name: string; confidence: number; observedAt: string }[] };
+type ReviewedFeature = { key: string; name: string; confidence: number; observedAt: string };
+type RequestedFeature = { key: string; name: string };
+type Fact = { field: string; values: string[]; provider?: string; observedAt?: string; truncated?: boolean; confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[]; episodeFacts?: { number: number; track: string; time: string; provider?: string }[]; continuityFacts?: ContinuityFact[]; staffCredits?: { name: string; role: string }[]; installment?: { seasonNumber: number; partNumber?: number }; curatedFeatures?: ReviewedFeature[]; requestedCuratedFeatures?: RequestedFeature[] };
 type Comparison = { field: "episodeCount" | "releaseYear"; difference: number; animeIds: [string, string] };
 type ReleaseScope = { episodeNumber?: number; track?: string };
 type AnalysisRequest = { body: string; releaseScope?: ReleaseScope };
@@ -275,12 +277,22 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
                               </li>
                             ))}
                           </ul>
+                        ) : fact.requestedCuratedFeatures?.length ? (
+                          <ul className="space-y-1">
+                            {fact.requestedCuratedFeatures.map(requested => {
+                              const review = fact.curatedFeatures?.find(feature => feature.key === requested.key);
+                              return (
+                                <li key={requested.key}>
+                                  {requested.name} · {review ? <>Reviewed · <CuratorObservation feature={review} /></> : "No positive review shown (unknown)"}
+                                </li>
+                              );
+                            })}
+                          </ul>
                         ) : fact.curatedFeatures?.length ? (
                           <ul className="space-y-1">
                             {fact.curatedFeatures.map(feature => (
                               <li key={feature.key}>
-                                {feature.name} · {Math.round(feature.confidence * 10000) / 100}% curator confidence
-                                {" · Observed "}<time dateTime={feature.observedAt}>{new Date(feature.observedAt).toLocaleDateString()}</time>
+                                {feature.name} · <CuratorObservation feature={feature} />
                               </li>
                             ))}
                           </ul>
@@ -308,4 +320,11 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
       )}
     </details>
   );
+}
+
+
+function CuratorObservation({ feature }: { feature: ReviewedFeature }) {
+  return <>{Math.round(feature.confidence * 10000) / 100}% curator confidence
+    {" · Observed "}<time dateTime={feature.observedAt}>{new Date(feature.observedAt).toLocaleDateString()}</time>
+  </>;
 }

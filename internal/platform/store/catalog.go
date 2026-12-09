@@ -66,6 +66,12 @@ type DetailedCatalog interface {
 	CatalogDetails(context.Context, string) (CatalogDetails, bool, error)
 }
 
+// ExactFeatureCatalog filters by explicit taxonomy keys before the generic
+// catalog feature cap, without changing resolution of the selected title.
+type ExactFeatureCatalog interface {
+	CatalogDetailsWithExactFeatures(context.Context, string, []string) (CatalogDetails, bool, error)
+}
+
 func EmptyCatalogDetails(a Anime) CatalogDetails {
 	return CatalogDetails{Anime: a, FieldSources: []CatalogFieldSource{}, ExternalIDs: []CatalogExternalID{}, Synonyms: []string{}, Genres: []string{}, Tags: []string{}, Themes: []string{}, Demographics: []string{}, Studios: []string{}, Relations: []CatalogRelation{}, Episodes: []CatalogEpisode{}}
 }

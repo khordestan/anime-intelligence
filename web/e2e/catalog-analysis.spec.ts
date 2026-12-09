@@ -85,6 +85,17 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
           { field: "upcomingSchedule", values: [], episodeFacts: [{ number: 2, track: "DUB", time: "2027-01-01T00:00:00Z", provider: "synthetic-scoped" }] },
         ] }] });
       }
+      if (!assisted && payload.question === "لول‌آپش خارج از بازیه یا داخل بازی؟") {
+        expect(payload).toEqual({ question: "لول‌آپش خارج از بازیه یا داخل بازی؟", animeIds: [id] });
+        return reply({ engine: "catalog-facts-v1", topicMatched: true, items: [{ animeId: id, title, evidence: [
+          { field: "curatedFeatures", values: [], requestedCuratedFeatures: [
+            { key: "power.leveling_outside_game", name: "Leveling outside a game" },
+            { key: "power.leveling_in_game", name: "In-game progression" },
+          ], curatedFeatures: [
+            { key: "power.leveling_outside_game", name: "Leveling outside a game", confidence: 0.8, observedAt: "2026-01-01T00:00:00Z" },
+          ] },
+        ] }] });
+      }
       if (payload.question === "Which traits are reviewed?") {
         expect(payload).toEqual({ question: "Which traits are reviewed?", animeIds: [id] });
         return reply({ engine: "catalog-facts-v1", topicMatched: true, items: [{ animeId: id, title, evidence: [
@@ -148,6 +159,13 @@ test(`${assisted ? "model-assisted" : "deterministic"} catalog questions show re
   await expect(evidence.getByText("Source: synthetic-review")).toBeVisible();
   if (assisted) await expect(evidence.getByText("Topics selected by synthetic-model")).toBeVisible();
   await expect(page.getByText("Synthetic spoiler")).toHaveCount(0);
+  if (!assisted) {
+    await page.getByLabel("Question about this title").fill("لول‌آپش خارج از بازیه یا داخل بازی؟");
+    await page.getByRole("button", { name: "Show evidence" }).click();
+    await expect(evidence.getByText("Leveling outside a game · Reviewed · 80% curator confidence", { exact: false })).toBeVisible();
+    await expect(evidence.getByText("In-game progression · No positive review shown (unknown)", { exact: true })).toBeVisible();
+  }
+
   await page.getByLabel("Question about this title").fill("Who directed this?");
   await page.getByRole("button", { name: "Show evidence" }).click();
   await expect(evidence.getByText("Reviewed staff credits", { exact: true })).toBeVisible();

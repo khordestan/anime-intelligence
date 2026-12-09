@@ -2036,6 +2036,16 @@ components:
           type: array
           maxItems: 20
           items: { $ref: '#/components/schemas/CuratedCatalogFeature' }
+        requestedCuratedFeatures:
+          type: array
+          description: For recognized unscoped deterministic progression questions, the taxonomy keys asked about. Only corresponding entries in curatedFeatures are positive evidence for the selected installment. No entry means unknown, not absent.
+          maxItems: 3
+          items:
+            type: object
+            required: [key, name]
+            properties:
+              key: { type: string, enum: [power.leveling_outside_game, power.leveling_in_game, power.leveling_system] }
+              name: { type: string }
         installment:
           type: object
           required: [seasonNumber]
