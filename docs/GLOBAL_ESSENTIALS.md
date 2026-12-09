@@ -37,6 +37,31 @@ Use the optional `cohorts` object to name up to 32 groups of candidate IDs, such
 
 A five-film pilot used Academy Animated Feature Film wins as the only input and membership in the published 2022 Sight and Sound critics' results as the held-out signal. The cohort deliberately included one film with an Academy win and poll coverage, two additional films in the poll, and two other films released before the poll. At k=3, the ranker filled one slot and retrieved one of three relevant titles, meeting its 0.333 recall ceiling. Alphabetical ordering retrieved two of three. This small, film-only pilot measured the effect of the single source chosen for the trial. It leaves the quality of the ranking across eras, regions, studios and TV series open. [Academy ceremony results](https://www.oscars.org/oscars/ceremonies/2003) · [Sight and Sound critics' poll](https://www.bfi.org.uk/sight-and-sound/greatest-films-all-time)
 
+## Prepare a blind relevance review
+
+Export every exact work in a frozen unjudged pool, including works with no
+qualifying evidence and works below the ranking cutoff:
+
+```sh
+go run ./cmd/evaluate-global-essentials -review-packet < cmd/evaluate-global-essentials/testdata/jmaf-25-tv.json > review-packet.json
+```
+
+The packet contains only version, candidate IDs and their exact display
+titles, in a stable ID-derived order independent of the input order, award
+evidence, either ranking, or cutoff. The film and the TV edition of the same
+franchise must remain distinct identities. This mode does not produce scores
+and is not a runtime manifest. The input must be an unjudged pool without
+cohort labels; previously assigned judgments are rejected rather than shown
+to a second reviewer.
+
+Give a reviewer this packet and a separately written relevance question,
+not the source fixture or coverage report. Before looking at model or
+baseline results, record positive and negative IDs separately and leave
+uncertain entries unjudged. Preserve the frozen pool, add those independent
+IDs as `relevant` and `irrelevant` to a separate evaluation fixture, then
+run the ordinary evaluator. The packet does not supply independent
+judgments, prove quality, or authorize contacting reviewers.
+
 ## Unjudged television cohort
 
 Run the offline evaluator with the five-work fixture. The coverage-only mode takes one unjudged candidate pool and reports the number with qualifying evidence before the cutoff. It omits relevance metrics.
