@@ -1,0 +1,168 @@
+// local-preview runs a disposable, loopback-only rehearsal. It never uses an
+// existing database, mailbox, user record, live feed or assisted AI provider.
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/khordestan/anime-intelligence/internal/httpapi"
+	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
+)
+
+const apiAddr = "127.0.0.1:8080"
+const webAddr = "127.0.0.1:3000"
+const previewEmail = "preview@example.test"
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// pgx also supports libpq's environment variables. This isolated child
+	// process must not consult even a local PGSERVICEFILE or PGOPTIONS.
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(key, "PG") {
+			_ = os.Unsetenv(key)
+		}
+	}
+	if err := run(ctx, os.Stdin, os.Stdout); err != nil && ctx.Err() == nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, input io.Reader, output io.Writer) error {
+	if _, err := os.Stat("deployments/runtime-role.sql"); err != nil {
+		return errors.New("run local-preview from the repository root")
+	}
+	for _, name := range []string{"postgres", "initdb", "npm", "node"} {
+		if _, err := executable(name); err != nil {
+			return err
+		}
+	}
+	apiListener, err := net.Listen("tcp4", apiAddr)
+	if err != nil {
+		return errors.New("local API port 8080 is already in use")
+	}
+	defer apiListener.Close()
+	webListener, err := net.Listen("tcp4", webAddr)
+	if err != nil {
+		return errors.New("local dashboard port 3000 is already in use")
+	}
+	defer webListener.Close()
+	dir, err := os.MkdirTemp("", "anime-local-preview-")
+	if err != nil {
+		return errors.New("could not create disposable workspace")
+	}
+	defer os.RemoveAll(dir)
+	env := cleanEnv(dir)
+	fmt.Fprintln(output, "Preparing the local dashboard (installs the pinned npm dependencies)…")
+	web, err := prepareDashboard(ctx, dir, env)
+	if err != nil {
+		return err
+	}
+
+	fmt.Fprintln(output, "Starting a fresh PostgreSQL 17 database on loopback…")
+	admin, curator, database, stopDatabase, err := startDatabase(ctx, dir, env)
+	if err != nil {
+		return err
+	}
+	defer stopDatabase()
+	defer admin.Close(context.Background())
+	defer curator.Close(context.Background())
+	defer database.Close()
+
+	now := time.Now().UTC()
+	if err := seedPreviewCatalog(ctx, admin, curator, now); err != nil {
+		return err
+	}
+	password := randomToken()
+	s, err := database.Register(ctx, previewEmail, password)
+	if err != nil {
+		return errors.New("could not create the synthetic preview account")
+	}
+	proof, err := database.IssueEmailVerification(ctx, s.Token)
+	if err != nil || proof == nil || database.VerifyEmail(ctx, proof.Token) != nil || database.Logout(ctx, s.Token) != nil {
+		return errors.New("could not complete the synthetic ownership challenge")
+	}
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	server := &http.Server{Handler: httpapi.NewPostgresRouter(logger, database), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second}
+	apiDone := make(chan error, 1)
+	go func() { apiDone <- server.Serve(apiListener) }()
+	defer func() {
+		wait, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = server.Shutdown(wait)
+	}()
+	_ = webListener.Close()
+	webDone, stopWeb, err := startChild(web, env, "node", filepath.Join("node_modules", "next", "dist", "bin", "next"), "start", "--hostname", "127.0.0.1", "--port", "3000")
+	if err != nil {
+		return errors.New("could not start the dashboard")
+	}
+	defer stopWeb()
+	if err := waitHTTP(ctx, "http://"+webAddr+"/", webDone); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(output, "\nLocal preview ready: http://%s\nSign in: %s\nDisposable password: %s\n", webAddr, previewEmail, password)
+	fmt.Fprintln(output, "Use synthetic data only. Ctrl-C stops the preview and discards all of its changes.")
+	fmt.Fprintln(output, "To test an alert: add Local Preview: Sample Season 1 to My Library, follow it on SUB with All linked seasons, then type release here and press Enter.")
+	commands := make(chan string)
+	go func() {
+		reader := bufio.NewScanner(input)
+		for reader.Scan() {
+			select {
+			case commands <- strings.TrimSpace(reader.Text()):
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-apiDone:
+			return errors.New("local API stopped")
+		case <-webDone:
+			return errors.New("local dashboard stopped")
+		case command := <-commands:
+			if command != "release" {
+				fmt.Fprintln(output, "Type release to simulate the sample episode.")
+				continue
+			}
+			now := time.Now().UTC().Truncate(time.Microsecond)
+			result, err := catalogsync.Import(ctx, admin, previewRelease(now, true), now)
+			if err != nil {
+				return errors.New("could not simulate the sample release")
+			}
+			if result.ReleaseEvents == 0 {
+				fmt.Fprintln(output, "The sample episode was already confirmed; no duplicate event was created.")
+				continue
+			}
+			fmt.Fprintln(output, "Simulated Season 2, episode 1 (SUB). Choose Refresh alerts in the dashboard to check the in-app alert.")
+		}
+	}
+}
+
+func randomToken() string {
+	// Go 1.26's crypto/rand.Read never returns an error.
+	var secret [24]byte
+	_, _ = rand.Read(secret[:])
+	return hex.EncodeToString(secret[:])
+}
