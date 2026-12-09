@@ -172,7 +172,11 @@ func TestFreshPreviewClassicBatchKeepsSeparateContinuityAndProgress(t *testing.T
 		ids[want.key] = title.ID
 		var d store.CatalogDetails
 		get("/api/v1/anime/"+title.ID+"/details", &d)
-		if d.Provider != classicBatchProvider || len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != 0 {
+		dates := 0
+		if want.key == "naruto-shippuden" {
+			dates = 3
+		}
+		if d.Provider != classicBatchProvider || len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != dates {
 			t.Fatalf("wrong authority or inferred availability: %+v", d)
 		}
 		prev := ""

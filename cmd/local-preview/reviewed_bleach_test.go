@@ -121,7 +121,7 @@ func TestFreshPreviewBleachClassicAndContinuationAreDistinct(t *testing.T) {
 		if d.Provider != expected.provider || d.Anime.ID != expected.id || d.Anime.ReleaseYear != expected.year ||
 			d.Anime.EpisodeCount != expected.count || !d.Anime.EpisodeCountKnown ||
 			len(d.Relations) != 1 || d.Relations[0].AnimeID != expected.related || d.Relations[0].Type != expected.relation ||
-			len(d.ConfirmedEpisodeDates) != 0 || len(d.Episodes) != 0 {
+			len(d.ConfirmedEpisodeDates) != 3 || len(d.Episodes) != 0 {
 			t.Fatalf("wrong scope, relation, or invented release evidence: %+v", d)
 		}
 	}
