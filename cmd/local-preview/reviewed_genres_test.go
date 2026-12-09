@@ -119,7 +119,9 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		"Code Geass: Lelouch of the Rebellion":              {"Sci-Fi"},
 	}
 	titles := map[string]store.CatalogDetails{}
-	for _, a := range catalog(url.Values{}) {
+	// The original editorial review covers TV installments; the film cohort
+	// has separate edition and genre assertions.
+	for _, a := range catalog(url.Values{"mediaType": {"TV"}}) {
 		var d store.CatalogDetails
 		get("/api/v1/anime/"+a.ID+"/details", &d)
 		if !slices.Equal(d.Genres, reviewed[a.Title]) {

@@ -138,6 +138,11 @@ Fresh previews include [ten additional reviewed classic TV records](docs/evidenc
 
 In a fresh preview, open [**Black Clover**](docs/evidence/preview-black-clover/README.md) to track the 170 regular original TV episodes separately from **Season 2**. The second season’s premiere is episode 1 locally (Page 171 in the publisher’s numbering). The two cited broadcast dates do not confirm a stream, track or live alert; Season 2’s total remains unknown.
 
+To browse [ten reviewed Studio Ghibli films](docs/evidence/preview-films/README.md)
+in a fresh preview, choose **Movie** and **Studio Ghibli** in **Catalog filters**.
+English and Japanese title search select the same film record. A film can be
+tracked without assigning it a TV episode count or a release track.
+
 Watch-list downloads from a fresh preview can be imported into another fresh
 preview with the same reviewed titles. Use **Download watch list**, then
 **Import watch list** in the destination and check the preview before applying.

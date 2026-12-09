@@ -1246,3 +1246,5 @@ Fresh preview leveling evidence now distinguishes reviewed game and story-world 
 Fresh previews now show two [reviewed Shangri-La Frontier broadcast days and a separate season-level plan](evidence/preview-progression-continuations/README.md#broadcast-day-evidence-in-fresh-previews). The existing retained upgrade still uses the six-title fixture.
 
 Fresh PostgreSQL previews attach eight [exact-edition editorial genre reviews](evidence/preview-genres/README.md) to their existing seed identities, independently of reviewed styles and release evidence.
+
+Fresh PostgreSQL previews include [ten reviewed original Studio Ghibli films](evidence/preview-films/README.md), separately from television entries and without invented episode counts or release availability.
