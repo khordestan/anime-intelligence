@@ -95,6 +95,12 @@ In a fresh preview, search for **Dorohedoro** to try [three linked installments 
 
 In a fresh preview, compare **Solo Leveling** and **Shangri-La Frontier** using **Ask about catalog facts**. Try “Does leveling happen outside the game or inside the game?” or `لول‌آپش خارج از بازیه یا داخل بازی؟`. [The five reviewed first seasons](docs/evidence/progression/PREVIEW.md) show positive evidence by exact installment and leave unreviewed features unknown. This sample is not copied into an existing rehearsal.
 
+Their [reviewed TV continuations](docs/evidence/preview-progression-continuations/README.md)
+can be opened from the linked titles and tracked separately. Solo Leveling
+Season 2 has 13 regular episodes, and Shangri-La Frontier Season 2 has 25.
+The batch also adds BOFURI Season 2, Shield Hero Seasons 2 and 3, and One-Punch
+Man Season 2. No first-season style review is copied to any sequel.
+
 In a fresh preview, search for [**Bleach**](docs/evidence/preview-bleach/README.md) to see the original 366-episode TV series and its separate 50-episode **Thousand-Year Blood War** continuation. The latter uses the official 1–50 numbering across four parts. This does not add release times, availability or notifications.
 
 Fresh previews include [ten additional reviewed classic TV records](docs/evidence/preview-classic-batch/README.md), including four separate continuations of the original Sailor Moon, Naruto Shippuden, Code Geass R2, and both later Mob Psycho 100 seasons. Each installment keeps its own progress total. No live release evidence is added.
