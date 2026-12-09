@@ -52,6 +52,20 @@ func Import(ctx context.Context, conn *pgx.Conn, s feed.Snapshot, now time.Time)
  return ImportWithOptions(ctx,conn,s,now,ImportOptions{})
 }
 func ImportWithOptions(ctx context.Context,conn *pgx.Conn,s feed.Snapshot,now time.Time,options ImportOptions)(Result,error){
+	return importWithOptions(ctx, conn, s, now, options)
+}
+
+type importBeginner interface {
+	Begin(context.Context) (pgx.Tx, error)
+}
+
+// ImportInTransaction uses a savepoint so reviewed identity preparation and
+// an ordinary import can be committed or rolled back by the caller together.
+func ImportInTransaction(ctx context.Context, tx pgx.Tx, s feed.Snapshot, now time.Time) (Result, error) {
+	return importWithOptions(ctx, tx, s, now, ImportOptions{})
+}
+
+func importWithOptions(ctx context.Context, conn importBeginner, s feed.Snapshot, now time.Time, options ImportOptions) (Result, error) {
 	if (options.SchedulesOnly&&(options.Archive||options.CancellationEvents||options.CancellationCorrectionEvents))||s.Validate(now) != nil { return Result{},feed.ErrInvalid }
 	if s.Provider == shoboi.Provider && (!options.SchedulesOnly || options.ScheduleChangeEvents || !shoboi.ScheduleOnly(s)) {
 		return Result{}, feed.ErrInvalid
@@ -64,7 +78,7 @@ func ImportWithOptions(ctx context.Context,conn *pgx.Conn,s feed.Snapshot,now ti
 	}
 	return result,nil
 }
-func apply(ctx context.Context, conn *pgx.Conn, s feed.Snapshot,options ImportOptions) (Result,error) {
+func apply(ctx context.Context, conn importBeginner, s feed.Snapshot,options ImportOptions) (Result,error) {
 	out := Result{}
 	tx,err := conn.Begin(ctx)
 	if err != nil { return out,err }

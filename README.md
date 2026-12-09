@@ -65,6 +65,14 @@ go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
 
 Open the dashboard and use either of the two test accounts listed in that directory's private `synthetic-accounts.txt` file. Stop with Ctrl-C and rerun the same command to keep and verify each account's separate progress. State and credentials are local and must not be shared. This mode never adopts an unrelated or partially initialized database. After an interrupted first start, use a different new directory; after an unclean stop, only clear the empty `.active` directory if you have verified that the old rehearsal and PostgreSQL have stopped. Without the flag, the preview still discards its state. This is not a persistent beta for real accounts or a live source.
 
+If you created your retained rehearsal before the three [reviewed Attack on Titan TV seasons](docs/evidence/preview-titan/README.md) were added, stop it and start the updated checkout with the same state path and this explicit add-only option:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-titan
+```
+
+This bundled update preserves the existing original-series ID, synthetic accounts, progress and follows. It adds no schedules or notices, requires no provider connection, and safely does nothing on a second run. It refuses to guess if existing records conflict. Omit the option for normal starts. New rehearsal directories already include these seasons.
+
 In a fresh preview, search for **Dorohedoro** to try [three linked installments and two cited historical release days](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
 
 For the alert walkthrough, add **Local Preview: Sample Season 1** to My Library, then choose **Manage release alerts** and follow it with **SUB** and **All linked seasons**. Type `release` in the preview terminal, then choose **Refresh alerts** in the dashboard. The fictional Season 2 episode is confirmed only in this disposable database and can notify only an eligible follow. Running `release` again does not create a duplicate. This is a local rehearsal, not a live availability feed or a public beta.
