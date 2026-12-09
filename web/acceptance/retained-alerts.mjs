@@ -82,7 +82,13 @@ try {
       assert.equal(notices.length, 1);
       const [notice] = notices;
       assert.equal(notice.animeId, exact(two));
-      assert.equal(notice.provider, "offline-local-preview");
+      const episodeRows = (await get("/anime/" + exact(two) + "/details")).episodes;
+      assert.equal(episodeRows.length, 1);
+      const [episode] = episodeRows;
+      assert.equal(episode.provider, "offline-local-preview");
+      assert.equal(episode.number, 1);
+      assert.equal(episode.track, "SUB");
+      assert.ok(episode.releasedAt);
       assert.equal(notice.title, "New episode released");
       assert.equal(notice.body, two + " · Episode 1 (SUB)");
       await expect(alerts.getByText(notice.body, { exact: true })).toBeVisible();
