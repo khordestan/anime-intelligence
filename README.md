@@ -49,6 +49,14 @@ go run ./cmd/local-preview
 
 Open the loopback dashboard URL and use the disposable preview sign-in printed in the terminal. The command starts a fresh private PostgreSQL database, installs the pinned dashboard dependencies in a temporary directory, and loads the small built-in catalog plus five reviewed style samples and [seven classic TV titles with independently checked episode totals](docs/evidence/preview-tv/README.md). It does not read an existing database or dotenv file, start a worker, connect to a catalog provider, send email, or expose a public service. Use test data only. Ctrl-C stops the processes and deletes the temporary database; the preview is not persistent.
 
+If another local service uses port 3000 or 8080, choose distinct unused ports above 1023, for example:
+
+```sh
+go run ./cmd/local-preview -dashboard-port 13000 -api-port 18080
+```
+
+Open the exact dashboard URL printed by the command. Both ports still bind only to `127.0.0.1`. The two options also work with retained rehearsal state.
+
 To rehearse a restart **with synthetic data only**, explicitly choose a new state directory outside the checkout, under an existing private parent:
 
 ```sh

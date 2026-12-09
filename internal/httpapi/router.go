@@ -60,11 +60,19 @@ func requestMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 func corsMiddleware(next http.Handler) http.Handler {
+	return corsForOrigins(next, "http://localhost:3000", "http://127.0.0.1:3000")
+}
+
+func corsForOrigins(next http.Handler, allowed ...string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if origin == "http://localhost:3000" || origin == "http://127.0.0.1:3000" {
+		for _, candidate := range allowed {
+			if origin != candidate {
+				continue
+			}
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
+			break
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
