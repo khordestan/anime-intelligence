@@ -23,7 +23,7 @@ var errPreviewRefresh = errors.New("could not refresh the reviewed catalog: exis
 func reviewedBroadcastBatches(now time.Time) []reviewedPreviewBatch {
 	return []reviewedPreviewBatch{
 		{frierenPreviewSnapshot(now), frierenPreviewName, frierenPreviewReview, 15},
-		{blackCloverBundle(now), blackCloverName, blackCloverReview, 2},
+		{blackCloverBundle(now), blackCloverName, blackCloverReview, blackCloverDateCount},
 	}
 }
 
@@ -69,7 +69,15 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 				added += len(b.snapshot.Titles)
 			}
 			if err := checkReviewedPreviewBatch(ctx, tx, b); err != nil {
-				return err
+				if !present || b.snapshot.Provider != blackCloverProvider {
+					return err
+				}
+				// Do not rewrite an intact earlier pack. Accept only the
+				// entire original source and both exact installment payloads.
+				previous := reviewedPreviewBatch{blackCloverOriginalBundle(now), blackCloverName, blackCloverReview, 2}
+				if err := checkReviewedPreviewBatch(ctx, tx, previous); err != nil {
+					return err
+				}
 			}
 		}
 		return nil

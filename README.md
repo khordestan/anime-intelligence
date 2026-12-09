@@ -130,7 +130,7 @@ go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
 ```
 
 This refresh adds only missing packs: Frieren and Black Clover (five TV
-records and 17 historical days), ten Studio Ghibli films, and the five
+records with up to 26 historical days), ten Studio Ghibli films, and the five
 Demon Slayer TV arcs and one theatrical alternative. It verifies already
 installed packs without reimporting them. If any pack conflicts or is only
 partially present, none of the new records are installed. This keeps both
@@ -150,10 +150,10 @@ go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
 ```
 
 This one-time update adds only missing, reviewed catalog records and their
-17 historical dates. It keeps existing accounts, watch progress, ratings,
+up to 26 historical dates. It keeps existing accounts, watch progress, ratings,
 notes and follows. If one exact source is already present, it checks that
-source without rewriting it and adds only the other. The original Black Clover
-rehearsal IDs are kept when that exact older source is present. It refuses conflicting
+source without rewriting it and adds only the other. An earlier Black Clover
+pack keeps its original IDs and two date observations. It refuses conflicting
 or partly matching catalogs without applying any of the update. A repeat on
 the complete catalog makes no changes. Dates are not release availability,
 and no schedules, reminders or live alerts are added. Fresh previews already
@@ -192,7 +192,7 @@ In a fresh preview, search for [**Bleach**](docs/evidence/preview-bleach/README.
 
 Fresh previews include [ten additional reviewed classic TV records](docs/evidence/preview-classic-batch/README.md), including four separate continuations of the original Sailor Moon, Naruto Shippuden, Code Geass R2, and both later Mob Psycho 100 seasons. Each installment keeps its own progress total. No live release evidence is added.
 
-In a fresh preview, open [**Black Clover**](docs/evidence/preview-black-clover/README.md) to track the 170 regular original TV episodes separately from **Season 2**. The second season’s premiere is episode 1 locally (Page 171 in the publisher’s numbering). The two cited broadcast dates do not confirm a stream, track or live alert; Season 2’s total remains unknown.
+In a fresh preview, open [**Black Clover**](docs/evidence/preview-black-clover/README.md) to track the 170 regular original TV episodes separately from **Season 2**. The second season’s premiere is episode 1 locally (Page 171 in the publisher’s numbering). The original finale and the first ten Season 2 episodes have cited historical dates. These are not playback, track or live alert confirmations. Episode 11 and the Season 2 total remain unknown in this snapshot.
 
 To browse [ten reviewed Studio Ghibli films](docs/evidence/preview-films/README.md)
 in a fresh preview, choose **Movie** and **Studio Ghibli** in **Catalog filters**.
