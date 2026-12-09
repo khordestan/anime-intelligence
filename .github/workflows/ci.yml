@@ -217,7 +217,7 @@ jobs:
           PGPASSWORD: anime_test_password
         run: |
           test "$(psql -h localhost -U anime -d anime_intelligence -Atc 'SELECT count(*) FROM anime')" = "8"
-          test "$(psql -h localhost -U anime -d anime_intelligence -Atc 'SELECT count(*) FROM anime_features')" = "42"
+          test "$(psql -h localhost -U anime -d anime_intelligence -Atc 'SELECT count(*) FROM anime_features')" = "44"
           test "$(psql -h localhost -U anime -d anime_intelligence -Atc "SELECT count(*) FROM anime_features WHERE category = 'POWER_SYSTEM' AND active AND NOT spoiler_sensitive AND (feature_key, display_name) IN (('power.leveling_system', 'Leveling system'), ('power.leveling_outside_game', 'Leveling outside a game'), ('power.leveling_in_game', 'In-game progression'))")" = "3"
           test "$(psql -h localhost -U anime -d anime_intelligence -Atc "SELECT count(*) FROM information_schema.tables WHERE table_name = 'auth_sessions'")" = "1"
           test "$(psql -h localhost -U anime -d anime_intelligence -Atc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'password_hash'")" = "1"

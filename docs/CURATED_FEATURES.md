@@ -72,3 +72,23 @@ The [three-title catalog fixture](evidence/protagonist-premises/catalog.json) an
 ```sh
 go test -race -count=1 -v ./internal/platform/postgres -run '^TestReviewedSeasonOneProtagonistPremises$'
 ```
+
+## Magic academies and dungeon exploration
+
+"Magic academy" means that a school for learning magic is a core setting. "Dungeon exploration" means the characters repeatedly venture into a dungeon or labyrinth as a core part of the story. A one-off maze does not establish dungeon exploration, and magic alone establishes neither label. These are reviewed styles, not provider genres, age ratings or predictions about what a viewer will like.
+
+| Exact television installment | Positive observations | Publisher evidence |
+| --- | --- | --- |
+| Wistoria: Wand and Sword, season 1 | Magic academy and dungeon exploration. The protagonist studies at the academy and returns from recurring dungeon expeditions to earn credits. | [First-season introduction and character profiles](https://wistoria-anime-en.com/1st/) |
+| Mashle: Magic and Muscles, season 1 | Magic academy. The school is central to the premise, not just the location of one trial. | [First-season introduction](https://mashleanime.com/1st/) |
+| Little Witch Academia, 2017 television series | Magic academy. The first episode establishes Akko's enrollment at Luna Nova. The earlier film versions are different works. | [Television Episode 1](https://littlewitchacademia.jp/tv1st/story/01.html) · [Studio TV-series record](https://www.st-trigger.co.jp/works/tv-littlewitchacademia/) |
+| Is It Wrong to Try to Pick Up Girls in a Dungeon?, season 1 | Dungeon exploration. Adventurers repeatedly enter Orario's underground labyrinth. | [Anime lineup, 13-episode entry](https://danmachi.com/anime/eng_index.php) · [Season-one distributor announcement](https://www.crunchyroll.com/news/latest/2015/4/3/crunchyroll-to-stream-is-it-wrong-to-try-and-pick-up-girls-in-a-dungeon) |
+| Delicious in Dungeon, season 1 | Dungeon exploration. The original opening premise follows Laios and his party on a return expedition. | [Anime introduction](https://delicious-in-dungeon.com/en/) · [Studio 2024 TV-series entry](https://www.st-trigger.co.jp/works/) |
+
+These are six original editorial classifications, not copied text or art. Unlisted labels are unjudged. The [five-title fixture](evidence/academy-dungeon/catalog.json) and [observations](evidence/academy-dungeon/features.json) are only for disposable acceptance. Migration 000076 adds the taxonomy keys, not observations; no production catalog or new source is enabled. Its rollback removes unused keys only; the database refuses deletion once evidence or preferences reference either key.
+
+```sh
+go test -race -count=1 -v ./internal/platform/postgres -run '^TestReviewedSeasonOneAcademyAndDungeon$'
+```
+
+The acceptance test checks exactly three catalog results per label, with only Wistoria in both on this sample, and the same exact styles on the signed-out detail responses. The initial empty results and idempotent restricted-curator reimport are also exercised. This sample does not establish representative coverage or recommendation quality.

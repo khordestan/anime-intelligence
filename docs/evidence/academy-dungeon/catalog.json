@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "provider": "editorial-setting-s1",
+  "observedAt": "2026-12-09T00:40:00Z",
+  "titles": [
+    {
+      "externalId": "wistoria-s1",
+      "title": "Wistoria: Wand and Sword",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2024,
+      "seasonNumber": 1
+    },
+    {
+      "externalId": "mashle-s1",
+      "title": "Mashle: Magic and Muscles",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2023,
+      "seasonNumber": 1
+    },
+    {
+      "externalId": "little-witch-tv",
+      "title": "Little Witch Academia",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2017,
+      "seasonNumber": 1
+    },
+    {
+      "externalId": "danmachi-s1",
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2015,
+      "seasonNumber": 1
+    },
+    {
+      "externalId": "delicious-s1",
+      "title": "Delicious in Dungeon",
+      "mediaType": "TV",
+      "status": "UNKNOWN",
+      "releaseYear": 2024,
+      "seasonNumber": 1
+    }
+  ]
+}
