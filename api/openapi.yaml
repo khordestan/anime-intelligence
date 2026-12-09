@@ -1391,7 +1391,7 @@ paths:
         "400": { description: Malformed file or duplicate supplied IDs }
         "401": { description: Missing or invalid session }
         "403": { description: Email verification required }
-        "422": { description: watch_list_catalog_mismatch }
+        "422": { $ref: "#/components/responses/WatchListCatalogMismatch" }
         "500": { description: Watch-list import operation failed }
   /api/v1/tracker/import:
     post:
@@ -1410,7 +1410,7 @@ paths:
         "400": { description: Malformed file or duplicate supplied IDs }
         "401": { description: Missing or invalid session }
         "403": { description: Email verification required }
-        "422": { description: watch_list_catalog_mismatch }
+        "422": { $ref: "#/components/responses/WatchListCatalogMismatch" }
         "500": { description: Watch-list import operation failed }
   /api/v1/tracker/bulk-progress:
     patch:
@@ -1956,6 +1956,18 @@ components:
                 type: string
                 format: password
                 description: Registration requires 12–1024 UTF-8 bytes. Request body limit is 4096 bytes.
+  responses:
+    WatchListCatalogMismatch:
+      description: No entries were added. When available, entryNumber is the one-based position of the first incompatible entry in the uploaded JSON entries array.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string, enum: [watch_list_catalog_mismatch] }
+              entryNumber: { type: integer, minimum: 1, maximum: 10000 }
+              reason: { type: string, enum: [missing_catalog_title, duplicate_destination, invalid_episode_selection] }
   schemas:
     WatchListImportCounts:
       type: object

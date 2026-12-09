@@ -424,10 +424,12 @@ export default function Home() {
       }
     } catch (error) {
       if (account !== accountRevision.current) return;
+      setWatchListPreview(null);
       if (error instanceof ApiError && error.status === 400) {
         setError("Choose a valid Anime Intelligence watch-list export.");
       } else if (error instanceof ApiError && error.status === 422) {
-        setError("Some titles are missing, resolve to the same catalog entry, or have episode selections that do not match this catalog.");
+        setError(error.code === "watch_list_catalog_mismatch" ? error.message :
+          "Some titles are missing, resolve to the same catalog entry, or have episode selections that do not match this catalog.");
       } else {
         handleError(error);
       }

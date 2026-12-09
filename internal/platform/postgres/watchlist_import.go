@@ -14,15 +14,25 @@ var (
 	ErrWatchListCatalog = errors.New("watch list does not match the catalog")
 )
 
+// WatchListCatalogIssue reports only the position and a fixed reason for
+// the first incompatible input entry. It never contains tracker data.
+type WatchListCatalogIssue struct {
+	EntryNumber int
+	Reason      string
+}
+
+func (e *WatchListCatalogIssue) Error() string { return ErrWatchListCatalog.Error() }
+func (e *WatchListCatalogIssue) Unwrap() error { return ErrWatchListCatalog }
+
 type WatchListImportResult struct {
 	Added      int `json:"added"`
 	Skipped    int `json:"skipped"`
 	Redirected int `json:"redirected,omitempty"`
 }
 
-const watchListRows = `jsonb_to_recordset($1::jsonb) AS x(
+const watchListRows = `ROWS FROM (jsonb_to_recordset($1::jsonb) AS (
 	"animeId" uuid, "watchStatus" text, "episodesWatched" integer,
-	"watchedEpisodeNumbers" integer[], rating integer)`
+	"watchedEpisodeNumbers" integer[], rating integer)) WITH ORDINALITY AS x`
 
 func (r *Repository) ImportWatchList(ctx context.Context, list WatchListExport) (WatchListImportResult, error) {
 	return r.processWatchList(ctx, list, false)
@@ -83,21 +93,34 @@ func (r *Repository) processWatchList(ctx context.Context, list WatchListExport,
 	// Resolve and validate once in the same statement as the insert. In
 	// particular, the progress and rating rows must follow exactly the IDs
 	// inserted by this import, not a separately looked up mapping.
+	// Ordinality is the original file order, not UUID sort or query row order.
+	// Resolve one error in the same snapshot used to decide the write gate.
 	const input = `WITH input AS MATERIALIZED (
 		SELECT COALESCE(d.anime_id, x."animeId") AS "animeId", x."watchStatus",
-			x."episodesWatched", x."watchedEpisodeNumbers", x.rating,
+			x."episodesWatched", x."watchedEpisodeNumbers", x.rating, x.ordinality::integer AS entry_number,
 			d.retired_id IS NOT NULL AS redirected,
-			a.id IS NOT NULL AND (a.episode_count IS NULL OR
-				COALESCE(x."watchedEpisodeNumbers"[cardinality(x."watchedEpisodeNumbers")], 0) <= a.episode_count) AS valid
+			CASE WHEN a.id IS NULL THEN 'missing_catalog_title'
+			     WHEN COALESCE(x."watchedEpisodeNumbers"[cardinality(x."watchedEpisodeNumbers")], 0) > a.episode_count
+			       THEN 'invalid_episode_selection' END AS catalog_issue
 		FROM ` + watchListRows + `
 		LEFT JOIN anime_redirects d ON d.retired_id=x."animeId"
 		LEFT JOIN anime a ON a.id=COALESCE(d.anime_id, x."animeId")
+	), classified AS (
+		SELECT entry_number, COALESCE(catalog_issue,
+			CASE WHEN row_number() OVER (PARTITION BY "animeId" ORDER BY entry_number) > 1
+				THEN 'duplicate_destination' END) AS reason
+		FROM input
+	), first_issue AS (
+		SELECT entry_number, reason FROM classified
+		WHERE reason IS NOT NULL ORDER BY entry_number LIMIT 1
 	), validation AS (
-		SELECT COALESCE(bool_and(valid), true) AND count(DISTINCT "animeId")=count(*) AS valid,
+		SELECT NOT EXISTS (SELECT 1 FROM first_issue) AS valid,
+			COALESCE((SELECT entry_number FROM first_issue), 0) AS issue_entry,
+			COALESCE((SELECT reason FROM first_issue), '') AS issue_reason,
 			count(*) FILTER (WHERE redirected) AS redirected
 		FROM input
 	)`
-	const previewRows = ` SELECT validation.valid, validation.redirected, (
+	const previewRows = ` SELECT validation.valid, validation.issue_entry, validation.issue_reason, validation.redirected, (
 		SELECT count(*) FROM input WHERE NOT EXISTS (
 			SELECT 1 FROM user_anime WHERE user_id=$2 AND anime_id=input."animeId"
 		) ) FROM validation`
@@ -114,20 +137,21 @@ func (r *Repository) processWatchList(ctx context.Context, list WatchListExport,
 		INSERT INTO user_ratings(user_id,anime_id,scope,score)
 		SELECT $2, i.anime_id, 'SERIES', x.rating
 		FROM inserted i JOIN input x ON x."animeId"=i.anime_id WHERE x.rating IS NOT NULL
-	) SELECT validation.valid, validation.redirected, (SELECT count(*) FROM inserted) FROM validation`
+	) SELECT validation.valid, validation.issue_entry, validation.issue_reason, validation.redirected, (SELECT count(*) FROM inserted) FROM validation`
 
 	var valid bool
+	var issue WatchListCatalogIssue
 	var result WatchListImportResult
 	query := input + applyRows
 	if preview {
 		query = input + previewRows
 	}
-	err = tx.QueryRow(ctx, query, payload, owner.ID).Scan(&valid, &result.Redirected, &result.Added)
+	err = tx.QueryRow(ctx, query, payload, owner.ID).Scan(&valid, &issue.EntryNumber, &issue.Reason, &result.Redirected, &result.Added)
 	if err != nil {
 		return WatchListImportResult{}, err
 	}
 	if !valid {
-		return WatchListImportResult{}, ErrWatchListCatalog
+		return WatchListImportResult{}, &issue
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return WatchListImportResult{}, err

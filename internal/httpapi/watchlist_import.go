@@ -31,7 +31,14 @@ func importWatchList(w http.ResponseWriter, r *http.Request, repo *postgres.Repo
 	case errors.Is(err, postgres.ErrWatchListImport):
 		authError(w, 400, "invalid_watch_list")
 	case errors.Is(err, postgres.ErrWatchListCatalog):
-		authError(w, 422, "watch_list_catalog_mismatch")
+		var issue *postgres.WatchListCatalogIssue
+		if errors.As(err, &issue) {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+				"error": "watch_list_catalog_mismatch", "entryNumber": issue.EntryNumber, "reason": issue.Reason,
+			})
+		} else {
+			authError(w, http.StatusUnprocessableEntity, "watch_list_catalog_mismatch")
+		}
 	case err != nil:
 		authError(w, 500, "watch_list_import_failed")
 	default:

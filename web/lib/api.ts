@@ -16,6 +16,18 @@ export class ApiError extends Error {
   }
 }
 
+function watchListIssueMessage(entry: unknown, reason: unknown): string | undefined {
+  if (typeof entry !== "number" || !Number.isInteger(entry) || entry < 1 || entry > 10000) return;
+  let problem: string;
+  switch (reason) {
+    case "missing_catalog_title": problem = "references a title missing from this catalog"; break;
+    case "duplicate_destination": problem = "resolves to the same title as an earlier entry"; break;
+    case "invalid_episode_selection": problem = "contains an exact episode selection that does not fit this catalog"; break;
+    default: return;
+  }
+  return `Entry ${entry} in your watch-list file ${problem}. No titles were added.`;
+}
+
 // One client per mounted dashboard. Credentials live only in memory. Switching
 // accounts aborts in-flight work and rejects late results, even if a transport
 // ignores AbortSignal. Private responses must never cross an account boundary.
@@ -55,8 +67,14 @@ export class ApiClient {
     if (revision !== this.revision) throw new StaleSessionError();
     if (!response.ok) {
       let code: string | undefined;
+      let watchListMessage: string | undefined;
       try {
         const body = await response.json();
+        if (response.status === 422 && body?.error === "watch_list_catalog_mismatch" &&
+          (path === "/tracker/import" || path === "/tracker/import/preview")) {
+          watchListMessage = watchListIssueMessage(body.entryNumber, body.reason);
+          if (watchListMessage) code = "watch_list_catalog_mismatch";
+        }
         if (
           (response.status === 409 &&
             (body?.error === "follow_limit_reached" ||
@@ -103,7 +121,7 @@ export class ApiClient {
         message = "The new password must contain 12–1024 UTF-8 bytes.";
       if (code === "invalid_or_expired_token")
         message = "This link is invalid or expired. Request a new email.";
-      throw new ApiError(response.status, message, code);
+      throw new ApiError(response.status, watchListMessage ?? message, code);
     }
     const body = response.status === 204 ? undefined : await response.json();
     if (revision !== this.revision) throw new StaleSessionError();

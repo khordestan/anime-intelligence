@@ -162,3 +162,25 @@ test("catalog filter validation has a safe specific message", async () => {
     error.message === "Check the catalog filters and try again.",
   );
 });
+
+test("watch-list catalog errors expose only a bounded position and fixed reason", async () => {
+  const hint = { error: "watch_list_catalog_mismatch", entryNumber: 2, reason: "duplicate_destination", message: "hidden payload" };
+  const make = body => new ApiClient("http://api.test", async () => Response.json(body, { status: 422 }));
+  for (const path of ["/tracker/import", "/tracker/import/preview"]) {
+    await assert.rejects(make(hint).request(path), error =>
+      error instanceof ApiError && error.code === "watch_list_catalog_mismatch" &&
+      error.message === "Entry 2 in your watch-list file resolves to the same title as an earlier entry. No titles were added.",
+    );
+  }
+  for (const [path, body] of [
+    ["/tracker", hint],
+    ["/tracker/import", { ...hint, entryNumber: "2" }],
+    ["/tracker/import", { ...hint, entryNumber: 0 }],
+    ["/tracker/import", { ...hint, entryNumber: 10001 }],
+    ["/tracker/import", { ...hint, reason: "unknown details" }],
+  ]) {
+    await assert.rejects(make(body).request(path), error =>
+      error instanceof ApiError && error.code === undefined && error.message === "Request failed. Please try again.",
+    );
+  }
+});
