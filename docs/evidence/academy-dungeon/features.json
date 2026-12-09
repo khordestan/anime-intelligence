@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-09T00:40:00Z",
+  "records": [
+    {
+      "animeId": "33100000-0000-4000-8000-000000000001",
+      "featureKey": "world.magic_academy",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://wistoria-anime-en.com/1st/"
+    },
+    {
+      "animeId": "33100000-0000-4000-8000-000000000001",
+      "featureKey": "world.dungeon_exploration",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://wistoria-anime-en.com/1st/"
+    },
+    {
+      "animeId": "33100000-0000-4000-8000-000000000002",
+      "featureKey": "world.magic_academy",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://mashleanime.com/1st/"
+    },
+    {
+      "animeId": "33100000-0000-4000-8000-000000000003",
+      "featureKey": "world.magic_academy",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://littlewitchacademia.jp/tv1st/story/01.html"
+    },
+    {
+      "animeId": "33100000-0000-4000-8000-000000000004",
+      "featureKey": "world.dungeon_exploration",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://www.crunchyroll.com/news/latest/2015/4/3/crunchyroll-to-stream-is-it-wrong-to-try-and-pick-up-girls-in-a-dungeon"
+    },
+    {
+      "animeId": "33100000-0000-4000-8000-000000000005",
+      "featureKey": "world.dungeon_exploration",
+      "value": 1,
+      "confidence": 1,
+      "reference": "https://delicious-in-dungeon.com/en/"
+    }
+  ]
+}
