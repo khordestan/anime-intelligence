@@ -2039,6 +2039,10 @@ components:
           type: array
           maxItems: 20
           items: { type: string }
+        episodeCountContext:
+          type: string
+          enum: [film]
+          description: For episodeCount only, the catalog lists this title as a film without a recorded episode total. Values stay empty; this is not a count.
         provider: { type: string }
         observedAt: { type: string, format: date-time }
         truncated: { type: boolean }

@@ -73,7 +73,11 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
             <p className="text-xs text-slate-400">This link points to a merged title. Showing the current catalog record.</p>
           )}
           {details.anime.nativeTitle && <p className="text-slate-400">{details.anime.nativeTitle}</p>}
-          <p className="text-xs text-slate-400">{details.anime.mediaType ? details.anime.mediaType + " · " : ""}{details.anime.season} {details.anime.releaseYear} · {details.anime.episodeCountKnown ? `${details.anime.episodeCount ?? 0} episodes` : "Episode total unknown"}</p>
+          <p className="text-xs text-slate-400">{details.anime.mediaType ? details.anime.mediaType + " · " : ""}{details.anime.season} {details.anime.releaseYear}
+            {details.anime.episodeCountKnown
+              ? ` · ${details.anime.episodeCount ?? 0} episodes`
+              : details.anime.mediaType !== "MOVIE" && " · Episode total unknown"}
+          </p>
           {details.seasonNumber !== undefined && (
             <p className="text-xs text-slate-300">
               Season {details.seasonNumber}{details.partNumber !== undefined && " · Part " + details.partNumber}
