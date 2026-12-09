@@ -172,7 +172,7 @@ update keeps both accounts and their existing progress, ratings, notes and
 follows. It refuses conflicting or incomplete film records, and a repeat on an
 intact batch makes no catalog changes. It adds no release dates or notices.
 
-In a fresh preview, search for **Dorohedoro** to try [three linked installments and two cited historical release days](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
+In a fresh preview, search for **Dorohedoro** to try [three linked installments and all eleven cited Season 2 episode dates](docs/evidence/preview-dorohedoro/README.md). The future season is listed as announced, not scheduled. These facts do not represent current availability or create alerts.
 
 In a fresh preview, [**Overgeared** (also searchable as **Tempal**)](docs/evidence/preview-overgeared/README.md) has one 12-episode TV record, reviewed in-game progression, and two historical distributor days. The separate Japanese TV plans do not appear as releases or create alerts.
 
