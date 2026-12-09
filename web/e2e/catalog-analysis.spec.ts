@@ -333,4 +333,32 @@ test("typed episode is only a local suggestion until the reader accepts it", asy
   await expect(page.getByRole("button", { name: "Use episode 3 for release evidence", exact: true })).toBeVisible();
   await input.fill("When did episodes 3 and 4 air?");
   await expect(page.getByRole("button", { name: /Use episode.+for release evidence/ })).toHaveCount(0);
+
+  const track = page.getByRole("combobox", { name: "Release track", exact: true });
+  await track.selectOption("");
+  await episode.fill("2");
+  const dubbedQuestion = "قسمت ۲ دوبله کی منتشر شد؟";
+  await input.fill(dubbedQuestion);
+  const useDub = page.getByRole("button", { name: "Use DUB for release evidence", exact: true });
+  await expect(useDub).toBeVisible();
+  expect(posted).toHaveLength(2);
+  await useDub.focus();
+  await page.keyboard.press("Enter");
+  await expect(track).toBeFocused();
+  await expect(track).toHaveValue("DUB");
+  await expect(episode).toHaveValue("2");
+  expect(posted).toHaveLength(2);
+  await expect(evidence).toHaveCount(0);
+  await page.getByRole("button", { name: "Show evidence", exact: true }).click();
+  await expect(evidence.getByText("Release evidence for episode 2 · DUB", { exact: true })).toBeVisible();
+  await expect(evidence.getByText("Unknown", { exact: true })).toBeVisible();
+  expect(posted[2]).toEqual({ question: dubbedQuestion, animeIds: [id], releaseScope: { episodeNumber: 2, track: "DUB" } });
+
+  await input.fill("When did the subbed episode air?");
+  await expect(track).toHaveValue("DUB");
+  await expect(page.getByRole("button", { name: "Use SUB for release evidence", exact: true })).toHaveCount(0);
+  await track.selectOption("");
+  await expect(page.getByRole("button", { name: "Use SUB for release evidence", exact: true })).toBeVisible();
+  await input.fill("When did the sub and dub air?");
+  await expect(page.getByRole("button", { name: /Use (?:SUB|DUB) for release evidence/ })).toHaveCount(0);
 });
