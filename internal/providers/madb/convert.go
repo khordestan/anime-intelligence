@@ -34,11 +34,12 @@ var (
 )
 
 type collectionRow struct {
-	URI       string          `json:"@id"`
-	Class     json.RawMessage `json:"@type"`
-	Label     json.RawMessage `json:"rdfs:label"`
-	Started   json.RawMessage `json:"schema:startDate"`
-	Published json.RawMessage `json:"schema:datePublished"`
+	URI          string          `json:"@id"`
+	Class        json.RawMessage `json:"@type"`
+	Label        json.RawMessage `json:"rdfs:label"`
+	Started      json.RawMessage `json:"schema:startDate"`
+	Published    json.RawMessage `json:"schema:datePublished"`
+	EpisodeTotal json.RawMessage `json:"schema:numberOfEpisodes"`
 }
 
 // ConvertPinnedArchive accepts the published 1.2.22 regular-series JSON ZIP
@@ -48,6 +49,10 @@ func ConvertPinnedArchive(src io.ReaderAt, size int64, ids []string, observedAt,
 }
 
 func convertArchive(src io.ReaderAt, size int64, expected string, ids []string, observedAt, now time.Time) (feed.Snapshot, error) {
+	return projectArchive(src, size, expected, ids, observedAt, now, nil)
+}
+
+func projectArchive(src io.ReaderAt, size int64, expected string, ids []string, observedAt, now time.Time, inspect func(string, collectionRow)) (feed.Snapshot, error) {
 	out := feed.Snapshot{Version: 1, Provider: "madb-offline-review", ObservedAt: observedAt.UTC()}
 	if len(ids) == 0 || len(ids) > MaxTitles || observedAt.IsZero() || observedAt.After(now) {
 		return feed.Snapshot{}, ErrScope
@@ -130,6 +135,9 @@ func convertArchive(src io.ReaderAt, size int64, expected string, ids []string, 
 			out.Titles[index] = feed.Title{
 				ExternalID: ids[index], Title: label, MediaType: "UNKNOWN", Status: "UNKNOWN",
 				ReleaseYear: agreedYear(row.Started, row.Published),
+			}
+			if inspect != nil {
+				inspect(ids[index], row)
 			}
 			found[index] = true
 		}

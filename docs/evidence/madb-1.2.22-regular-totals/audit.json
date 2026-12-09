@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "archiveRelease": "1.2.22",
+  "auditedAt": "2026-12-09T04:13:00Z",
+  "referenceObservedAt": "2026-12-09T04:13:00Z",
+  "compared": 9,
+  "match": 3,
+  "mismatch": 5,
+  "missing": 1,
+  "invalid": 0,
+  "entries": [
+    {
+      "collectionId": "C10296",
+      "archiveReported": 221,
+      "reviewedRegular": 220,
+      "outcome": "mismatch"
+    },
+    {
+      "collectionId": "C10997",
+      "archiveReported": 369,
+      "reviewedRegular": 366,
+      "outcome": "mismatch"
+    },
+    {
+      "collectionId": "C12499",
+      "archiveReported": 28,
+      "reviewedRegular": 25,
+      "outcome": "mismatch"
+    },
+    {
+      "collectionId": "C15838",
+      "archiveReported": 13,
+      "reviewedRegular": 12,
+      "outcome": "mismatch"
+    },
+    {
+      "collectionId": "C12663",
+      "archiveReported": 26,
+      "reviewedRegular": 26,
+      "outcome": "match"
+    },
+    {
+      "collectionId": "C8806",
+      "archiveReported": 46,
+      "reviewedRegular": 46,
+      "outcome": "match"
+    },
+    {
+      "collectionId": "C9249",
+      "archiveReported": 26,
+      "reviewedRegular": 26,
+      "outcome": "match"
+    },
+    {
+      "collectionId": "C16209",
+      "archiveReported": 13,
+      "reviewedRegular": 12,
+      "outcome": "mismatch"
+    },
+    {
+      "collectionId": "C440816",
+      "reviewedRegular": 22,
+      "outcome": "missing"
+    }
+  ]
+}
