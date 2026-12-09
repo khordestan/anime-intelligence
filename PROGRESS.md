@@ -59,6 +59,11 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
 
 - **Recovery rehearsal.** The offline fence requires an independently recorded, matching restore database name before it changes account state. A disposable PostgreSQL logical restore and fresh reset confirmed that the stock API still returns both exact episode selections and separate series/season-part ratings. This does not activate a backup service or certify production recovery. [Recovery runbook](docs/BACKUP_RECOVERY.md)
 
+- **Stock API private-beta rehearsal.** A repeatable loopback test covers ordinary
+  verification, attributed offline catalog reads, and isolated exact tracking
+  and ratings across a stock API restart. No live catalog or release delivery is
+  enabled. [Rehearsal and remaining launch gates](docs/RELEASE_BUNDLE.md#rehearse-the-stock-private-beta-path)
+
 - **Recorded finale evidence.** The deterministic dashboard can answer a bounded
   Persian or English finale-date question using the exact finished installment's
   last episode and a dated source. The latest known episode is not a fallback.
