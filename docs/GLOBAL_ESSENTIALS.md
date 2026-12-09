@@ -36,3 +36,27 @@ Use the optional `irrelevant` array for explicit held-out negative judgments. `j
 Use the optional `cohorts` object to name up to 32 groups of candidate IDs, such as release era, format, or region. A title can belong to multiple groups. The report counts evidence eligibility, judgment coverage and relevant retrieval per group at the same global cutoff for both rankings. This helps identify missing source coverage and underrepresented groups without changing rank order.
 
 A five-film pilot used Academy Animated Feature Film wins as the only input and membership in the published 2022 Sight and Sound critics' results as the held-out signal. The cohort deliberately included one film with an Academy win and poll coverage, two additional films in the poll, and two other films released before the poll. At k=3, the ranker filled one slot and retrieved one of three relevant titles, meeting its 0.333 recall ceiling. Alphabetical ordering retrieved two of three. This small, film-only pilot measured the effect of the single source chosen for the trial. It leaves the quality of the ranking across eras, regions, studios and TV series open. [Academy ceremony results](https://www.oscars.org/oscars/ceremonies/2003) · [Sight and Sound critics' poll](https://www.bfi.org.uk/sight-and-sound/greatest-films-all-time)
+
+## Unjudged television cohort
+
+Run the offline evaluator with the five-work fixture. The coverage-only mode takes one unjudged candidate pool and reports the number with qualifying evidence before the cutoff. It omits relevance metrics.
+
+```sh
+go run ./cmd/evaluate-global-essentials -coverage-only -k 5 < cmd/evaluate-global-essentials/testdata/jmaf-25-tv.json
+```
+
+**Source selection.** Tokyo Anime Award Festival describes a fan-voted shortlist followed by professional voting for its work awards. It awards its separate fan prize by public vote. Its site terms require permission to use site information. The project instead manually reviewed one edition of the Japan Media Arts Festival. [TAAF methodology](https://animefestival.jp/en/award/aoy/) · [TAAF results](https://animefestival.jp/en/award/aoy/archive/index.htm) · [TAAF terms](https://animefestival.jp/en/rules/index.htm)
+
+**Attribution and scope.** The project adapted the following factual mappings from the Japan Media Arts Festival website, published by Japan’s Agency for Cultural Affairs, reviewed 2026-12-09 UTC. The 25th Animation Division considered works completed or released between 2020-09-05 and 2021-09-03, including works presented or renewed during that period. The edition identifies the award categories, jury selections and professional jurors’ assessments. The festival’s reuse policy requires attribution and identification of adaptations and reserves entrants’ rights. This fixture uses the organizer’s results, original English labels and links. It contains no entrant material, images, synopsis or juror commentary. [Entry requirements](https://www.bunka.go.jp/j-mediaarts-festival/en/contest/division/entry_guideline/index.html) · [Division results and jury](https://www.bunka.go.jp/j-mediaarts-festival/award/previous/25th/animation/index.html) · [Reuse terms](https://www.bunka.go.jp/j-mediaarts-festival/copyright/)
+
+| Synthetic ID suffix | Exact work | Organizer’s category | Input to ranker |
+| --- | --- | --- | --- |
+| 001 | [Sonny Boy, original TV series](https://www.bunka.go.jp/j-mediaarts-festival/award/single/sonny-boy/index.html) | Excellence Award | Juried win |
+| 002 | [Odd Taxi, original TV series](https://www.bunka.go.jp/j-mediaarts-festival/award/single/oddtaxi/index.html) | New Face Award | Juried win for this TV entry |
+| 003 | [Pui Pui Molcar, original TV series](https://www.bunka.go.jp/j-mediaarts-festival/award/single/pui-pui-molcar/index.html) | Social Impact Award | Juried win |
+| 004 | [Extra Olympia Kyklos, TV series](https://www.bunka.go.jp/j-mediaarts-festival/award/single/extra-olympia-kyklos/index.html) | Jury Selection | No qualifying evidence in this trial |
+| 005 | [Demon Slayer, Mugen Train theatrical film](https://www.bunka.go.jp/j-mediaarts-festival/award/single/demon-slayer-kimetsu-no-yaiba-the-movie-mugen-train/index.html) | Jury Selection | No qualifying evidence in this trial |
+
+A Jury Selection recognizes an entry without awarding a prize or admitting it to a preservation registry. Those two works test that category boundary. The film also fixes the exact format for a title that has a TV adaptation. Each accepted work has one evidence kind and one awarding body. The deterministic tie-break returns IDs 001, 002 and 003. Coverage is three of four TV works and three of five candidates overall. The arbitrary IDs give the order no quality meaning. All five candidates lack independent relevance judgments.
+
+The fixture is evaluation-only. In a disposable PostgreSQL 17 rehearsal the signed-out essentials endpoint returned 404 with the default configuration. After seeding the three matching synthetic IDs and titles and passing their evidenced rows in a temporary runtime manifest, the restricted API returned 200 with the same three ordered records. The experiment covers one festival edition and establishes neither population coverage nor recommendation quality.
