@@ -40,7 +40,7 @@ func seedLevelingCases(ctx context.Context, admin, curator *pgx.Conn, now time.T
 	} {
 		for _, key := range []string{generalLeveling, caseRow.contextKey} {
 			styles.Records = append(styles.Records, curation.Record{AnimeID: caseRow.id, FeatureKey: key,
-				Value: &positive, Confidence: &positive, Reference: caseRow.citation})
+				Value: &positive, Confidence: &positive, Reference: caseRow.citation, PublishReference: true})
 		}
 	}
 	result, err := curation.Apply(ctx, curator, styles, now)

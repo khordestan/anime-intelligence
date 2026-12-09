@@ -7,6 +7,7 @@ import CatalogContinuity from "./catalog-continuity";
 import CharacterCredits, { CreditList, type Credit } from "./catalog-credits";
 import ProviderCredit from "./provider-credit";
 import ScheduleHistory from "./schedule-history";
+import StyleEvidenceLink, { type ReviewedFeature } from "./style-evidence-link";
 
 type Details = {
   seasonNumber?: number;
@@ -15,7 +16,7 @@ type Details = {
   hasCharacterCredits?: boolean;
   fieldSources?: { field: string; mode: string; revision: number; provider: string; observedAt?: string }[];
   externalIds?: { provider: string; externalId: string }[];
-  curatedFeatures?: { key: string; name: string; confidence: number; observedAt: string }[];
+  curatedFeatures?: ReviewedFeature[];
   curatedFeaturesTruncated?: boolean;
   anime: { id: string; title: string; mediaType?: string; nativeTitle?: string; synopsis?: string; season?: string; releaseYear?: number; episodeCount?: number; episodeCountKnown: boolean };
   provider?: string; observedAt?: string; genres: string[]; tags: string[]; themes?: string[]; demographics?: string[]; studios: string[]; synonyms: string[];
@@ -89,7 +90,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
           {!!details.curatedFeatures?.length && <section aria-label="Reviewed styles and traits" className="space-y-1">
             <h5 className="text-xs font-semibold">Reviewed styles and traits</h5>
             <ul className="flex flex-wrap gap-2">
-              {details.curatedFeatures.map(feature => <li key={feature.key} className="rounded-full bg-white/10 px-2 py-1 text-xs">{feature.name}</li>)}
+              {details.curatedFeatures.map(feature => <li key={feature.key} className="inline-flex items-center gap-2 rounded-full bg-white/10 px-2 py-1 text-xs">{feature.name}<StyleEvidenceLink feature={feature} /></li>)}
             </ul>
             {details.curatedFeaturesTruncated && <p className="text-xs text-slate-400">Showing the 20 strongest reviewed traits.</p>}
             <p className="text-xs text-slate-400">Review coverage varies. An unlisted trait may not have been reviewed.</p>

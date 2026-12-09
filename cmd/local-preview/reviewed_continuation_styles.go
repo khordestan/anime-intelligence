@@ -36,7 +36,7 @@ func seedContinuationStyles(ctx context.Context, admin, curator *pgx.Conn, now t
 			return errStyle
 		}
 		for _, key := range []string{generalLeveling, claim.feature} {
-			snapshot.Records = append(snapshot.Records, curation.Record{AnimeID: id, FeatureKey: key, Value: &positive, Confidence: &positive, Reference: claim.source})
+			snapshot.Records = append(snapshot.Records, curation.Record{AnimeID: id, FeatureKey: key, Value: &positive, Confidence: &positive, Reference: claim.source, PublishReference: true})
 		}
 	}
 	result, err := curation.Apply(ctx, curator, snapshot, now)

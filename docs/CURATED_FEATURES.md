@@ -22,9 +22,24 @@ After precision validation, permitted floating-point representation noise is nor
 
 The CLI rejects elevated/owner roles, inherited memberships and any private-table/column privileges using the same strict public-writer guard as the catalog worker. The curator role can SELECT public anime/taxonomy/observations and INSERT observations only. It cannot rewrite/delete observations, change taxonomy, enable sources or access accounts. Existing roles must be reviewed for extra grants; the provisioning script does not erase them. The low-level import library remains usable by trusted migration/test code, but the user-facing command requires the restricted role. SQL grants do not establish factual accuracy or replace editorial review.
 
+To cite a review publicly in catalog details and deterministic analysis, set
+`"publishReference": true` on that exact positive observation only after
+reviewing the public source for the specific title/season and trait. The
+default (including older imports) never exposes the underlying URL. The
+opt-in requires a plain public-style HTTPS address without authentication,
+query parameters, fragments, explicit ports, or local/internal names. Syntax
+does not establish the rights to publish the link or the truth of the fact.
+The server does not fetch it. Raw evidence text and references from newer
+unmarked, withdrawn, or spoiler-sensitive observations are not returned.
+A changed publication flag at the same timestamp is a conflict, not a way
+to silently rewrite old evidence. To publish or remove a link, append a new
+review. The existing guarded duplicate-style transfer only accepts its
+original reference-only format; it refuses histories with this new marker
+rather than changing citation privacy.
+
 ## Reviewed styles on catalog details
 
-A title's catalog details show its current positive, reviewed, non-spoiler traits separately from provider genres and spoiler-tagged themes. No AI request or account sign-in is required. The section is omitted when no eligible evidence is available. The response is capped at 20 traits with an explicit truncation marker. The database selects the latest eligible observation before rejecting zero values, so a withdrawn trait cannot fall back to its earlier positive observation. Raw review references and reviewer notes are not returned.
+A title's catalog details show its current positive, reviewed, non-spoiler traits separately from provider genres and spoiler-tagged themes. No AI request or account sign-in is required. The section is omitted when no eligible evidence is available. The response is capped at 20 traits with an explicit truncation marker. The database selects the latest eligible observation before rejecting zero values, so a withdrawn trait cannot fall back to its earlier positive observation. Reviewer notes and raw evidence are not returned. A source link appears only for an explicitly published current observation; the linked publisher page can discuss the plot.
 
 In **Catalog filters**, choose **Find reviewed styles** and apply a label. The public search matches the exact label, case-insensitively, and combines it with existing title, format and other filters. Suggestions include only labels with a current eligible positive observation in the catalog. Unknown, unsupported and withdrawn evidence does not match; the starter mode has no reviewed styles.
 

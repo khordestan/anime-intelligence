@@ -2141,6 +2141,7 @@ components:
         name: { type: string }
         confidence: { type: number, exclusiveMinimum: 0, maximum: 1 }
         observedAt: { type: string, format: date-time }
+        publicReference: { type: string, format: uri, maxLength: 2048, description: Explicitly published HTTPS citation for this exact current observation. Private or unmarked references are never returned. }
     CatalogDetails:
       type: object
       required: [anime, externalIds, synonyms, genres, themes, demographics, tags, studios, relations, episodes]
