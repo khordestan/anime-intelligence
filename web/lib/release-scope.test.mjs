@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { suggestReleaseEpisode } from "./release-scope.ts";
+import { suggestReleaseEpisode, suggestReleaseTrack } from "./release-scope.ts";
 
 test("exact English and Persian release questions can suggest a single episode", () => {
   for (const [q, n] of [
@@ -23,4 +23,20 @@ test("questions that aren't clearly one numeric release episode don't suggest sc
     "قسمت ۲ تا ۴ کی پخش شد؟", "قسمت ۳ یا قسمت ۴ کی پخش شد؟", "قسمت ۳و۴ کی پخش شد؟",
     "دربارهٔ قسمت ۷ توضیح بده", "برنامهٔ فصل ۲ چیه؟",
   ]) assert.equal(suggestReleaseEpisode(q), undefined, q);
+});
+
+test("explicit English and Persian release track words can suggest a filter", () => {
+  for (const [q, track] of [
+    ["When did the dub for episode 10 come out?", "DUB"],
+    ["Has the English-dubbed episode aired?", "DUB"],
+    ["قسمت ۱۰ دوبله کی منتشر شد؟", "DUB"],
+    ["وقتی با زیرنویس انگلیسی پخش شد، چه روزی بود؟", "SUB"],
+    ["Did the subbed episode release?", "SUB"],
+  ]) assert.equal(suggestReleaseTrack(q), track, q);
+  for (const q of [
+    "When did episode 10 come out?", "Where can I watch the dub?",
+    "Did the sub or dub come out first?", "When did it air without subtitles?",
+    "Was it not dubbed when it aired?", "قسمت ۳ با زیرنویس یا دوبله کی منتشر شد؟",
+    "بدون دوبله چه زمانی پخش شد؟", "When did the Japanese audio come out?",
+  ]) assert.equal(suggestReleaseTrack(q), undefined, q);
 });

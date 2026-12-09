@@ -1,12 +1,27 @@
-// A suggestion only: the structured release controls remain the only source
-// of request scope. Neither the title nor release track is inferred.
-export function suggestReleaseEpisode(question: string): number | undefined {
-  const text = question.toLowerCase()
+function normalizedQuestion(question: string): string {
+  return question.toLowerCase()
     .replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 0x0f))
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
     .replace(/[\u200c\u200d]/g, " ")
     .replace(/\p{M}/gu, "");
-  const hasReleaseCue = /(?<![\p{L}\p{N}])(?:air(?:ed|s|ing|date)?|releas(?:e|ed|es|ing)|premier(?:e|ed|es)|schedul(?:e|ed)|come out|پخش|انتشار|منتشر)(?![\p{L}\p{N}])/u.test(text);
-  if (!hasReleaseCue) return undefined;
+}
+
+const releaseCue = /(?<![\p{L}\p{N}])(?:air(?:ed|s|ing|date)?|releas(?:e|ed|es|ing)|premier(?:e|ed|es)|schedul(?:e|ed)|come out|پخش|انتشار|منتشر)(?![\p{L}\p{N}])/u;
+
+// Suggestions only: the structured controls remain the source of scope.
+export function suggestReleaseTrack(question: string): "SUB" | "DUB" | undefined {
+  const text = normalizedQuestion(question);
+  if (!releaseCue.test(text) || /(?<![\p{L}\p{N}])(?:no|not|without|بدون|نه)(?![\p{L}\p{N}])/u.test(text)) return undefined;
+  const sub = /(?<![\p{L}\p{N}])(?:sub|subbed|subtitled|subtitles?|زیر\s*نویس)(?![\p{L}\p{N}])/u.test(text);
+  const dub = /(?<![\p{L}\p{N}])(?:dub|dubbed|دوبله)(?![\p{L}\p{N}])/u.test(text);
+  if (sub === dub) return undefined;
+  return sub ? "SUB" : "DUB";
+}
+
+export function suggestReleaseEpisode(question: string): number | undefined {
+  const text = normalizedQuestion(question);
+  if (!releaseCue.test(text)) return undefined;
   const mentions = [...text.matchAll(/(?<![\p{L}\p{N}])(?:episode|قسمت|اپیزود)(?!\p{L})/gu)];
   if (mentions.length !== 1) return undefined;
 

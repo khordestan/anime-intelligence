@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClient } from "../lib/api";
-import { suggestReleaseEpisode } from "../lib/release-scope";
+import { suggestReleaseEpisode, suggestReleaseTrack } from "../lib/release-scope";
 import ProviderCredit from "./provider-credit";
 import StyleEvidenceLink, { type ReviewedFeature } from "./style-evidence-link";
 
@@ -63,6 +63,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
   const [failedAssisted, setFailedAssisted] = useState<AnalysisRequest | null>(null);
   const releaseDetails = useRef<HTMLDetailsElement>(null);
   const episodeInput = useRef<HTMLInputElement>(null);
+  const trackInput = useRef<HTMLSelectElement>(null);
   const revision = useRef(0);
   useEffect(() => () => { revision.current++; }, []);
 
@@ -85,7 +86,9 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
   }
 
   const releaseTopic = !topic || topic === "confirmedReleases" || topic === "upcomingSchedule";
-  const suggestedEpisode = !topic && !episodeNumber && !comparison ? suggestReleaseEpisode(question) : undefined;
+  const suggestScopes = !topic && !comparison;
+  const suggestedEpisode = suggestScopes && !episodeNumber ? suggestReleaseEpisode(question) : undefined;
+  const suggestedTrack = suggestScopes && !track ? suggestReleaseTrack(question) : undefined;
 
   async function loadEvidence(request: AnalysisRequest, mode: AnalysisMode) {
     if (busy || searchBusy) return;
@@ -199,6 +202,16 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
           }}>Use episode {suggestedEpisode} for release evidence</button>
           <p>Question text doesn’t set the episode filter.</p>
         </div>}
+        {suggestedTrack !== undefined && <div className="space-y-1">
+          <button type="button" disabled={busy || searchBusy} className="underline disabled:opacity-50" onClick={() => {
+            setTrack(suggestedTrack);
+            setResult(null);
+            setFailedAssisted(null);
+            if (releaseDetails.current) releaseDetails.current.open = true;
+            trackInput.current?.focus();
+          }}>Use {suggestedTrack} for release evidence</button>
+          <p>Question text doesn’t set the track filter.</p>
+        </div>}
         {releaseTopic && <details ref={releaseDetails}>
           <summary className="cursor-pointer underline">
             Narrow to release evidence{episodeNumber || track ? ` (${[episodeNumber && "episode " + episodeNumber, track].filter(Boolean).join(" · ")})` : ""}
@@ -212,7 +225,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
             </label>
             <label>
               Release track
-              <select disabled={busy} value={track} onChange={event => { setTrack(event.target.value); setFailedAssisted(null); }}
+              <select ref={trackInput} disabled={busy} value={track} onChange={event => { setTrack(event.target.value); setFailedAssisted(null); }}
                 className="mt-1 block rounded-lg border border-white/10 bg-slate-950 p-2">
                 <option value="">Any track</option>
                 {["SUB", "DUB", "RAW", "UNKNOWN"].map(value => <option key={value} value={value}>{value}</option>)}
