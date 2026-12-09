@@ -67,14 +67,8 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
-	if _, err = admin.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
-		VALUES($1,'Offline synthetic local preview',true,'https://example.test/local-preview')`, demoProvider); err != nil {
-		return errors.New("could not prepare the fictional release fixture")
-	}
-	if result, err := catalogsync.Import(ctx, admin, previewRelease(now, false), now); err != nil || result.ReleaseEvents != 0 {
-		return errors.New("could not establish the fictional release baseline")
-	}
-	return nil
+	return seedNewPreviewSnapshot(ctx, admin, previewRelease(now, false), now,
+		"Offline synthetic local preview", "https://example.test/local-preview", 0)
 }
 
 func seedEvidence(ctx context.Context, admin, curator *pgx.Conn, catalog feed.Snapshot, styles curation.Snapshot, now time.Time) error {

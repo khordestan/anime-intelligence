@@ -84,6 +84,9 @@ func seedTitanSeasons(ctx context.Context, admin *pgx.Conn, now time.Time) (bool
 	if _, err := tx.Exec(ctx, `INSERT INTO anime_external_ids(anime_id,provider,external_id) VALUES($1,$2,$3)`, titanOriginalID, titanProvider, titanOriginalKey); err != nil {
 		return false, errTitan
 	}
+	if err := bindNewPreviewTitles(ctx, tx, titanProvider, snapshot.Titles[1:]); err != nil {
+		return false, errTitan
+	}
 	result, err := catalogsync.ImportInTransaction(ctx, tx, snapshot, now)
 	if err != nil || result.Titles != 3 || result.UnresolvedRelations != 0 || result.ScheduleRevisions != 0 ||
 		result.ConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 ||

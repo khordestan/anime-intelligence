@@ -83,6 +83,15 @@ Fresh previews include [ten additional reviewed classic TV records](docs/evidenc
 
 In a fresh preview, open [**Black Clover**](docs/evidence/preview-black-clover/README.md) to track the 170 regular original TV episodes separately from **Season 2**. The second season’s premiere is episode 1 locally (Page 171 in the publisher’s numbering). The two cited broadcast dates do not confirm a stream, track or live alert; Season 2’s total remains unknown.
 
+Watch-list downloads from a fresh preview can be imported into another fresh
+preview with the same reviewed titles. Use **Download watch list**, then
+**Import watch list** in the destination and check the preview before applying.
+This transfers only current tracker entries, exact episode progress and series
+ratings, not accounts, past rewatches, notes, follows or alert history.
+Existing retained previews keep their original title IDs and progress. Files
+made with an older random-ID catalog can still mismatch a fresh preview.
+Keep the original rehearsal; do not delete it based on a watch-list download.
+
 For the alert walkthrough, add **Local Preview: Sample Season 1** to My Library, then choose **Manage release alerts** and follow it with **SUB** and **All linked seasons**. Type `release` in the preview terminal, then choose **Refresh alerts** in the dashboard. The fictional Season 2 episode is confirmed only in this disposable database and can notify only an eligible follow. Running `release` again does not create a duplicate. This is a local rehearsal, not a live availability feed or a public beta.
 
 ### Single-user development

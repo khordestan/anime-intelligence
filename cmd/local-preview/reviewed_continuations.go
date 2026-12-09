@@ -171,6 +171,9 @@ func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error
 			return errClassicBatch
 		}
 	}
+	if err := bindNewPreviewTitles(ctx, tx, classicBatchProvider, snapshot.Titles); err != nil {
+		return errClassicBatch
+	}
 	result, err := catalogsync.ImportInTransaction(ctx, tx, snapshot, now)
 	if err != nil || result.Titles != len(snapshot.Titles) || result.UnresolvedRelations != 0 ||
 		result.ScheduleRevisions != 0 || result.ConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {

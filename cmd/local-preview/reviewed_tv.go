@@ -9,7 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/khordestan/anime-intelligence/internal/modules/catalog/feed"
-	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 )
 
 const reviewedTVProvider = "offline-preview-reviewed-tv"
@@ -45,14 +44,5 @@ func seedReviewedTV(ctx context.Context, admin *pgx.Conn, now time.Time) error {
 		return err
 	}
 	const review = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-tv/README.md"
-	if _, err := admin.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
-		VALUES($1,'Offline preview: reviewed television metadata',true,$2)`, reviewedTVProvider, review); err != nil {
-		return errors.New("could not prepare reviewed TV metadata for the disposable preview")
-	}
-	result, err := catalogsync.Import(ctx, admin, s, now)
-	if err != nil || result.Titles != len(s.Titles) || result.ScheduleRevisions != 0 ||
-		result.ConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
-		return errors.New("could not load the reviewed TV preview metadata without release facts")
-	}
-	return nil
+	return seedNewPreviewSnapshot(ctx, admin, s, now, "Offline preview: reviewed television metadata", review, 0)
 }
