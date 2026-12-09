@@ -22,10 +22,10 @@ import (
 )
 
 func TestBroadcastCatalogRequiresExistingExclusiveRehearsal(t *testing.T) {
-	if _, err := selectedPreviewUpgrade(false, false, true, true); err == nil {
+	if _, err := selectedPreviewUpgrade(false, false, true, true, false); err == nil {
 		t.Fatal("cannot combine broadcast and films updates")
 	}
-	selected, err := selectedPreviewUpgrade(false, false, false, true)
+	selected, err := selectedPreviewUpgrade(false, false, false, true, false)
 	if err != nil || selected != broadcastPreviewUpgrade {
 		t.Fatalf("wrong upgrade selection: %q %v", selected, err)
 	}

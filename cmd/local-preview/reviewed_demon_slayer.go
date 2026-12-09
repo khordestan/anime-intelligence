@@ -9,6 +9,7 @@ import (
 )
 
 const demonSlayerProvider = "offline-preview-reviewed-demon-slayer"
+const demonSlayerName = "Offline preview: reviewed Demon Slayer arcs and film"
 const demonSlayerReview = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-demon-slayer/README.md"
 
 func demonSlayerSnapshot(now time.Time) feed.Snapshot {
@@ -50,5 +51,5 @@ func demonSlayerSnapshot(now time.Time) feed.Snapshot {
 }
 
 func seedPreviewDemonSlayer(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	return seedNewPreviewSnapshot(ctx, admin, demonSlayerSnapshot(now), now, "Offline preview: reviewed Demon Slayer arcs and film", demonSlayerReview, 0)
+	return seedNewPreviewSnapshot(ctx, admin, demonSlayerSnapshot(now), now, demonSlayerName, demonSlayerReview, 0)
 }
