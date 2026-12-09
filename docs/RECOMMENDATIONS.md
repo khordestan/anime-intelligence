@@ -120,8 +120,8 @@ feedback or representative ranking accuracy.
 
 All other candidate/intent pairs stay unjudged. The [fixture](../cmd/evaluate-discovery/testdata/publisher-catalog-gaps.json)
 has no user accounts, saved titles, real viewing or feedback. It uses no LLM
-and imports no observations. In the current preview, the relevant titles
-eligible for filtered Discovery at `k=5` were **1 of 4** for a dominant
+and imports no observations. In the frozen pre-review preview baseline,
+the relevant titles eligible for filtered Discovery at `k=5` were **1 of 4** for a dominant
 protagonist and **3 of 4** for a substantial dungeon arc. In the first case,
 two relevant editions have no reviewed feature, and Mashle has reviewed
 school evidence but no reviewed dominant-protagonist feature. In the second,
@@ -136,6 +136,24 @@ checks the exact nine edition mappings, projects their current reviewed
 features under the restricted runtime, and verifies membership in the actual
 filtered Discovery API under a synthetic verified account. It re-scores those
 current features against the frozen judgments without rewriting the baseline.
+
+
+### Independently reviewed follow-up
+
+A [separate protagonist evidence review](evidence/preview-discovery-styles/README.md)
+adds three sourced positives to the fresh preview. The same nine-edition
+cohort now returns **4 of 4** for a dominant protagonist at `k=5`, up from
+**1 of 4**. This is measured on the cases being repaired, not held-out
+validation of the new observations. The frozen CLI baseline is unchanged.
+
+The independent Frieren sources show a substantial multi-episode dungeon
+**trial**. The production taxonomy's **Dungeon exploration** feature
+requires recurring exploration central to the work, not one trial.
+Therefore the exact first season remains untagged for that narrower style,
+and the broader substantial-arc probe still returns **3 of 4**. This remaining
+difference is a mismatch between the viewer intent and the filter definition,
+not a reason to attach a tag the source does not establish.
+
 
 ## Discovery
 

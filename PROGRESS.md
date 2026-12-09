@@ -59,6 +59,12 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
 
 - **Recovery rehearsal.** The offline fence requires an independently recorded, matching restore database name before it changes account state. A disposable PostgreSQL logical restore and fresh reset confirmed that the stock API still returns both exact episode selections and separate series/season-part ratings. This does not activate a backup service or certify production recovery. [Recovery runbook](docs/BACKUP_RECOVERY.md)
 
+- **Preview protagonist style review.** Three exact works gain independently
+  checked, cited protagonist observations. The previously audited preview cohort
+  now retrieves all four protagonist matches, while Frieren's single trial stays
+  outside the stricter repeated dungeon exploration style. No held-out quality
+  claim or real account data. [Review](docs/evidence/preview-discovery-styles/README.md)
+
 - **Discovery evidence gaps.** The offline evaluator can now keep independently
   judged relevant titles in the recall denominator when they lack catalog
   reviews. In a frozen two-intent preview probe it found 1/4 relevant titles
