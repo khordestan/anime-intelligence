@@ -77,6 +77,8 @@ In a fresh preview, search for **Dorohedoro** to try [three linked installments 
 
 In a fresh preview, compare **Solo Leveling** and **Shangri-La Frontier** using **Ask about catalog facts**. Try “Does leveling happen outside the game or inside the game?” or `لول‌آپش خارج از بازیه یا داخل بازی؟`. [The five reviewed first seasons](docs/evidence/progression/PREVIEW.md) show positive evidence by exact installment and leave unreviewed features unknown. This sample is not copied into an existing rehearsal.
 
+In a fresh preview, search for [**Bleach**](docs/evidence/preview-bleach/README.md) to see the original 366-episode TV series and its separate 50-episode **Thousand-Year Blood War** continuation. The latter uses the official 1–50 numbering across four parts. This does not add release times, availability or notifications.
+
 For the alert walkthrough, add **Local Preview: Sample Season 1** to My Library, then choose **Manage release alerts** and follow it with **SUB** and **All linked seasons**. Type `release` in the preview terminal, then choose **Refresh alerts** in the dashboard. The fictional Season 2 episode is confirmed only in this disposable database and can notify only an eligible follow. Running `release` again does not create a duplicate. This is a local rehearsal, not a live availability feed or a public beta.
 
 ### Single-user development
