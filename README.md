@@ -122,6 +122,23 @@ verifies the existing batch and makes no catalog changes. Use at most one
 catalog update flag per run. Fresh previews already have the continuations.
 No production sources, schedules or notices are added.
 
+To add [three Frieren seasons](docs/evidence/preview-frieren/README.md) and
+[two Black Clover installments](docs/evidence/preview-black-clover/README.md)
+to an existing retained synthetic rehearsal, stop it and run:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-broadcast-catalog
+```
+
+This one-time update adds only missing, reviewed catalog records and their
+17 historical dates. It keeps existing accounts, watch progress, ratings,
+notes and follows. If one exact source is already present, it checks that
+source without rewriting it and adds only the other. It refuses conflicting
+or partly matching catalogs without applying any of the update. A repeat on
+the complete catalog makes no changes. Dates are not release availability,
+and no schedules, reminders or live alerts are added. Fresh previews already
+include these five installments; do not combine this flag with another update.
+
 To add the [ten reviewed Studio Ghibli films](docs/evidence/preview-films/README.md)
 to an older retained synthetic rehearsal, stop it and start the updated checkout
 with the same state path:

@@ -10,6 +10,8 @@ import (
 )
 
 const frierenPreviewProvider = "offline-preview-reviewed-frieren"
+const frierenPreviewName = "Offline preview: reviewed Frieren television seasons"
+const frierenPreviewReview = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-frieren/README.md"
 const frierenTitle = "Frieren: Beyond Journey's End"
 
 func frierenPreviewSnapshot(now time.Time) feed.Snapshot {
@@ -50,7 +52,6 @@ func frierenPreviewSnapshot(now time.Time) feed.Snapshot {
 }
 
 func seedPreviewFrieren(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	const review = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-frieren/README.md"
 	return seedNewPreviewSnapshot(ctx, admin, frierenPreviewSnapshot(now), now,
-		"Offline preview: reviewed Frieren television seasons", review, 15)
+		frierenPreviewName, frierenPreviewReview, 15)
 }

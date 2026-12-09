@@ -11,6 +11,7 @@ import (
 )
 
 const blackCloverProvider = "offline-preview-black-clover"
+const blackCloverName = "Offline preview: reviewed Black Clover broadcast days"
 const blackCloverReview = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-black-clover/README.md"
 const blackCloverFinale = "https://www.tv-tokyo.co.jp/anime/bclover/episodes/"
 const blackCloverPremiere = "https://www.avex-pictures.co.jp/topic/98729/"
@@ -50,7 +51,7 @@ func seedBlackClover(ctx context.Context, admin *pgx.Conn, now time.Time) error 
 			return failure
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
-			VALUES($1,'Offline preview: reviewed Black Clover broadcast days',true,$2)`, blackCloverProvider, blackCloverReview); err != nil {
+			VALUES($1,$2,true,$3)`, blackCloverProvider, blackCloverName, blackCloverReview); err != nil {
 			return err
 		}
 		if err := bindNewPreviewTitles(ctx, tx, blackCloverProvider, s.Titles); err != nil {

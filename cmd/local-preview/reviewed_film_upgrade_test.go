@@ -17,11 +17,11 @@ import (
 
 func TestReviewedFilmFlagRequiresExclusiveRetainedUpdate(t *testing.T) {
 	for _, combo := range [][2]bool{{true, false}, {false, true}, {true, true}} {
-		if _, err := selectedPreviewUpgrade(combo[0], combo[1], true); err == nil {
+		if _, err := selectedPreviewUpgrade(combo[0], combo[1], true, false); err == nil {
 			t.Fatal("two explicit updates were accepted")
 		}
 	}
-	upgrade, err := selectedPreviewUpgrade(false, false, true)
+	upgrade, err := selectedPreviewUpgrade(false, false, true, false)
 	if err != nil || upgrade != filmPreviewUpgrade {
 		t.Fatalf("wrong film upgrade: %q %v", upgrade, err)
 	}
