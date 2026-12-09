@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,23 @@ func NewPostgresRouterWithAnalyst(logger *slog.Logger, db *postgres.DB, delivery
 }
 
 func NewPostgresRouterWithPush(logger *slog.Logger, db *postgres.DB, delivery *identitymail.Service, essentials []intelligence.EssentialsMatch, selector catalog.CatalogFieldSelector, push *releasepush.Sender) http.Handler {
+	return newPostgresRouter(logger, db, delivery, essentials, selector, push, corsMiddleware)
+}
+
+// NewLocalPreviewRouter allows only the configured loopback dashboard
+// origin; an alternate-port preview does not trust another app on port 3000.
+func NewLocalPreviewRouter(logger *slog.Logger, db *postgres.DB, dashboardPort uint16) http.Handler {
+	if dashboardPort == 3000 {
+		return NewPostgresRouter(logger, db)
+	}
+	port := strconv.Itoa(int(dashboardPort))
+	wrap := func(h http.Handler) http.Handler {
+		return corsForOrigins(h, "http://127.0.0.1:"+port)
+	}
+	return newPostgresRouter(logger, db, nil, nil, nil, nil, wrap)
+}
+
+func newPostgresRouter(logger *slog.Logger, db *postgres.DB, delivery *identitymail.Service, essentials []intelligence.EssentialsMatch, selector catalog.CatalogFieldSelector, push *releasepush.Sender, cors func(http.Handler) http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	registerGlobalEssentials(mux, essentials)
 	mux.HandleFunc("GET /readyz", readinessHandler("postgresql", db.Ready))
@@ -320,7 +338,7 @@ func NewPostgresRouterWithPush(logger *slog.Logger, db *postgres.DB, delivery *i
 	mux.HandleFunc("PUT /api/v1/ratings/{id}", product(func(w http.ResponseWriter, r *http.Request, token string, _ postgres.User) {
 		tracker.NewHandler(db.Repository(token)).Rate(w, r)
 	}))
-	return requestMiddleware(logger, corsMiddleware(mux))
+	return requestMiddleware(logger, cors(mux))
 }
 func bearer(r *http.Request) string {
 	values := r.Header.Values("Authorization")

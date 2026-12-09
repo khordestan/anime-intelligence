@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -34,13 +36,22 @@ func TestPreviewChildEnvironmentDoesNotCarryServiceConfiguration(t *testing.T) {
 	for _, key := range keys {
 		t.Setenv(key, "must-not-use")
 	}
-	env := cleanEnv(t.TempDir())
+	env := cleanEnv(t.TempDir(), "127.0.0.1:18080")
 	for _, key := range keys {
 		if slices.ContainsFunc(env, func(v string) bool { return strings.HasPrefix(v, key+"=") }) {
 			t.Fatalf("inherited %s", key)
 		}
 	}
-	if !slices.Contains(env, "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8080/api/v1") {
+	if !slices.Contains(env, "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18080/api/v1") {
 		t.Fatal("preview API must be on loopback")
+	}
+}
+
+func TestPreviewRejectsInvalidPortsBeforeStarting(t *testing.T) {
+	for _, ports := range [][2]int{{0, 3000}, {8080, 65536}, {3000, 3000}, {80, 3000}} {
+		if err := run(context.Background(), strings.NewReader(""), io.Discard, "", ports[0], ports[1]); err == nil ||
+			!strings.Contains(err.Error(), "two different local preview ports") {
+			t.Fatalf("ports %v returned %v", ports, err)
+		}
 	}
 }

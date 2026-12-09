@@ -26,8 +26,8 @@ import (
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 )
 
-const apiAddr = "127.0.0.1:8080"
-const webAddr = "127.0.0.1:3000"
+const defaultAPIPort = 8080
+const defaultDashboardPort = 3000
 const previewEmail = "preview@example.test"
 const secondEmail = "preview-second@example.test"
 
@@ -43,18 +43,25 @@ func main() {
 		}
 	}
 	stateDir := flag.String("rehearsal-state", "", "Retain only synthetic rehearsal data in this private directory (optional)")
+	apiPort := flag.Int("api-port", defaultAPIPort, "Local API TCP port (loopback only)")
+	dashboardPort := flag.Int("dashboard-port", defaultDashboardPort, "Local dashboard TCP port (loopback only)")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	if err := run(ctx, os.Stdin, os.Stdout, *stateDir); err != nil && ctx.Err() == nil {
+	if err := run(ctx, os.Stdin, os.Stdout, *stateDir, *apiPort, *dashboardPort); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string) error {
+func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string, apiPort, dashboardPort int) error {
+	if apiPort < 1024 || apiPort > 65535 || dashboardPort < 1024 || dashboardPort > 65535 || apiPort == dashboardPort {
+		return errors.New("choose two different local preview ports between 1024 and 65535")
+	}
+	apiAddr := fmt.Sprintf("127.0.0.1:%d", apiPort)
+	webAddr := fmt.Sprintf("127.0.0.1:%d", dashboardPort)
 	if _, err := os.Stat("deployments/runtime-role.sql"); err != nil {
 		return errors.New("run local-preview from the repository root")
 	}
@@ -65,12 +72,12 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 	}
 	apiListener, err := net.Listen("tcp4", apiAddr)
 	if err != nil {
-		return errors.New("local API port 8080 is already in use")
+		return fmt.Errorf("could not reserve local API port %d; choose a different -api-port", apiPort)
 	}
 	defer apiListener.Close()
 	webListener, err := net.Listen("tcp4", webAddr)
 	if err != nil {
-		return errors.New("local dashboard port 3000 is already in use")
+		return fmt.Errorf("could not reserve local dashboard port %d; choose a different -dashboard-port", dashboardPort)
 	}
 	defer webListener.Close()
 	dir, err := os.MkdirTemp("", "anime-local-preview-")
@@ -83,7 +90,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 		return err
 	}
 	defer state.close()
-	env := cleanEnv(dir)
+	env := cleanEnv(dir, apiAddr)
 	fmt.Fprintln(output, "Preparing the local dashboard (installs the pinned npm dependencies)…")
 	web, err := prepareDashboard(ctx, dir, env)
 	if err != nil {
@@ -118,7 +125,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	server := &http.Server{Handler: httpapi.NewPostgresRouter(logger, database), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second}
+	server := &http.Server{Handler: httpapi.NewLocalPreviewRouter(logger, database, uint16(dashboardPort)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second}
 	apiDone := make(chan error, 1)
 	go func() { apiDone <- server.Serve(apiListener) }()
 	defer func() {
@@ -127,7 +134,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 		_ = server.Shutdown(wait)
 	}()
 	_ = webListener.Close()
-	webDone, stopWeb, err := startChild(web, env, "node", filepath.Join("node_modules", "next", "dist", "bin", "next"), "start", "--hostname", "127.0.0.1", "--port", "3000")
+	webDone, stopWeb, err := startChild(web, env, "node", filepath.Join("node_modules", "next", "dist", "bin", "next"), "start", "--hostname", "127.0.0.1", "--port", fmt.Sprint(dashboardPort))
 	if err != nil {
 		return errors.New("could not start the dashboard")
 	}

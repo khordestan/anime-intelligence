@@ -30,7 +30,7 @@ func executable(name string) (string, error) {
 	return path, nil
 }
 
-func cleanEnv(dir string) []string {
+func cleanEnv(dir, apiAddr string) []string {
 	env := []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "TMPDIR=" + dir, "LC_ALL=C", "NEXT_TELEMETRY_DISABLED=1",
 		"NEXT_PUBLIC_API_BASE_URL=http://" + apiAddr + "/api/v1", "npm_config_cache=" + filepath.Join(dir, "npm-cache")}
 	// Bundled local PostgreSQL builds can depend on their adjacent dynamic
