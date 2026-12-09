@@ -26,6 +26,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 	if err != nil {
 		return errors.New("could not decode the reviewed preview catalog")
 	}
+	catalog, err = withPreviewGenres(catalog)
+	if err != nil {
+		return err
+	}
 	styleFile, err := os.Open(fixture + "features.json")
 	if err != nil {
 		return errors.New("could not open the reviewed preview styles")

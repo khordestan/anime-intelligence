@@ -108,6 +108,10 @@ func seedPreviewProgression(ctx context.Context, admin, curator *pgx.Conn, now t
 	if err != nil {
 		return err
 	}
+	s, err = withPreviewGenres(s)
+	if err != nil {
+		return err
+	}
 	if err := installProgressionCatalog(ctx, admin, s, now); err != nil {
 		return err
 	}
