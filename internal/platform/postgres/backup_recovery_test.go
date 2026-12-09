@@ -6,7 +6,12 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -17,6 +22,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/khordestan/anime-intelligence/internal/httpapi"
 	"github.com/khordestan/anime-intelligence/internal/platform/identitymail"
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/migrations"
@@ -32,7 +39,7 @@ func TestBackupRestoreRecovery(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
 		t.Fatal("enabled recovery drill requires a disposable TEST_DATABASE_URL")
 	}
-	for _, program := range []string{"pg_dump", "pg_restore"} {
+	for _, program := range []string{"pg_dump", "pg_restore", "psql"} {
 		if _, err := exec.LookPath(program); err != nil {
 			t.Fatal("recovery drill requires PostgreSQL client tools")
 		}
@@ -63,14 +70,31 @@ func TestBackupRestoreRecovery(t *testing.T) {
 	verifyAccount(t, db, one.Token)
 	verifyAccount(t, db, two.Token)
 	const anime = "10000000-0000-4000-8000-000000000001"
+	if _, err = owner.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name) VALUES ('recovery-season-fixture','Synthetic recovery');
+		INSERT INTO catalog_metadata(anime_id,source_id,payload,observed_at)
+		SELECT a.id,d.id,'{"seasonNumber":2,"partNumber":1}',now()
+		FROM anime a, data_sources d
+		WHERE a.id='10000000-0000-4000-8000-000000000001' AND d.provider_key='recovery-season-fixture'`); err != nil {
+		t.Fatal("seed reviewed synthetic installment", err)
+	}
 	for i, s := range []postgres.Session{one, two} {
-		if _, err = db.Repository(s.Token).Add(ctx, anime, "WATCHING", i+2); err != nil {
+		repo := db.Repository(s.Token)
+		entry, err := repo.Add(ctx, anime, "WATCHING", i+2)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if _, ok, err := db.Repository(s.Token).Rate(ctx, anime, i+3); err != nil || !ok {
+		if _, ok, err := repo.SetEpisodeProgress(ctx, entry.ID, [][]int32{{1, 4}, {2, 5, 7}}[i]); err != nil || !ok {
+			t.Fatal("seed recovery exact progress", err)
+		}
+		if _, ok, err := repo.Rate(ctx, anime, i+3); err != nil || !ok {
 			t.Fatal("seed recovery rating", err)
 		}
+		if _, ok, err := repo.SetSeasonRating(ctx, entry.ID, 1, new(i+1)); err != nil || !ok {
+			t.Fatal("seed separate exact season rating", err)
+		}
 	}
+	ownerOneWatchList := recoveryWatchList(t, db, one.Token, 3, 1, []int32{1, 4})
+	ownerTwoWatchList := recoveryWatchList(t, db, two.Token, 4, 2, []int32{2, 5, 7})
 	for _, query := range []string{
 		`INSERT INTO watch_cycles(user_id,anime_id,cycle_number,episodes_watched,total_episodes)
           SELECT a.uid,'10000000-0000-4000-8000-000000000001',1,12,12 FROM (VALUES($1::uuid),($2::uuid)) a(uid)`,
@@ -181,6 +205,10 @@ func TestBackupRestoreRecovery(t *testing.T) {
 			t.Fatal("snapshot password hash missing", err)
 		}
 		assertRestoredIsolation(t, ctx, restored, restoredRuntime, one.Token, two.Token)
+		if !bytes.Equal(ownerOneWatchList, recoveryWatchList(t, restored, one.Token, 3, 1, []int32{1, 4})) ||
+			!bytes.Equal(ownerTwoWatchList, recoveryWatchList(t, restored, two.Token, 4, 2, []int32{2, 5, 7})) {
+			t.Fatal("stock API watch-list export changed after archive restore")
+		}
 
 		newOnly, _ := restored.IdentityOutbox(envelopeCipher(t, 2))
 		forbidden := outboxSender(func(context.Context, identitymail.Message) error {
@@ -241,12 +269,38 @@ func TestBackupRestoreRecovery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		expectedDB := restoredOwner.Config().Database
+		expectTargetRefusal := func() {
+			t.Helper()
+			_, err := restoredOwner.Exec(ctx, string(script))
+			var pg *pgconn.PgError
+			if !errors.As(err, &pg) || pg.Code != "55000" {
+				t.Fatalf("recovery script did not refuse a missing or mismatched target: %v", err)
+			}
+			if _, err := restoredOwner.Exec(ctx, "ROLLBACK"); err != nil {
+				t.Fatal("reset failed test transaction", err)
+			}
+		}
+		markTarget := func(conn *pgx.Conn, name string) {
+			t.Helper()
+			if _, err := conn.Exec(ctx, `SELECT pg_catalog.set_config('app.recovery_expected_database',$1,false)`, name); err != nil {
+				t.Fatal("set expected synthetic restore target", err)
+			}
+		}
+		expectTargetRefusal()
+		markTarget(restoredOwner, owner.Config().Database)
+		expectTargetRefusal()
+		if _, err = restored.Authenticate(ctx, one.Token); err != nil {
+			t.Fatal("wrong-target refusal changed account state", err)
+		}
+
 		// A restricted role cannot partially fence a database. Failure rolls
 		// back all effects, and no open failed transaction reaches the pool.
 		fenceRuntime, err := pgx.Connect(ctx, recoveryRuntimeDSN(t, runtimeDSN, restoredOwner.Config().Database))
 		if err != nil {
 			t.Fatal(err)
 		}
+		markTarget(fenceRuntime, expectedDB)
 		if _, err = fenceRuntime.Exec(ctx, string(script)); err == nil {
 			t.Fatal("runtime role performed administrator recovery")
 		}
@@ -262,6 +316,7 @@ func TestBackupRestoreRecovery(t *testing.T) {
           FOR EACH ROW EXECUTE FUNCTION public.synthetic_fence_failure()`); err != nil {
 			t.Fatal(err)
 		}
+		markTarget(restoredOwner, expectedDB)
 		if _, err = restoredOwner.Exec(ctx, string(script)); err == nil {
 			t.Fatal("injected fence failure not reported")
 		}
@@ -277,10 +332,19 @@ func TestBackupRestoreRecovery(t *testing.T) {
 		if err = restoredOwner.QueryRow(ctx, `SELECT count(*) FROM identity_outbox WHERE payload IS NOT NULL`).Scan(&retained); err != nil || retained != 1 {
 			t.Fatal("failed fence lost encrypted delivery", err)
 		}
-		for range 2 { // Deliberately idempotent when repeated before reopening.
-			if _, err = restoredOwner.Exec(ctx, string(script)); err != nil {
-				t.Fatal("offline recovery fence failed", err)
-			}
+		markTarget(restoredOwner, expectedDB)
+		if _, err = restoredOwner.Exec(ctx, string(script)); err != nil {
+			t.Fatal("offline recovery fence failed", err)
+		}
+		expectTargetRefusal() // The successful transaction consumes its confirmation.
+		// Replay deliberately through the documented psql entrypoint against
+		// the same synthetic destination with a new explicit confirmation.
+		cli := recoveryCommand(t, ctx, "psql", recoveryRuntimeDSN(t, ownerDSN, expectedDB),
+			"-X", "--set=ON_ERROR_STOP=1", "--set=expected_recovery_database="+expectedDB,
+			"--file=-", "--file=../../../deployments/recovery-fence.sql")
+		cli.Stdin = strings.NewReader("SET app.recovery_expected_database TO :'expected_recovery_database';\n")
+		if err := cli.Run(); err != nil {
+			t.Fatal("explicit psql retry failed (connection and tool output redacted)")
 		}
 		for _, s := range []postgres.Session{one, two, mail, revoked, disabled} {
 			if _, err = restored.Authenticate(ctx, s.Token); !errors.Is(err, postgres.ErrUnauthorized) {
@@ -340,10 +404,35 @@ func TestBackupRestoreRecovery(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(after.Data, before.Data) || after.ReleasePushSince != nil {
 			t.Fatal("fencing changed product data", err)
 		}
+		if !bytes.Equal(ownerOneWatchList, recoveryWatchList(t, restored, login.Token, 3, 1, []int32{1, 4})) {
+			t.Fatal("stock API watch-list export changed after fresh recovery")
+		}
 		if _, err = restored.Login(ctx, two.User.Email, password); !errors.Is(err, postgres.ErrUnauthorized) {
 			t.Fatal("one reset unlocked another account", err)
 		}
 	})
+}
+
+func recoveryWatchList(t *testing.T, db *postgres.DB, token string, series, season int, episodes []int32) []byte {
+	t.Helper()
+	h := httpapi.NewPostgresRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/tracker/export?version=2", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	var file postgres.WatchListExport
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" ||
+		json.Unmarshal(w.Body.Bytes(), &file) != nil || file.Version != 2 || len(file.Entries) != 1 {
+		t.Fatalf("recovered private watch-list endpoint returned unexpected status/shape: %d", w.Code)
+	}
+	entry := file.Entries[0]
+	scope := entry.SeasonRating
+	if entry.Rating == nil || *entry.Rating != series || scope == nil || scope.Score != season ||
+		scope.SeasonNumber != 2 || scope.PartNumber == nil || *scope.PartNumber != 1 ||
+		scope.MediaType != "TV" || !reflect.DeepEqual(entry.WatchedEpisodeNumbers, episodes) {
+		t.Fatal("restored stock endpoint lost separate ratings, source scope or exact episode progress")
+	}
+	return w.Body.Bytes()
 }
 
 // libpq receives the password only via the child environment, never arguments.

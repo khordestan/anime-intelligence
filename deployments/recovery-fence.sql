@@ -3,7 +3,9 @@
 -- This blocks password login until a fresh reset, revokes sessions/proofs and
 -- discards ALL restored identity requests/mail. No queue keys are needed.
 -- Reconcile post-backup deletions/account changes before permitting recovery.
--- See docs/BACKUP_RECOVERY.md. This is deliberately not a migration.
+-- Set app.recovery_expected_database in this connection to the separately
+-- recorded name of the isolated target. See docs/BACKUP_RECOVERY.md.
+-- This is deliberately not a migration.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
@@ -14,6 +16,16 @@ BEGIN
                  WHERE rolname = current_user AND (rolsuper OR rolbypassrls)) THEN
     RAISE EXCEPTION 'offline recovery requires an RLS-bypassing administrator';
   END IF;
+  -- Never infer confirmation from the connection itself. A wrong service
+  -- selection must fail before touching even one product/account row.
+  IF nullif(pg_catalog.current_setting('app.recovery_expected_database', true), '')
+       IS DISTINCT FROM pg_catalog.current_database()::text THEN
+    RAISE EXCEPTION 'offline recovery requires an explicit matching target database name'
+      USING ERRCODE = '55000';
+  END IF;
+  -- Require a new explicit confirmation for another successful execution
+  -- on this same connection. Failures still roll back the whole transaction.
+  PERFORM pg_catalog.set_config('app.recovery_expected_database', '', false);
 END $guard$;
 
 LOCK TABLE public.users, public.auth_sessions, public.auth_challenges,
