@@ -81,6 +81,8 @@ In a fresh preview, search for [**Bleach**](docs/evidence/preview-bleach/README.
 
 Fresh previews include [ten additional reviewed classic TV records](docs/evidence/preview-classic-batch/README.md), including four separate continuations of the original Sailor Moon, Naruto Shippuden, Code Geass R2, and both later Mob Psycho 100 seasons. Each installment keeps its own progress total. No live release evidence is added.
 
+In a fresh preview, open [**Black Clover**](docs/evidence/preview-black-clover/README.md) to track the 170 regular original TV episodes separately from **Season 2**. The second season’s premiere is episode 1 locally (Page 171 in the publisher’s numbering). The two cited broadcast dates do not confirm a stream, track or live alert; Season 2’s total remains unknown.
+
 For the alert walkthrough, add **Local Preview: Sample Season 1** to My Library, then choose **Manage release alerts** and follow it with **SUB** and **All linked seasons**. Type `release` in the preview terminal, then choose **Refresh alerts** in the dashboard. The fictional Season 2 episode is confirmed only in this disposable database and can notify only an eligible follow. Running `release` again does not create a duplicate. This is a local rehearsal, not a live availability feed or a public beta.
 
 ### Single-user development
