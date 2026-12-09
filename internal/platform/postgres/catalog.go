@@ -10,6 +10,14 @@ import (
 )
 
 func (r *Repository) CatalogDetails(ctx context.Context, id string) (store.CatalogDetails, bool, error) {
+	return r.catalogDetails(ctx, id, nil)
+}
+
+func (r *Repository) CatalogDetailsWithExactFeatures(ctx context.Context, id string, keys []string) (store.CatalogDetails, bool, error) {
+	return r.catalogDetails(ctx, id, keys)
+}
+
+func (r *Repository) catalogDetails(ctx context.Context, id string, keys []string) (store.CatalogDetails, bool, error) {
 	out := store.EmptyCatalogDetails(store.Anime{})
 	tx, err := r.db.beginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -169,7 +177,7 @@ FROM linked l JOIN anime a ON a.id=l.anime_id ORDER BY l.relation_type,a.canonic
 		return out, false, err
 	}
 	// Use the same public snapshot and canonical ID as the rest of the details.
-	out.CuratedFeatures, out.CuratedFeaturesTruncated, err = readCuratedCatalogFeatures(ctx, tx, id)
+	out.CuratedFeatures, out.CuratedFeaturesTruncated, err = readCuratedCatalogFeatures(ctx, tx, id, keys)
 	if err != nil {
 		return out, false, err
 	}

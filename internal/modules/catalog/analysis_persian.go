@@ -12,25 +12,7 @@ func selectPersianAnalysisFields(question string, releaseScoped bool) ([]string,
 	if strings.IndexFunc(question, func(r rune) bool { return unicode.Is(unicode.Arabic, r) && unicode.IsLetter(r) }) < 0 {
 		return nil, false
 	}
-	q := " " + strings.Join(strings.Fields(strings.Map(func(r rune) rune {
-		switch r {
-		case 'ي', 'ى':
-			return 'ی'
-		case 'ك':
-			return 'ک'
-		case 'أ', 'إ', 'ٱ':
-			return 'ا'
-		case '\u0640':
-			return -1
-		}
-		if unicode.IsMark(r) {
-			return -1
-		}
-		if unicode.IsLetter(r) {
-			return unicode.ToLower(r)
-		}
-		return ' '
-	}, question)), " ") + " "
+	q := normalizePersianAnalysisQuestion(question)
 	has := func(phrases ...string) bool {
 		return hasPersianPhrase(q, phrases...)
 	}
@@ -114,4 +96,26 @@ func hasPersianPhrase(padded string, phrases ...string) bool {
 		}
 	}
 	return false
+}
+
+func normalizePersianAnalysisQuestion(question string) string {
+	return " " + strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		switch r {
+		case 'ي', 'ى':
+			return 'ی'
+		case 'ك':
+			return 'ک'
+		case 'أ', 'إ', 'ٱ':
+			return 'ا'
+		case '\u0640':
+			return -1
+		}
+		if unicode.IsMark(r) {
+			return -1
+		}
+		if unicode.IsLetter(r) {
+			return unicode.ToLower(r)
+		}
+		return ' '
+	}, question)), " ") + " "
 }

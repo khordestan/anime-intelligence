@@ -17,17 +17,18 @@ import (
 )
 
 type catalogAnalysisFact struct {
-	Field                 string                              `json:"field"`
-	Values                []string                            `json:"values"`
-	Provider              string                              `json:"provider,omitempty"`
-	ObservedAt            *time.Time                          `json:"observedAt,omitempty"`
-	Truncated             bool                                `json:"truncated,omitempty"`
-	ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
-	EpisodeFacts          []analysisEpisodeFact               `json:"episodeFacts,omitempty"`
-	ContinuityFacts       []analysisContinuityFact            `json:"continuityFacts,omitempty"`
-	StaffCredits          []store.CatalogCredit               `json:"staffCredits,omitempty"`
-	Installment           *analysisInstallment                `json:"installment,omitempty"`
-	CuratedFeatures       []store.CuratedCatalogFeature       `json:"curatedFeatures,omitempty"`
+	Field                    string                              `json:"field"`
+	Values                   []string                            `json:"values"`
+	Provider                 string                              `json:"provider,omitempty"`
+	ObservedAt               *time.Time                          `json:"observedAt,omitempty"`
+	Truncated                bool                                `json:"truncated,omitempty"`
+	ConfirmedEpisodeDates    []store.CatalogConfirmedEpisodeDate `json:"confirmedEpisodeDates,omitempty"`
+	EpisodeFacts             []analysisEpisodeFact               `json:"episodeFacts,omitempty"`
+	ContinuityFacts          []analysisContinuityFact            `json:"continuityFacts,omitempty"`
+	StaffCredits             []store.CatalogCredit               `json:"staffCredits,omitempty"`
+	Installment              *analysisInstallment                `json:"installment,omitempty"`
+	CuratedFeatures          []store.CuratedCatalogFeature       `json:"curatedFeatures,omitempty"`
+	RequestedCuratedFeatures []requestedCuratedFeature           `json:"requestedCuratedFeatures,omitempty"`
 }
 
 type analysisInstallment struct {
@@ -146,6 +147,7 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	allowed := allowedAnalysisFields(scope)
 	var fields []string
 	var matched bool
+	var requested []requestedCuratedFeature
 	if request.Topics != nil {
 		var valid bool
 		fields, matched, valid = validateSelectedFields(allowed, request.Topics)
@@ -158,7 +160,9 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 			writeError(w, http.StatusBadRequest, "invalid_catalog_question", "Enter a question or choose topics")
 			return
 		}
-		fields, matched = selectScopedAnalysisFields(*request.Question, scope, allowed)
+		if selector == nil {
+			fields, matched, requested = resolveAnalysisQuestion(*request.Question, scope, allowed)
+		}
 	}
 	for i, id := range request.AnimeIDs {
 		if !validUUID(id) {
@@ -179,8 +183,20 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	detailsList := make([]store.CatalogDetails, 0, len(request.AnimeIDs))
+	var featureKeys []string
+	for _, feature := range requested {
+		featureKeys = append(featureKeys, feature.Key)
+	}
+	exactCatalog, canScopeFeatures := data.(store.ExactFeatureCatalog)
 	for _, id := range request.AnimeIDs {
-		details, found, err := data.CatalogDetails(ctx, id)
+		var details store.CatalogDetails
+		var found bool
+		var err error
+		if len(featureKeys) != 0 && canScopeFeatures {
+			details, found, err = exactCatalog.CatalogDetailsWithExactFeatures(ctx, id, featureKeys)
+		} else {
+			details, found, err = data.CatalogDetails(ctx, id)
+		}
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "catalog_read_failed", "Could not read catalog facts")
 			return
@@ -222,6 +238,9 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 		item := catalogAnalysisTitle{AnimeID: details.Anime.ID, Title: details.Anime.Title}
 		for _, field := range fields {
 			fact := projectAnalysisFact(details, field, asOf, scope)
+			if field == "curatedFeatures" && len(requested) != 0 {
+				scopeCuratedFact(&fact, requested)
+			}
 			if field == "continuity" && hasContinuity {
 				graph, found, err := continuity.CatalogContinuity(evidenceCtx, details.Anime.ID)
 				if err != nil {
@@ -316,17 +335,33 @@ func allowedAnalysisFields(scope analysisReleaseScope) []string {
 }
 
 func selectScopedAnalysisFields(question string, scope analysisReleaseScope, allowed []string) ([]string, bool) {
+	fields, matched, _ := resolveAnalysisQuestion(question, scope, allowed)
+	return fields, matched
+}
+
+func resolveAnalysisQuestion(question string, scope analysisReleaseScope, allowed []string) ([]string, bool, []requestedCuratedFeature) {
 	fields, matched := selectAnalysisFields(question, scope.active())
+	requested := requestedProgression(question)
 	if !scope.active() {
-		return fields, matched
+		if len(requested) == 0 {
+			return fields, matched, nil
+		}
+		if !matched {
+			return []string{"curatedFeatures"}, true, requested
+		}
+		if !slices.Contains(fields, "curatedFeatures") {
+			fields = append(fields, "curatedFeatures")
+			fields, _, _ = validateSelectedFields(allowed, fields)
+		}
+		return fields, true, requested
 	}
 	fields = slices.DeleteFunc(fields, func(field string) bool { return !slices.Contains(allowed, field) })
 	if !matched || len(fields) == 0 {
 		_, unsupportedPersianCount := selectPersianAnalysisFields(question, true)
 		_, unsupportedEnglishCount := removeUnsupportedEnglishEpisodeCount(question)
-		return allowed, !unsupportedPersianCount && !unsupportedEnglishCount
+		return allowed, !unsupportedPersianCount && !unsupportedEnglishCount && len(requested) == 0, nil
 	}
-	return fields, true
+	return fields, true, nil
 }
 
 func selectAnalysisFields(question string, releaseScoped bool) ([]string, bool) {
