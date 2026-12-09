@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
@@ -99,12 +98,20 @@ func TestWatchListRestoreThroughReviewedRedirect(t *testing.T) {
 	assertCounts("import/preview", u, stored, [3]int{1, 0, 1})
 	assertEmpty()
 	for _, fail := range []struct {
-		name string
-		rows []postgres.WatchListExportEntry
+		name, reason string
+		row          int
+		rows         []postgres.WatchListExportEntry
 	}{
-		{"duplicate after resolution", []postgres.WatchListExportEntry{original.Entries[0], {AnimeID: survivor, WatchStatus: "DROPPED"}}},
-		{"same name but unmapped", []postgres.WatchListExportEntry{{AnimeID: unmapped, Title: "Synthetic duplicate", WatchStatus: "PLANNING"}}},
-		{"stale exact progress", []postgres.WatchListExportEntry{{AnimeID: retired, WatchStatus: "WATCHING", EpisodesWatched: 1, WatchedEpisodeNumbers: []int32{13}}}},
+		{"duplicate after resolution", "duplicate_destination", 2, []postgres.WatchListExportEntry{
+			original.Entries[0], {AnimeID: survivor, WatchStatus: "DROPPED"},
+		}},
+		{"same name but unmapped", "missing_catalog_title", 2, []postgres.WatchListExportEntry{
+			original.Entries[0], {AnimeID: unmapped, Title: "Synthetic duplicate", WatchStatus: "PLANNING"},
+		}},
+		{"stale exact progress", "invalid_episode_selection", 1, []postgres.WatchListExportEntry{
+			{AnimeID: retired, WatchStatus: "WATCHING", EpisodesWatched: 1, WatchedEpisodeNumbers: []int32{13}},
+			{AnimeID: survivor, WatchStatus: "COMPLETED"},
+		}},
 	} {
 		failed := postgres.WatchListExport{Version: 1, Entries: append(fail.rows, postgres.WatchListExportEntry{AnimeID: second, WatchStatus: "PLANNING"})}
 		payload, err := json.Marshal(failed)
@@ -112,8 +119,11 @@ func TestWatchListRestoreThroughReviewedRedirect(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, path := range []string{"import/preview", "import"} {
-			if message := call(http.MethodPost, path, u, payload, http.StatusUnprocessableEntity); !strings.Contains(string(message), "watch_list_catalog_mismatch") {
-				t.Fatalf("%s %s: %s", fail.name, path, message)
+			message := call(http.MethodPost, path, u, payload, http.StatusUnprocessableEntity)
+			var body map[string]any
+			if err := json.Unmarshal(message, &body); err != nil || len(body) != 3 ||
+				body["error"] != "watch_list_catalog_mismatch" || body["entryNumber"] != float64(fail.row) || body["reason"] != fail.reason {
+				t.Fatalf("%s %s: expected only first offending row and reason, got %s", fail.name, path, message)
 			}
 			assertEmpty()
 		}
