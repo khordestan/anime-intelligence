@@ -47,7 +47,7 @@ An expanded season-one sample separates structured progression from simply being
 
 The [five title descriptions](evidence/progression/catalog.json) are original editorial summaries. The [nine feature observations](evidence/progression/features.json) express presence and editorial confidence, not audience preference. They apply to the individual season-one IDs, not to entire franchises. Neither the name of a skill nor resemblance to a video game is enough to classify progression; the evidence must show what changes and where it applies.
 
-The files are paired inputs for the disposable acceptance test, not application seeds. The test reuses the starter Solo Leveling ID and creates local IDs for the other exact installments. Its sparse catalog descriptions are complete only for this rehearsal. Resolve installment identities and review existing values before reusing observations in a different catalog.
+The files are paired inputs for the disposable acceptance test, not production seeds. The test reuses the starter Solo Leveling ID and creates local IDs for the other exact installments. A separate [bounded local preview mapping](evidence/progression/PREVIEW.md) adds only these reviewed records to a new disposable or retained playground. Resolve installment identities and review existing values before reusing observations in any other catalog.
 
 With the repository's disposable PostgreSQL administrator connection in `TEST_DATABASE_URL`, run:
 
