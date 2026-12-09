@@ -31,11 +31,26 @@ try {
     await expect(broadcastDates.getByRole("link", { name: "Release source", exact: true })).toHaveCount(3);
     await expect(details.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
     await details.getByText("Ask about catalog facts", { exact: true }).click();
+    const topic = details.getByRole("combobox", { name: "Evidence topic", exact: true });
+    const show = details.getByRole("button", { name: "Show evidence", exact: true });
+    const evidence = details.getByRole("region", { name: "Catalog evidence", exact: true });
+    if (title === "Naruto Shippuden") {
+      await details.getByRole("textbox", { name: "Question about this title", exact: true }).fill("قسمت آخر کی پخش شد؟");
+      await show.click();
+      await expect(evidence.getByText("Recorded final episode date", { exact: true })).toBeVisible();
+      await expect(evidence.getByText("Episode 500", { exact: false })).toBeVisible();
+      await expect(evidence.getByRole("link", { name: "Release source", exact: true })).toHaveAttribute("href", "https://www.tv-tokyo.co.jp/anime/naruto/sp/episodes/episodes41/index.html");
+      await expect(evidence.getByText(dates[2], { exact: true })).toBeVisible();
+      await expect(evidence.getByText(dates[1], { exact: true })).toHaveCount(0);
+    }
+    await topic.selectOption("finalEpisodeDate");
+    await show.click();
+    await expect(evidence.getByText(dates[2], { exact: true })).toBeVisible();
+    await expect(evidence.getByText(dates[1], { exact: true })).toHaveCount(0);
+    await expect(evidence.getByText("Time and track unknown", { exact: false })).toBeVisible();
     await details.getByRole("combobox", { name: "Evidence topic", exact: true }).selectOption("confirmedReleases");
     await details.getByText("Narrow to release evidence", { exact: true }).click();
     await details.getByLabel("Episode number", { exact: true }).fill(String(episode));
-    const show = details.getByRole("button", { name: "Show evidence", exact: true });
-    const evidence = details.getByRole("region", { name: "Catalog evidence", exact: true });
     await show.click();
     await expect(evidence.getByText(dates[2], { exact: true })).toBeVisible();
     await expect(evidence.getByText(dates[1], { exact: true })).toHaveCount(0);
@@ -54,6 +69,17 @@ try {
       await expect(evidence.getByText("Unknown", { exact: true })).toBeVisible();
     }
   }
+  await page.goto(ui);
+  await page.getByPlaceholder("Search starter catalog…").fill("Black Clover");
+  await page.getByRole("button", { name: "View catalog details Black Clover Season 2", exact: true }).click();
+  const unknown = page.getByRole("region", { name: "Catalog details Black Clover Season 2", exact: true });
+  await expect(unknown.getByRole("region", { name: "Confirmed episode dates", exact: true }).getByText("2026-12-05", { exact: true })).toBeVisible();
+  await unknown.getByText("Ask about catalog facts", { exact: true }).click();
+  await unknown.getByRole("combobox", { name: "Evidence topic", exact: true }).selectOption("finalEpisodeDate");
+  await unknown.getByRole("button", { name: "Show evidence", exact: true }).click();
+  const result = unknown.getByRole("region", { name: "Catalog evidence", exact: true });
+  await expect(result.getByText("Unknown", { exact: true })).toBeVisible();
+  await expect(result.getByText("2026-12-05", { exact: true })).toHaveCount(0);
   console.log("Verified twelve dated broadcasts, four exact finale scopes, and no SUB/DUB availability.");
 } finally {
   await browser.close();

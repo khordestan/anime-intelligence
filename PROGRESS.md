@@ -59,6 +59,12 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
 
 - **Recovery rehearsal.** The offline fence requires an independently recorded, matching restore database name before it changes account state. A disposable PostgreSQL logical restore and fresh reset confirmed that the stock API still returns both exact episode selections and separate series/season-part ratings. This does not activate a backup service or certify production recovery. [Recovery runbook](docs/BACKUP_RECOVERY.md)
 
+- **Recorded finale evidence.** The deterministic dashboard can answer a bounded
+  Persian or English finale-date question using the exact finished installment's
+  last episode and a dated source. The latest known episode is not a fallback.
+  Four reviewed television records have cited examples; Black Clover Season 2
+  remains unknown. No release or alert is generated. [Finale evidence](docs/evidence/preview-finales/README.md)
+
 - **Preview watch-list portability.** Fresh local previews with the same reviewed catalog now preserve exact watch-list identities across disposable databases. A restricted PostgreSQL two-database regression checks preview, apply and idempotent replay with distinct owners. Version 2 preserves the separate current season rating only when its season, part and format match the destination catalog. Version 1 remains available. Older retained rehearsal IDs are not rewritten; the watch-list file is not a full data backup.
 
 - **Preview Overgeared.** [The reviewed 2026 TV adaptation](docs/evidence/preview-overgeared/README.md) has a 12-episode count, public in-game progression citations, and two retrospective date-only streaming observations kept separate from later Japanese TV plans. No finale date, track or live alert is inferred.

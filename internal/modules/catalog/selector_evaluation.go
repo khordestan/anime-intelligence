@@ -143,7 +143,7 @@ func EvaluateTopicSelector(suite SelectorEvaluationSuite) (SelectorEvaluationRep
 			}
 		}
 		allowed := allowedAnalysisFields(scope)
-		expected, matched, valid := validateSelectedFields(allowed, item.ExpectedFields)
+		expected, matched, valid := validateSelectedFields(allowedDeterministicAnalysisFields(scope), item.ExpectedFields)
 		if !valid {
 			return SelectorEvaluationReport{}, fmt.Errorf("unknown or duplicate expected field at case %d", i+1)
 		}

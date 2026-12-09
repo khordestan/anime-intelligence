@@ -18,6 +18,21 @@ The same deterministic distinction applies to common English questions such as "
 
 A second [synthetic phrasing probe](../cmd/evaluate-catalog-selector/testdata/persian-phrasing-synthetic.json) matched 9 of 12 frozen judgments, including all five unsupported questions. The unmatched cases cover a Japanese-title request that the fixture originally treated as native title, a more formal start-year wording and an upcoming start-time phrasing. UI labels still render in English.
 
+## Recorded final episode dates
+
+Choose **Recorded final episode date** or ask an unqualified question such as
+`When did the final episode air?` or `قسمت آخر کی پخش شد؟` about the selected
+title. The deterministic answer shows one cited date only when a finished
+TV, ONA, or OVA installment has a known positive total and the catalog
+records a historical day for that exact last episode number. The most
+recent dated episode is not a substitute. Missing or ambiguous evidence
+shows **Unknown**. The result is a date, not a time, audio track, stream
+availability claim, or statement about the whole franchise.
+
+The direct topic is `finalEpisodeDate` and does not take a numbered-episode
+or track scope. Use **Confirmed releases** and its scope controls for
+those questions. The model-assisted topic list is unchanged.
+
 ## Evaluate topic selection offline
 
 Run `go run ./cmd/evaluate-catalog-selector < suite.json` with a version 1 suite of cases. Each case supplies a synthetic or approved `id`, `question` and `expectedFields`. An empty expected list means abstain. Optional `modelFields` records a prior model selection for the same question. The report counts exact matches, abstentions and invalid model selections and calculates mean precision and recall. For cases with a model replay, `pairedOutcomes` counts exact matches by both selectors, either selector alone, and neither selector. Empty predictions match empty judgments. Unknown and duplicate model keys count as invalid and score zero. The command reports case IDs and scores without echoing questions or contacting a provider.

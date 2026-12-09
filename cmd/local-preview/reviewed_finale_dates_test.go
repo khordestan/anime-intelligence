@@ -54,6 +54,34 @@ func TestFreshPreviewFinalesKeepBroadcastScope(t *testing.T) {
 			t.Fatalf("catalog request failed: %s %d", path, w.Code)
 		}
 	}
+	type analysisAnswer struct {
+		Engine       string
+		TopicMatched bool
+		Items        []struct {
+			AnimeID  string
+			Evidence []struct {
+				Field                 string
+				Values                []string
+				ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate
+				EpisodeFacts          []json.RawMessage
+			}
+		}
+	}
+	assertFinale := func(id string, body map[string]any, expected []store.CatalogConfirmedEpisodeDate) {
+		t.Helper()
+		body["animeIds"] = []string{id}
+		var answer analysisAnswer
+		call("POST", "/api/v1/analysis/catalog", body, &answer)
+		if answer.Engine != "catalog-facts-v1" || !answer.TopicMatched ||
+			len(answer.Items) != 1 || answer.Items[0].AnimeID != id || len(answer.Items[0].Evidence) != 1 {
+			t.Fatalf("wrong final episode answer for %v: %+v", body, answer)
+		}
+		fact := answer.Items[0].Evidence[0]
+		if fact.Field != "finalEpisodeDate" || len(fact.Values)+len(fact.EpisodeFacts) != 0 ||
+			!slices.Equal(fact.ConfirmedEpisodeDates, expected) {
+			t.Fatalf("incorrect final episode evidence for %s: %+v", id, fact)
+		}
+	}
 	type dateRow struct{ day, source string }
 	type list struct{ Items []store.Anime }
 	for _, tc := range []struct {
@@ -103,9 +131,16 @@ func TestFreshPreviewFinalesKeepBroadcastScope(t *testing.T) {
 		for i, value := range tc.dates {
 			want = append(want, store.CatalogConfirmedEpisodeDate{Number: tc.first + i, Date: value.day, Reference: value.source})
 		}
-		if d.Provider != tc.provider || len(d.Episodes) != 0 || !d.Anime.EpisodeCountKnown ||
+		if d.Provider != tc.provider || d.Anime.Status != "FINISHED" || len(d.Episodes) != 0 || !d.Anime.EpisodeCountKnown ||
 			d.Anime.EpisodeCount != tc.first+2 || !slices.Equal(d.ConfirmedEpisodeDates, want) {
 			t.Fatalf("wrong historical dates for %s: %+v", tc.title, d.ConfirmedEpisodeDates)
+		}
+		for _, body := range []map[string]any{
+			{"topics": []string{"finalEpisodeDate"}},
+			{"question": "When did the final episode air?"},
+			{"question": "قسمت آخر کی پخش شد؟"},
+		} {
+			assertFinale(id, body, want[2:])
 		}
 		for _, scope := range []map[string]any{
 			{"episodeNumber": tc.first + 2}, {"episodeNumber": tc.first + 2, "track": "SUB"},
@@ -143,6 +178,24 @@ func TestFreshPreviewFinalesKeepBroadcastScope(t *testing.T) {
 			t.Fatal("a calendar day implied confirmed availability")
 		}
 	}
+	// The latest reviewed date does not establish a finale in a season
+	// with no known total. The public route must show unknown instead.
+	assertFinale(previewTitleID(blackCloverProvider, "second-tv-2026").String(),
+		map[string]any{"question": "قسمت پایانی چه روزی پخش شد؟"}, nil)
+	// Direct finale evidence is deliberately distinct from an explicit
+	// numbered-episode or track request.
+	scoped, err := json.Marshal(map[string]any{
+		"topics": []string{"finalEpisodeDate"}, "releaseScope": map[string]any{"track": "DUB"},
+		"animeIds": []string{previewTitleID(blackCloverProvider, "original-tv-2017").String()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/analysis/catalog", bytes.NewReader(scoped)))
+	if w.Code != 400 {
+		t.Fatalf("accepted a scoped direct finale topic: %d", w.Code)
+	}
 	var sideEffects int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule)+(SELECT count(*) FROM domain_events)+
 		(SELECT count(*) FROM notifications)+(SELECT count(*) FROM release_email_jobs)`).Scan(&sideEffects); err != nil || sideEffects != 0 {
@@ -154,7 +207,7 @@ func TestReviewedFinalesRejectAmbiguousOrAlreadyDatedInstallment(t *testing.T) {
 	newSnapshot := func() feed.Snapshot {
 		count := 50
 		return feed.Snapshot{Provider: bleachPreviewProvider, Titles: []feed.Title{{
-			ExternalID: bleachWarKey, Title: bleachWarTitle, MediaType: "TV", ReleaseYear: 2022, EpisodeCount: &count,
+			ExternalID: bleachWarKey, Title: bleachWarTitle, MediaType: "TV", Status: "FINISHED", ReleaseYear: 2022, EpisodeCount: &count,
 		}}}
 	}
 	original := newSnapshot()
@@ -164,6 +217,7 @@ func TestReviewedFinalesRejectAmbiguousOrAlreadyDatedInstallment(t *testing.T) {
 	}
 	for name, modify := range map[string]func(*feed.Snapshot){
 		"wrong title":   func(s *feed.Snapshot) { s.Titles[0].Title = "Bleach" },
+		"releasing":     func(s *feed.Snapshot) { s.Titles[0].Status = "RELEASING" },
 		"wrong count":   func(s *feed.Snapshot) { *s.Titles[0].EpisodeCount = 366 },
 		"wrong key":     func(s *feed.Snapshot) { s.Titles[0].ExternalID = bleachClassicKey },
 		"duplicate key": func(s *feed.Snapshot) { s.Titles = append(s.Titles, s.Titles[0]) },

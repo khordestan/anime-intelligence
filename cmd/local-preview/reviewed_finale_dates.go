@@ -61,7 +61,8 @@ func withReviewedFinaleDates(s feed.Snapshot) (feed.Snapshot, int, error) {
 				continue
 			}
 			if index >= 0 || t.Title != finale.title || t.MediaType != "TV" || t.ReleaseYear != finale.year ||
-				t.EpisodeCount == nil || *t.EpisodeCount != finale.total || len(t.ConfirmedEpisodeDates)+len(t.Episodes) > 0 {
+				t.EpisodeCount == nil || *t.EpisodeCount != finale.total || len(t.ConfirmedEpisodeDates)+len(t.Episodes) > 0 ||
+				(t.Status != "UNKNOWN" && t.Status != "FINISHED") {
 				return feed.Snapshot{}, 0, errReviewedFinales
 			}
 			index = i
@@ -69,6 +70,9 @@ func withReviewedFinaleDates(s feed.Snapshot) (feed.Snapshot, int, error) {
 		if index < 0 {
 			return feed.Snapshot{}, 0, errReviewedFinales
 		}
+		// These exact installments have independently reviewed completed runs.
+		// Do not infer this status for any other title with a dated episode.
+		out.Titles[index].Status = "FINISHED"
 		out.Titles[index].ConfirmedEpisodeDates = slices.Clone(finale.dates)
 		count += len(finale.dates)
 	}
