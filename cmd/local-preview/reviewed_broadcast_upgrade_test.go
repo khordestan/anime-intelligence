@@ -198,7 +198,7 @@ func TestRetainedBroadcastCatalogUpgrade(t *testing.T) {
 	}{
 		{frierenPreviewProvider, "frieren-s1", 28, 5, true}, {frierenPreviewProvider, "frieren-s2", 10, 10, true},
 		{frierenPreviewProvider, "frieren-s3", 0, 0, false}, {blackCloverProvider, "original-tv-2017", 170, 1, true},
-		{blackCloverProvider, "second-tv-2026", 0, 1, false},
+		{blackCloverProvider, "second-tv-2026", 0, 10, false},
 	} {
 		id := previewTitleID(tc.provider, tc.key).String()
 		w := httptest.NewRecorder()
@@ -284,7 +284,7 @@ func TestRetainedBroadcastCatalogKeepsLegacyBlackCloverIDs(t *testing.T) {
 		blackCloverProvider, blackCloverName, blackCloverReview); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := catalogsync.Import(ctx, admin, blackCloverBundle(before), before); err != nil {
+	if _, err := catalogsync.Import(ctx, admin, blackCloverOriginalBundle(before), before); err != nil {
 		t.Fatal(err)
 	}
 	var oldID string

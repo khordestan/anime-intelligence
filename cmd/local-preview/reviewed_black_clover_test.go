@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +31,7 @@ func TestBlackCloverPreviewUsesInstallmentEpisodeNumbers(t *testing.T) {
 		title := s.Titles[i]
 		dates := title.ConfirmedEpisodeDates
 		if title.SeasonNumber != int32(i+1) || len(title.Episodes) != 0 ||
-			len(dates) != 1 || dates[0].Number != want.number || dates[0].Date != want.day {
+			len(dates) != []int{1, 10}[i] || dates[0].Number != want.number || dates[0].Date != want.day {
 			t.Fatalf("wrong installment fact: %+v", title)
 		}
 	}
@@ -110,13 +111,35 @@ func TestFreshPreviewBlackCloverKeepsBroadcastEvidenceAndTrackingSeparate(t *tes
 		}
 	}
 	wantOne := store.CatalogConfirmedEpisodeDate{Number: 170, Date: "2021-03-30", Reference: blackCloverFinale}
-	wantTwo := store.CatalogConfirmedEpisodeDate{Number: 1, Date: "2026-10-03", Reference: blackCloverPremiere}
+	wantTwo := []store.CatalogConfirmedEpisodeDate{
+		{Number: 1, Date: "2026-10-03", Reference: blackCloverPremiere},
+		{Number: 2, Date: "2026-10-10"},
+		{Number: 3, Date: "2026-10-17"},
+		{Number: 4, Date: "2026-10-24"},
+		{Number: 5, Date: "2026-10-31"},
+		{Number: 6, Date: "2026-11-07"},
+		{Number: 7, Date: "2026-11-14"},
+		{Number: 8, Date: "2026-11-21"},
+		{Number: 9, Date: "2026-11-28"},
+		{Number: 10, Date: "2026-12-05"},
+	}
+	if len(two.ConfirmedEpisodeDates) != len(wantTwo) {
+		t.Fatalf("got %d historical season-two dates, want %d", len(two.ConfirmedEpisodeDates), len(wantTwo))
+	}
+	for i, date := range two.ConfirmedEpisodeDates {
+		if i > 0 {
+			if !strings.HasPrefix(date.Reference, "https://www.crunchyroll.com/") {
+				t.Fatalf("episode %d does not have a distributor citation: %+v", i+1, date)
+			}
+			wantTwo[i].Reference = date.Reference
+		}
+	}
 	if one.Anime.ID == "" || two.Anime.ID == "" || one.Anime.ID == two.Anime.ID ||
 		!one.Anime.EpisodeCountKnown || one.Anime.EpisodeCount != 170 || two.Anime.EpisodeCountKnown ||
 		one.SeasonNumber != 1 || two.SeasonNumber != 2 || one.Provider != blackCloverProvider || two.Provider != blackCloverProvider ||
 		len(one.Episodes) != 0 || len(two.Episodes) != 0 ||
 		!reflect.DeepEqual(one.ConfirmedEpisodeDates, []store.CatalogConfirmedEpisodeDate{wantOne}) ||
-		!reflect.DeepEqual(two.ConfirmedEpisodeDates, []store.CatalogConfirmedEpisodeDate{wantTwo}) ||
+		!reflect.DeepEqual(two.ConfirmedEpisodeDates, wantTwo) ||
 		len(one.Relations) != 1 || one.Relations[0].Type != "SEQUEL" || one.Relations[0].AnimeID != two.Anime.ID ||
 		len(two.Relations) != 1 || two.Relations[0].Type != "PREQUEL" || two.Relations[0].AnimeID != one.Anime.ID {
 		t.Fatalf("incorrect separate seasons or broadcast-only evidence: %+v / %+v", one, two)
@@ -126,7 +149,7 @@ func TestFreshPreviewBlackCloverKeepsBroadcastEvidenceAndTrackingSeparate(t *tes
 		track  string
 		want   int
 	}{
-		{170, "", 0}, {1, "", 1}, {171, "", -1}, {1, "SUB", -1},
+		{170, "", 0}, {1, "", 1}, {10, "", 1}, {11, "", -1}, {171, "", -1}, {180, "", -1}, {10, "SUB", -1}, {10, "DUB", -1},
 	} {
 		var got struct {
 			Items []struct {
@@ -154,7 +177,10 @@ func TestFreshPreviewBlackCloverKeepsBroadcastEvidenceAndTrackingSeparate(t *tes
 			}
 			var want []store.CatalogConfirmedEpisodeDate
 			if i == tc.want {
-				expected := [2]store.CatalogConfirmedEpisodeDate{wantOne, wantTwo}[i]
+				expected := wantOne
+				if i == 1 {
+					expected = wantTwo[tc.number-1]
+				}
 				want = []store.CatalogConfirmedEpisodeDate{expected}
 			}
 			if !reflect.DeepEqual(dates, want) {

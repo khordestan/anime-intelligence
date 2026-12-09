@@ -80,7 +80,7 @@ try {
           assert.deepEqual(d.episodes, []);
           dateCount += (d.confirmedEpisodeDates ?? []).length;
         }
-        assert.equal(dateCount,17);
+        assert.equal(dateCount, legacy === "yes" ? 17 : 26);
       } else {
         await expect(secondSeason).toHaveCount(0);
       }
