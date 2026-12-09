@@ -31,7 +31,7 @@ try {
     await expect(broadcastDates.getByRole("link", { name: "Release source", exact: true })).toHaveCount(3);
     await expect(details.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
     await details.getByText("Ask about catalog facts", { exact: true }).click();
-    await details.getByLabel("Evidence topic", { exact: true }).selectOption("confirmedReleases");
+    await details.getByRole("combobox", { name: "Evidence topic", exact: true }).selectOption("confirmedReleases");
     await details.getByText("Narrow to release evidence", { exact: true }).click();
     await details.getByLabel("Episode number", { exact: true }).fill(String(episode));
     const show = details.getByRole("button", { name: "Show evidence", exact: true });
@@ -42,7 +42,7 @@ try {
     await expect(evidence.getByText("Time and track unknown", { exact: false })).toBeVisible();
 
     for (const track of ["SUB", "DUB"]) {
-      await details.getByLabel("Release track", { exact: true }).selectOption(track);
+      await details.getByRole("combobox", { name: "Release track", exact: true }).selectOption(track);
       const response = page.waitForResponse(r => r.url() === api + "/analysis/catalog" && r.request().method() === "POST");
       await show.click();
       const actual = await (await response).json();
