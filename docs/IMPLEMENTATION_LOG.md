@@ -1236,3 +1236,7 @@ Review and receipt preparation compare an explicitly supplied season or part
 against the known numeric fields on the same mapped primary metadata row as
 the episode dates. A contradiction ends the comparison before receipt lookup.
 Omitted numbering retains the existing exact mapping and citation requirements.
+
+## Attack on Titan in the fresh local preview
+
+The original starter record and two reviewed whole-season records can be tracked separately. The [scope review and browser acceptance](evidence/preview-titan/README.md) document the producer totals, MADB collection discrepancies, two continuity links and synthetic-account rehearsal.
