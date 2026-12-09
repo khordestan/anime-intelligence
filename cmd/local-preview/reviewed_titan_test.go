@@ -22,6 +22,19 @@ func TestReviewedTitanFlagRequiresRetainedState(t *testing.T) {
 	}
 }
 
+func TestReviewedTitanFinalFlagRequiresRetainedState(t *testing.T) {
+	if _, err := selectedPreviewUpgrade(true, false, false, false, false, true); err == nil {
+		t.Fatal("both retained flags were accepted together")
+	}
+	if got, err := selectedPreviewUpgrade(false, false, false, false, false, true); err != nil || got != titanFinalUpgrade {
+		t.Fatalf("incorrect finale upgrade selection: %q, %v", got, err)
+	}
+	err := run(context.Background(), nil, io.Discard, "", defaultAPIPort, defaultDashboardPort, titanFinalUpgrade, npmInstall{})
+	if err == nil || err.Error() != "-add-reviewed-titan-finale requires -rehearsal-state" {
+		t.Fatalf("unexpected result: %v", err)
+	}
+}
+
 // Owns a new PostgreSQL 17 cluster and never reads an existing rehearsal.
 func TestReviewedTitanUpgradeKeepsRetainedAccounts(t *testing.T) {
 	if os.Getenv("LOCAL_PREVIEW_INTEGRATION") != "1" {
@@ -138,6 +151,10 @@ func TestReviewedTitanUpgradeKeepsRetainedAccounts(t *testing.T) {
 		count("SELECT count(*) FROM data_sources WHERE provider_key='offline-preview-titan'", 0)
 		count("SELECT count(*) FROM anime_external_ids WHERE provider='offline-preview-titan'", 0)
 	}
+	if added, err := seedTitanFinalSeasons(ctx, admin, now); added || !errors.Is(err, errTitanFinal) {
+		t.Fatal("finale pack accepted a missing original-season anchor")
+	}
+	count("SELECT count(*) FROM data_sources WHERE provider_key='offline-preview-titan-final'", 0)
 	// A lookalike without reviewed identity is never silently adopted.
 	exec("INSERT INTO anime(canonical_title) VALUES ('Attack on Titan Season 2')")
 	refuses()
@@ -162,6 +179,36 @@ func TestReviewedTitanUpgradeKeepsRetainedAccounts(t *testing.T) {
 		ON d.id=s.source_id WHERE d.provider_key='offline-preview-titan'`).Scan(&appliedAt)
 	if err != nil || !appliedAt.Equal(now) {
 		t.Fatal("the replay changed the recorded catalog observation")
+	}
+
+	finalRefuses := func() {
+		t.Helper()
+		if added, err := seedTitanFinalSeasons(ctx, admin, now); added || !errors.Is(err, errTitanFinal) {
+			t.Fatal("conflicting finale pack was not refused")
+		}
+		count("SELECT count(*) FROM data_sources WHERE provider_key='offline-preview-titan-final'", 0)
+		count("SELECT count(*) FROM anime_external_ids WHERE provider='offline-preview-titan-final'", 0)
+	}
+	exec("INSERT INTO anime(canonical_title) VALUES ('Attack on Titan Season 4 Part 2')")
+	finalRefuses()
+	exec("DELETE FROM anime WHERE canonical_title='Attack on Titan Season 4 Part 2'")
+	exec("ALTER TABLE anime ADD CONSTRAINT synthetic_block_titan_final CHECK (canonical_title <> 'Attack on Titan: The Last Attack')")
+	finalRefuses()
+	count("SELECT count(*) FROM anime WHERE canonical_title='Attack on Titan The Final Season Part 1'", 0)
+	exec("ALTER TABLE anime DROP CONSTRAINT synthetic_block_titan_final")
+	if added, err := seedTitanFinalSeasons(ctx, admin, now); err != nil || !added {
+		t.Fatalf("could not add the reviewed finale bundle: %v", err)
+	}
+	if added, err := seedTitanFinalSeasons(ctx, admin, now.Add(time.Second)); err != nil || added {
+		t.Fatalf("reviewed finale replay did not become a read-only no-op: %v", err)
+	}
+	count("SELECT count(*) FROM anime_external_ids WHERE provider='offline-preview-titan-final'", 5)
+	count("SELECT count(*) FROM anime_relations WHERE source_id=(SELECT id FROM data_sources WHERE provider_key='offline-preview-titan-final')", 5)
+	count("SELECT count(*) FROM catalog_base_metadata WHERE source_id=(SELECT id FROM data_sources WHERE provider_key='offline-preview-titan-final')", 4)
+	err = admin.QueryRow(ctx, `SELECT s.observed_at FROM catalog_sync_state s JOIN data_sources d
+		ON d.id=s.source_id WHERE d.provider_key='offline-preview-titan-final'`).Scan(&appliedAt)
+	if err != nil || !appliedAt.Equal(now) {
+		t.Fatal("the finale replay rewrote the catalog")
 	}
 
 	count("SELECT count(*) FROM airing_schedule", 0)

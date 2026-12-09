@@ -26,7 +26,12 @@ After the dashboard is ready, pass that same state path to the acceptance script
 node web/acceptance/preview-titan.mjs /path/to/rehearsal-parent/state
 ```
 
-The script signs in to the generated first test account, requires an empty library, opens the three exact records, checks both continuity edges, and adds the seasons separately through the dashboard. It verifies three distinct tracker entries and zero schedules, domain events, notifications and release email jobs in the isolated database. Stop the preview and discard this test directory after use.
+The script signs in to the generated first test account and requires an empty
+library. It checks the three exact original seasons and the four separately
+[reviewed finale editions](../preview-titan-final/README.md), keeping the film
+outside the prequel/sequel chain. It verifies seven distinct tracker entries
+and zero schedules, domain events, notifications and release email jobs in
+the isolated database. Stop the preview and discard this test directory after use.
 
 
 ## Retained-state upgrade regression
