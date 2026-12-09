@@ -1240,3 +1240,5 @@ Omitted numbering retains the existing exact mapping and citation requirements.
 ## Attack on Titan in the fresh local preview
 
 The original starter record and two reviewed whole-season records can be tracked separately. The [scope review and browser acceptance](evidence/preview-titan/README.md) document the producer totals, MADB collection discrepancies, two continuity links and synthetic-account rehearsal.
+
+Fresh preview leveling evidence now distinguishes reviewed game and story-world mechanics from a setting-only case. The [source review and signed-out bilingual acceptance](evidence/leveling-cases/README.md) also checks that a first-season judgment stays scoped to that installment.
