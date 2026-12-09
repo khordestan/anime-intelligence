@@ -28,7 +28,8 @@ jobs:
       - run: go build ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
   frontend:
-    runs-on: ubuntu-latest
+    # Keep browser dependencies on a stable runner release.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: web
