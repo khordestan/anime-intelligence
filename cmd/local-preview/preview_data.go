@@ -43,6 +43,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
+	if err := seedLevelingCases(ctx, admin, curator, now); err != nil {
+		return err
+	}
+
 	if err := seedProgressionContinuations(ctx, admin, now); err != nil {
 		return err
 	}
