@@ -89,17 +89,20 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 		return errors.New("could not create disposable workspace")
 	}
 	defer os.RemoveAll(dir)
-	state, err := openRehearsal(dir, stateDir)
-	if err != nil {
-		return err
-	}
-	defer state.close()
 	env := cleanEnv(dir, apiAddr)
 	fmt.Fprintln(output, "Preparing the local dashboard (installs the pinned npm dependencies)…")
 	web, err := prepareDashboard(ctx, dir, env)
 	if err != nil {
 		return err
 	}
+
+	// A temporary dashboard install or build failure must not create or
+	// lock the retained rehearsal. Touch it only once the dashboard is ready.
+	state, err := openRehearsal(dir, stateDir)
+	if err != nil {
+		return err
+	}
+	defer state.close()
 
 	fmt.Fprintln(output, "Starting the local PostgreSQL 17 database on loopback…")
 	admin, curator, database, stopDatabase, err := startDatabase(ctx, dir, env, state)
