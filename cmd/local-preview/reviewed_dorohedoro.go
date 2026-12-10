@@ -76,5 +76,9 @@ func seedDoroRehearsal(ctx context.Context, admin *pgx.Conn, now time.Time) erro
 	if err != nil {
 		return err
 	}
+	s, err = withPreviewBetaGenres(s)
+	if err != nil {
+		return err
+	}
 	return seedNewPreviewSnapshot(ctx, admin, s, now, "Offline preview: reviewed Dorohedoro release days", doroReview, len(doroSeasonTwoDays))
 }

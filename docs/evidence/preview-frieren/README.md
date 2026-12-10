@@ -48,3 +48,6 @@ LOCAL_PREVIEW_INTEGRATION=1 go test -race -count=1 ./cmd/local-preview -run Test
 With a fresh `go run ./cmd/local-preview` running and the pinned
 web dependencies and Playwright installed, run
 `node web/acceptance/preview-frieren.mjs`.
+
+See the [exact-edition beta genre review](../private-beta-offline-cohort/GENRES.md)
+for the fresh preview’s independently reviewed genre labels.

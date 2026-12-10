@@ -62,3 +62,6 @@ refresh still adds the existing numbering pack without dates; it does not
 rewrite retained installations. No clock time, track, stream, region-specific
 availability, confirmed timed release, or notice is asserted. For example,
 asking for dubbed episode 11 is still unknown. No source was activated.
+
+See the [exact-edition beta genre review](../private-beta-offline-cohort/GENRES.md)
+for the fresh preview’s independently reviewed genre labels.

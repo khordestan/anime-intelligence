@@ -223,14 +223,19 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		call("GET", "/anime/"+tvID(w.key)+"/details", "", nil, 200, &d)
 		a := d.Anime
 		wantDays := 0
-		if w.key == "kaiju-no-8-2025-tv" {
+		var wantGenres []string
+		switch w.key {
+		case "kaiju-no-8-2025-tv":
 			wantDays = 11
+			wantGenres = []string{"Action"}
+		case "eighty-six-original-tv":
+			wantGenres = []string{"Action", "Sci-Fi"}
 		}
 		if a.Title != w.title || a.Status != "FINISHED" || a.MediaType != "TV" || a.ReleaseYear != w.year ||
 			!a.EpisodeCountKnown || a.EpisodeCount != w.total || d.SeasonNumber != w.season ||
 			d.Provider != "offline-preview-reviewed-tv-numbering" || d.PartNumber != 0 ||
 			len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != wantDays || d.PremierePlan != nil ||
-			len(d.Genres) != 0 || len(d.CuratedFeatures) != 0 {
+			!slices.Equal(d.Genres, wantGenres) || len(d.CuratedFeatures) != 0 {
 			t.Fatalf("unexpected exact edition, evidence or scope for %s", w.title)
 		}
 		if w.previous != "" && !slices.ContainsFunc(d.Relations, func(r store.CatalogRelation) bool {

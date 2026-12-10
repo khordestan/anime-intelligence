@@ -40,3 +40,6 @@ The source links identify the reviewed Japanese broadcast context. Audio and sub
 The producer lists 2027-01-10 as the planned Japanese network premiere of Shangri-La Frontier Season 3. The preview links an ANNOUNCED third TV season to Season 2 and shows the cited day as an unconfirmed title-level plan in Details and in unscoped upcoming evidence. The episode total stays unknown. There are no numbered episode predictions or confirmations for the announced season. [Producer’s Season 3 broadcast plan](https://anime.shangrilafrontier.com/onair/).
 
 With PostgreSQL 17 binaries on PATH, run `LOCAL_PREVIEW_INTEGRATION=1 go test -race ./cmd/local-preview -run Continuation -count=1`. The restricted HTTP regression checks season-local and cumulative queries, SUB/DUB scope, the separate announced identity, retained replay, and empty event, delivery and schedule tables. Previously created rehearsals and the original six-title retained upgrade preserve their original scope.
+
+See the [exact-edition beta genre review](../private-beta-offline-cohort/GENRES.md)
+for the fresh preview’s independently reviewed genre labels.

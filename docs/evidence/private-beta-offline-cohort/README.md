@@ -29,7 +29,7 @@ LOCAL_PREVIEW_INTEGRATION=1 go test -race -v -count=1 ./cmd/local-preview \
 ```
 
 The expected result is 10 exact editions, seven known totals and three
-unknown, 34 historical day rows, two plans, and zero timed confirmations
+unknown, 34 historical day rows, two plans, genres on the [seven finished editions](GENRES.md), and zero timed confirmations
 or delivery work. The test compares the checked-in reference to the
 anonymous exact-details route with the restricted runtime role. Keep
 the manifest frozen for comparisons; if a publisher updates an
