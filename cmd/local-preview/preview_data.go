@@ -114,6 +114,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
+	if err := seedReviewedNarrativeStyles(ctx, admin, curator, now); err != nil {
+		return err
+	}
+
 	return seedNewPreviewSnapshot(ctx, admin, previewRelease(now, false), now,
 		"Offline synthetic local preview", "https://example.test/local-preview", 0)
 }
