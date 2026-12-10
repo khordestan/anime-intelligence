@@ -8,7 +8,7 @@ type Preference = { key: string; name: string; category: string; weight: number 
 type RatingExample = { animeId: string; title: string; score: number };
 type Signal = { key: string; declared?: { weight: number; confidence: number }; inferred?: { weight: number; confidence: number; ratingCount?: number; ratingExamples?: RatingExample[] }; feedback?: { weight: number; confidence: number; feedbackCount?: number } };
 type HiddenMatch = { animeId: string; title: string };
-type DiscoveryTitle = HiddenMatch & { evidenceCount: number; supportedFeatures?: string[]; unfamiliarCount?: number; feedbackDirection?: number; featuredEvidence?: { key: string; name: string }[] };
+type DiscoveryTitle = HiddenMatch & { evidenceCount: number; supportedFeatures?: string[]; unfamiliarCount?: number; feedbackDirection?: number; featuredEvidence?: { key: string; name: string }[]; matchedFeature?: { key: string; name: string } };
 type DiscoveryCursor = Pick<DiscoveryTitle, "animeId" | "evidenceCount"> & { featureKey?: string; unfamiliar?: boolean };
 type SavedFeedback = HiddenMatch & { direction: number; updatedAt?: string };
 type SavedFeedbackPage = { items: SavedFeedback[]; nextCursor?: string };
@@ -534,6 +534,10 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
                 {title.unfamiliarCount !== undefined && <p className="text-xs text-slate-400">
                   {title.unfamiliarCount} {title.unfamiliarCount === 1 ? "feature" : "features"} missing from your library
                 </p>}
+                {title.matchedFeature && title.matchedFeature.key === discoveryFeature &&
+                  !title.featuredEvidence?.some(feature => feature.key === discoveryFeature) && (
+                    <p className="mt-1 text-xs text-slate-300">Matches your filter: {title.matchedFeature.name}</p>
+                  )}
                 {title.featuredEvidence?.length ? (
                   <ul aria-label={"Explore features for " + title.title} className="mt-1 flex flex-wrap gap-2">
                     {title.featuredEvidence.map((feature, index) => (

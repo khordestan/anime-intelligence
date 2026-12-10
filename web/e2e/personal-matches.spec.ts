@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 const matchingTargetReviewedAt = "2026-01-01T00:00:00Z";
 const feedbackReviewedAt = "2026-01-02T00:00:00Z";
 
-async function mockMatches(page: Page, hold = false, destinationReaction: "empty" | "matching" | "opposing" = "empty") {
+async function mockMatches(page: Page, hold = false, destinationReaction: "empty" | "matching" | "opposing" = "empty", separateReason = false) {
   let issued = 0;
   const planned = new Set<string>();
   const feedback = new Map<string, number>();
@@ -79,6 +79,15 @@ async function mockMatches(page: Page, hold = false, destinationReaction: "empty
       const featureKey = url.searchParams.get("featureKey");
       const after = url.searchParams.get("after");
       if (planned.has(token) || dismissed.has(token)) return respond({ items: [] });
+      if (separateReason && featureKey === "synthetic.mystery") {
+        const unfamiliar = url.searchParams.get("unfamiliar") === "true";
+        return respond({ items: [{
+          animeId: "synthetic-dense", title: "Synthetic evidence-rich result", evidenceCount: 5,
+          ...(unfamiliar ? { unfamiliarCount: 4 } : {}),
+          featuredEvidence: ["First", "Second", "Third", "Fourth"].map(name => ({ key: "synthetic." + name.toLowerCase(), name: name + " featured" })),
+          matchedFeature: { key: featureKey, name: "Synthetic mystery" },
+        }] });
+      }
       if (url.searchParams.get("unfamiliar") === "true") {
         if (after) {
           expect(after).toBe("synthetic-match");
@@ -203,6 +212,30 @@ test("Discovery works before adding preferences and respects hidden titles", asy
   await expect(discovery.getByText("Synthetic unfamiliar sequel")).toHaveCount(0);
   await discovery.getByRole("button", { name: "Hide discovery title Synthetic account match" }).click();
   await expect(discovery.getByText("No eligible discovery titles yet.")).toBeVisible();
+});
+
+test("Discovery explains a filtered match beyond the four top labels", async ({ page }) => {
+  await mockMatches(page, false, "empty", true);
+  await page.goto("/");
+  await login(page, "discovery-filter-reason@example.test");
+  const panel = page.getByRole("region", { name: "Personal Match", exact: true });
+  await panel.getByRole("button", { name: "Personal Match settings", exact: true }).click();
+  await panel.getByRole("button", { name: "Explore titles", exact: true }).click();
+  const discovery = panel.getByRole("region", { name: "Discovery titles" });
+  const filter = discovery.getByLabel("Filter by feature");
+  await filter.selectOption("synthetic.mystery");
+  const reason = discovery.getByText("Matches your filter: Synthetic mystery", { exact: true });
+  await expect(reason).toBeVisible();
+  const features = discovery.getByRole("list", { name: "Explore features for Synthetic evidence-rich result" });
+  await expect(features.getByRole("listitem")).toHaveCount(4);
+  await expect(features.getByText("Synthetic mystery", { exact: true })).toHaveCount(0);
+  await discovery.getByRole("checkbox", { name: "Explore features missing from my library" }).click();
+  await expect(discovery.getByText("4 features missing from your library", { exact: true })).toBeVisible();
+  await expect(features.getByText("(missing from your library)")).toHaveCount(4);
+  await expect(reason).toBeVisible();
+  await expect(reason).not.toContainText("missing from your library");
+  await filter.selectOption("");
+  await expect(reason).toHaveCount(0);
 });
 
 test("planning a discovery title uses add-only import", async ({ page }) => {
