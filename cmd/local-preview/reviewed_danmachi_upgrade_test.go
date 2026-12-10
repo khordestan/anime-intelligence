@@ -65,7 +65,8 @@ func TestRetainedDanmachiUpgradeKeepsOwners(t *testing.T) {
 			stop()
 		}
 	}()
-	now := time.Now().UTC().Truncate(time.Microsecond)
+	// Keep every offset in the past; the importer also checks wall time.
+	now := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
 	if err := seedAcademyPreview(ctx, admin, curator, now); err != nil {
 		t.Fatal("could not initialize the old-style catalog", err)
 	}
