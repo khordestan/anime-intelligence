@@ -28,6 +28,8 @@ async function followForTitle(client: ApiClient, id: string, signal?: AbortSigna
   }
 }
 
+const alertRefreshInterval = 60_000;
+
 export type ReleaseAlertsHandle = { openSettings: (animeId?: string) => void };
 
 export default function ReleaseAlerts({ client, library, onError, ref }: {
@@ -78,6 +80,8 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   const alive = useRef(true);
   const revision = useRef(0);
   const inFlight = useRef(false);
+  const summaryInFlight = useRef(false);
+  const lastSummaryRequest = useRef<number | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; revision.current++; };
@@ -107,21 +111,16 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     setCatchingUp(!pageCursor && n.materialization?.hasMore === true);
     setOldestPendingAt(n.materialization?.oldestPendingAt);
   }, [client]);
-  const refresh = useCallback(async (pageCursor = "", onlyUnread = unreadFilter.current, collapsed = false, kind = kindFilter.current) => {
+  const refresh = useCallback(async (pageCursor = "", onlyUnread = unreadFilter.current, kind = kindFilter.current) => {
     if (inFlight.current) return;
     inFlight.current = true;
     const current = ++revision.current;
     setBusy(true);
     setMessage("");
     try {
-      if (collapsed) {
-        const page = await client.request<{ unreadCount?: number }>("/notifications/summary");
-        if (alive.current && current === revision.current) setUnreadCount(page.unreadCount ?? null);
-      } else {
-        await read(current, pageCursor, onlyUnread, kind);
-      }
+      await read(current, pageCursor, onlyUnread, kind);
     } catch (error) {
-      if (!collapsed && alive.current && current === revision.current) {
+      if (alive.current && current === revision.current) {
         setMessage("Could not refresh release alerts. Try again.");
         onError(error);
       }
@@ -133,13 +132,42 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     }
   }, [client, read, onError]);
   useEffect(() => {
-    if (cursor) return;
-    if (open) void refresh();
+    if (!open || cursor) return;
+    void refresh();
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh("", unreadFilter.current, !open);
-    }, 60_000);
+      if (document.visibilityState === "visible") void refresh();
+    }, alertRefreshInterval);
     return () => clearInterval(timer);
   }, [open, refresh, cursor]);
+  useEffect(() => {
+    if (open) return;
+    let active = true;
+    const fetchSummary = async () => {
+      const now = Date.now();
+      if (!active || document.visibilityState !== "visible" || summaryInFlight.current || inFlight.current ||
+          (lastSummaryRequest.current !== null && now - lastSummaryRequest.current < alertRefreshInterval)) return;
+      lastSummaryRequest.current = now;
+      summaryInFlight.current = true;
+      const current = revision.current;
+      try {
+        const summary = await client.request<{ unreadCount?: number }>("/notifications/summary");
+        if (active && alive.current && current === revision.current) setUnreadCount(summary.unreadCount ?? null);
+      } catch {
+        // A background badge check must not interrupt a newer account or dismiss the panel.
+      } finally {
+        summaryInFlight.current = false;
+      }
+    };
+    // Defer the initial check so a setup/cleanup cycle cannot consume it.
+    queueMicrotask(() => { void fetchSummary(); });
+    const timer = setInterval(fetchSummary, alertRefreshInterval);
+    document.addEventListener("visibilitychange", fetchSummary);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", fetchSummary);
+    };
+  }, [client, open]);
   const changeFollowView = useCallback(async (next: { cursor: string } | { animeId: string }, focusVisit?: number) => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -266,7 +294,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       )}
       {open && <div id="release-alert-panel" className="mt-4">
         <h2 ref={heading} tabIndex={-1} className="font-semibold">Release alerts</h2>
-        <p className="mt-2 text-sm text-slate-400">Checks every minute while this dashboard tab is visible and you are on the latest page. Episode notices require confirmed releases; linked-season follows also include new announcements. Scheduled times can change.</p>
+        <p className="mt-2 text-sm text-slate-400">Checks the unread badge while this tab is visible. An open history page stays in place without automatic refresh. Episode notices require confirmed releases; linked-season follows also include new announcements. Scheduled times can change.</p>
         <button disabled={busy} onClick={() => void refresh()} className="mt-3 text-sm underline disabled:opacity-50">{cursor ? "Back to latest alerts" : "Refresh alerts"}</button>
         <p role="status" className="mt-2 text-sm text-slate-400">{busy ? "Loading release alerts…" : message}</p>
         {!cursor && catchingUp && <p className="mt-2 text-sm text-amber-200">More release alerts are waiting. {oldestPendingAt && <>The oldest pending release is from {new Date(oldestPendingAt).toLocaleString()}. </>}Refresh alerts to check the next batch.</p>}
@@ -347,7 +375,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         </label>
         <label className="mt-2 block text-sm">Notification type
           <select value={noticeKind} disabled={busy}
-            onChange={event => void refresh("", unreadFilter.current, false, event.target.value as NoticeKind)}
+            onChange={event => void refresh("", unreadFilter.current, event.target.value as NoticeKind)}
             className="ml-2 rounded-lg border border-white/10 bg-slate-950 p-2">
             <option value="">All notifications</option>
             <option value="release">Confirmed releases</option>

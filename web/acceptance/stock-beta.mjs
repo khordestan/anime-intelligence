@@ -27,8 +27,19 @@ try {
       await page.getByLabel("Email", { exact: true }).fill(owner.Email);
       await page.getByLabel("Password", { exact: true }).fill(owner.Password);
       const signIn = page.waitForResponse(response => response.url() === api + "/api/v1/auth/login" && response.request().method() === "POST");
+      const summaryCheck = page.waitForResponse(response => response.url() === api + "/api/v1/notifications/summary" && response.request().method() === "GET", { timeout: 10_000 });
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       assert.equal((await signIn).status(), 200);
+      phase = "collapsed unread summary";
+      const summary = await summaryCheck;
+      assert.equal(summary.status(), 200);
+      const expectedUnread = owner.ExpectsRelease && !RevisedReleaseAt ? 1 : 0;
+      const body = await summary.json();
+      assert.equal(body.unreadCount, expectedUnread);
+      assert.ok(!("items" in body));
+      const badge = page.getByRole("region", { name: "Release alerts", exact: true }).getByText("Unread alerts: 1", { exact: true });
+      if (expectedUnread) await expect(badge).toBeVisible();
+      else await expect(badge).toHaveCount(0);
       if (owner.ExpectsRelease && !RevisedReleaseAt) {
         phase = "reviewed DanMachi continuity";
         await verifyDanmachi(page);

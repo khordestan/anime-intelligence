@@ -266,18 +266,91 @@ test("the unread alerts filter hides read notices and restores them when cleared
   await expect(panel.getByText("Unread", { exact: true })).toHaveCount(0);
 });
 
-test("visible dashboard checks for unread release alerts with its panel collapsed", async ({ page }) => {
+test("visible dashboard checks unread release alerts on sign-in and while collapsed", async ({ page }) => {
   const api = await mockReleases(page);
   await page.clock.install();
   await page.goto("/");
   await login(page, "release-collapsed@example.test");
   const panel = page.getByRole("region", { name: "Release alerts", exact: true });
-  await expect(panel.getByRole("button", { name: "Manage release alerts", exact: true })).toBeVisible();
+  const summaryCalls = () => api.calls.filter(call => call.path === "/notifications/summary");
+  await expect(panel.getByText("Unread alerts: 1", { exact: true })).toBeVisible({ timeout: 5000 });
+  expect(summaryCalls().map(call => call.method)).toEqual(["GET"]);
   await page.clock.fastForward(61_000);
-  await expect(panel.getByText("Unread alerts: 1", { exact: true })).toBeVisible();
-  expect(api.calls.filter(call => call.path === "/notifications/summary").map(call => call.method)).toEqual(["GET"]);
+  await expect.poll(() => summaryCalls().map(call => call.method)).toEqual(["GET", "GET"]);
   expect(api.calls.some(call => call.path === "/notifications")).toBe(false);
   expect(api.calls.some(call => call.path === "/follows")).toBe(false);
+});
+
+test("collapsing an older alerts page resumes summary checks but preserves history", async ({ page }) => {
+  const api = await mockReleases(page, false, true);
+  await page.clock.install();
+  await page.goto("/");
+  await login(page, "release-history-collapsed@example.test");
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+  const older = panel.getByRole("button", { name: "Older notifications", exact: true });
+  await older.click();
+  await expect(panel.getByText("Could not refresh release alerts. Try again.", { exact: true })).toBeVisible();
+  await older.click();
+  await expect(panel.getByText("Older synthetic release", { exact: true })).toBeVisible();
+  const historyCalls = () => api.calls.filter(call => call.path === "/notifications" || call.path === "/follows").length;
+  const summaryCalls = () => api.calls.filter(call => call.path === "/notifications/summary").length;
+  const previous = historyCalls();
+  await panel.getByRole("button", { name: "Hide release alerts", exact: true }).click();
+  const summaryAfterClose = summaryCalls();
+  await page.clock.fastForward(61_000);
+  await expect.poll(summaryCalls, { timeout: 5000 }).toBeGreaterThan(summaryAfterClose);
+  expect(historyCalls()).toBe(previous);
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await expect(panel.getByText("Older synthetic release", { exact: true })).toBeVisible();
+  expect(historyCalls()).toBe(previous);
+});
+
+test("a visible summary cannot block or overwrite the open alerts panel", async ({ page }) => {
+  await mockReleases(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true, get: () => document.documentElement?.dataset.visibility ?? "hidden",
+    });
+  });
+  let started = 0;
+  let finish = () => {};
+  const wait = new Promise<void>(resolve => { finish = resolve; });
+  await page.route("http://localhost:8080/api/v1/notifications/summary", async route => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    started++;
+    await wait;
+    return route.fulfill({ json: { unreadCount: 99 }, headers: {
+      "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    } });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await login(page, "release-summary-race@example.test");
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  await expect(panel.getByRole("button", { name: "Manage release alerts", exact: true })).toBeVisible();
+  await page.clock.fastForward(61_000);
+  expect(started).toBe(0);
+  await page.evaluate(() => {
+    document.documentElement.dataset.visibility = "visible";
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  try {
+    await expect.poll(() => started).toBe(1);
+    await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+    await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+    await expect(panel.getByText("Unread alerts: 1", { exact: true })).toBeVisible();
+    const response = page.waitForResponse(r => r.url().endsWith("/notifications/summary") && r.request().method() === "GET");
+    finish();
+    expect((await response).status()).toBe(200);
+    await panel.getByRole("button", { name: "Hide release alerts", exact: true }).click();
+    await expect(panel.getByText("Unread alerts: 1", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Unread alerts: 99", { exact: true })).toHaveCount(0);
+  } finally {
+    finish();
+  }
 });
 
 test("paged follows retain the current page on error and resolve off-page library settings", async ({ page }) => {
