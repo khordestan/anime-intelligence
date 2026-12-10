@@ -22,6 +22,11 @@ try {
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(web);
+    const preview = page.getByRole("complementary", { name: "Retained local rehearsal", exact: true });
+    await expect(preview).toContainText("no live alerts are sent");
+    await expect(preview).toContainText("Test progress is kept");
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(0);
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     const login = page.waitForResponse(r => r.url() === api + "/auth/login" && r.request().method() === "POST");
@@ -31,6 +36,7 @@ try {
     const session = await response.json();
     assert.equal(session.user.emailVerified, true);
     await expect(page.getByText(email, { exact: true })).toBeVisible();
+    await expect(preview).toBeVisible();
     const headers = { Authorization: "Bearer " + session.token };
     async function get(path) {
       const res = await context.request.get(api + path, { headers });

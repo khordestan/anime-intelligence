@@ -72,6 +72,10 @@ same preview with two synthetic accounts and a simulated release on macOS 26.
 
 Open the loopback dashboard URL and use the disposable preview sign-in printed in the terminal. The command starts a fresh private PostgreSQL database, installs the pinned dashboard dependencies in a temporary directory, and loads the small built-in catalog plus five reviewed style samples and [seven classic TV titles with independently checked episode totals](docs/evidence/preview-tv/README.md). It does not read an existing database or dotenv file, start a worker, connect to a catalog provider, send email, or expose a public service. Use test data only. Ctrl-C stops the processes and deletes the temporary database; the preview is not persistent.
 
+The local dashboard labels disposable and retained sessions separately,
+directs you to the test sign-in, and labels alerts as simulated. The standard
+dashboard and API are unchanged.
+
 If another local service uses port 3000 or 8080, choose distinct unused ports above 1023, for example:
 
 ```sh

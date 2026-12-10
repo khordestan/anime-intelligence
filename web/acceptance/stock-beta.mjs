@@ -22,6 +22,8 @@ try {
       const page = await context.newPage();
       phase = "sign-in";
       await page.goto(dashboard);
+      await expect(page.getByRole("complementary", { name: /Retained local rehearsal|Disposable local preview/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Create an account", exact: true })).toBeVisible();
       await page.getByLabel("Email", { exact: true }).fill(owner.Email);
       await page.getByLabel("Password", { exact: true }).fill(owner.Password);
       const signIn = page.waitForResponse(response => response.url() === api + "/api/v1/auth/login" && response.request().method() === "POST");
