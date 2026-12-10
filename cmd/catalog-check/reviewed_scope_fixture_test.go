@@ -58,3 +58,42 @@ func TestReviewedEpisodeScopeFixtureDoesNotAssertReleases(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewedIdentityHoldoutKeepsSpecialConflictVisible(t *testing.T) {
+	now := time.Date(2026, 12, 10, 4, 43, 0, 0, time.UTC)
+	root := filepath.Join("..", "..", "docs", "evidence", "madb-1.2.22-identity-holdout")
+	candidate, err := read(filepath.Join(root, "candidate.json"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference, err := read(filepath.Join(root, "reference.json"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accuracy, review, err := feed.ReviewFieldAccuracy(candidate, reference, now)
+	wantFields := map[string]feed.JudgedField{
+		"title": {Correct: 3, Mismatch: 1}, "releaseYear": {Correct: 3, Mismatch: 1},
+	}
+	if err != nil || accuracy.ReviewedTitles != 4 || accuracy.MatchedTitles != 4 || !reflect.DeepEqual(accuracy.Fields, wantFields) {
+		t.Fatalf("unexpected four-candidate comparison: %+v %v", accuracy, err)
+	}
+	want := []feed.FieldDiscrepancy{
+		{ExternalID: "C10588", Field: "releaseYear", Outcome: "mismatch"},
+		{ExternalID: "C10588", Field: "title", Outcome: "mismatch"},
+	}
+	if review.Omitted != 0 || !reflect.DeepEqual(review.Discrepancies, want) {
+		t.Fatalf("the rejected identity must retain both discrepancies: %+v", review)
+	}
+	for _, s := range []feed.Snapshot{candidate, reference} {
+		events, err := feed.Releases(nil, s, now)
+		if err != nil || len(events) != 0 {
+			t.Fatalf("identity review asserted releases: %+v %v", events, err)
+		}
+		for _, title := range s.Titles {
+			if title.MediaType != "UNKNOWN" || title.EpisodeCount != nil ||
+				len(title.Episodes) != 0 || len(title.ConfirmedEpisodeDates) != 0 || title.PremierePlan != nil {
+				t.Fatal("identity review asserted format, total or release evidence")
+			}
+		}
+	}
+}
