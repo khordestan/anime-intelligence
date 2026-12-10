@@ -76,15 +76,25 @@ lists the exact revision and previews, records and replays its digest-bound
 correction. After another API restart the original owner sees the same read
 history item marked retracted with the revised time, not a second notice; the
 other owner's inbox remains empty. No release emails, push subscriptions or
-catalog jobs are produced. No host configuration or existing database is
-used; the disposable database and proof mailbox are removed at exit.
+catalog jobs are produced. After the reviewed correction, the stock API
+exports both accounts' exact private notes, watched episode numbers and own
+notification state. It refuses an owner override and a wrong password, then
+deletes one disposable account with its password. A restart must reject
+both of that account's sessions and its login, preserve shared release
+history, and keep the surviving owner's private export unchanged. The
+database check confirms the erased account's owned rows are gone. No host
+configuration or existing database is used; the disposable database and
+proof mailbox are removed at exit.
 
 With the pinned web dependencies and Playwright's Chromium installed, set
 `STOCK_BETA_BROWSER=1` on the same command and keep loopback port 3000 free.
 The optional phase builds the stock dashboard and signs both owners in through
 separate clean browser contexts after the API restart. It checks each owner's
 own progress, ratings and inbox before and after the reviewed correction,
-and verifies the exact Dorohedoro source link.
+and verifies the exact Dorohedoro source link. It then downloads and checks
+both private account exports, deletes only the selected disposable owner
+through the password-confirmed form, and verifies that the browser returns
+to sign-in. Test downloads are removed.
 Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` or `PLAYWRIGHT_BROWSERS_PATH` to point
 to the installed browser, and optionally `STOCK_BETA_NPM_CACHE` for an
 existing private npm cache outside the checkout and temporary test data.

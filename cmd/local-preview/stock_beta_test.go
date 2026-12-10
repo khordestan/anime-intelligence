@@ -440,10 +440,26 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 		t.Log("stock API: reviewed correction preserves the private read history and emits no new notice")
 		return revised
 	}
+	var stopAfterDeletion func()
+	defer func() {
+		if stopAfterDeletion != nil {
+			stopAfterDeletion()
+		}
+	}()
+	lifecycle := func(erase func()) {
+		checkStockBetaAccountLifecycle(ctx, t, admin, owners, season2, call, erase, func() {
+			stopCorrected()
+			client.CloseIdleConnections()
+			stopAfterDeletion = start()
+		})
+	}
 	if os.Getenv("STOCK_BETA_BROWSER") == "1" {
-		checkStockBetaDashboard(ctx, t, root, apiAddr, owners, correct)
+		checkStockBetaDashboard(ctx, t, root, apiAddr, owners, correct, lifecycle)
 	} else {
 		correct()
+		lifecycle(func() {
+			call("DELETE", "/auth/account", owners[0].Token, map[string]string{"password": owners[0].Password}, 204, nil)
+		})
 	}
 	if len(mail.Messages()) != len(owners) {
 		t.Fatal("rehearsal delivered mail other than the two synthetic identity proofs")
@@ -507,7 +523,7 @@ func recordStockReleaseRetraction(ctx context.Context, t *testing.T, admin *pgx.
 
 // The dashboard is built from staged inputs in a private temporary directory;
 // it cannot pick up a .env file or the signed-in state of another browser.
-func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr string, owners []stockBetaOwner, correct func() time.Time) {
+func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr string, owners []stockBetaOwner, correct func() time.Time, lifecycle func(func())) {
 	t.Helper()
 	loopback, err := net.Listen("tcp4", "127.0.0.1:3000")
 	if err != nil {
@@ -536,20 +552,22 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	if err := waitHTTP(ctx, "http://127.0.0.1:3000/", done); err != nil {
 		t.Fatal("the stock dashboard did not reach loopback readiness")
 	}
-	run := func(revised string) {
+	run := func(revised string, verifyAccountLifecycle bool) {
 		type browserOwner struct {
 			Email, Password                string
+			Numbers                        []int
 			Episodes, Rating, SeasonRating int
 			ExpectsRelease                 bool
 		}
 		input := struct {
-			APIAddress       string
-			Owners           []browserOwner
-			RevisedReleaseAt string
-		}{APIAddress: apiAddr, RevisedReleaseAt: revised}
+			APIAddress             string
+			Owners                 []browserOwner
+			RevisedReleaseAt       string
+			VerifyAccountLifecycle bool
+		}{APIAddress: apiAddr, RevisedReleaseAt: revised, VerifyAccountLifecycle: verifyAccountLifecycle}
 		for i, o := range owners {
 			input.Owners = append(input.Owners, browserOwner{
-				Email: o.Email, Password: o.Password, Episodes: len(o.Numbers),
+				Email: o.Email, Password: o.Password, Numbers: o.Numbers, Episodes: len(o.Numbers),
 				Rating: o.Rating, SeasonRating: o.SeasonRating, ExpectsRelease: i == 0,
 			})
 		}
@@ -575,7 +593,8 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 			case "Stock beta browser failed: sign-in", "Stock beta browser failed: private library",
 				"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts",
 				"Stock beta browser failed: reviewed correction", "Stock beta browser failed: reviewed correction timestamp",
-				"Stock beta browser failed: reviewed correction read status":
+				"Stock beta browser failed: reviewed correction read status",
+				"Stock beta browser failed: private account export", "Stock beta browser failed: synthetic account deletion":
 				t.Fatal(report)
 			default:
 				t.Fatal("isolated Chromium did not complete verification")
@@ -585,7 +604,8 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 			t.Fatal("isolated Chromium did not report completed checks")
 		}
 	}
-	run("")
-	run(correct().Format(time.RFC3339Nano))
-	t.Log("stock dashboard: both owners' progress and ratings, attributed dates and isolated fictional alerts before and after reviewed correction")
+	run("", false)
+	revised := correct().Format(time.RFC3339Nano)
+	lifecycle(func() { run(revised, true) })
+	t.Log("stock dashboard: separate progress, attributed dates, corrected private alerts, both exports and one synthetic account deletion")
 }
