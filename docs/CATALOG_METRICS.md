@@ -265,3 +265,12 @@ editions have a known total, **52 of 122** have a genre, and **24 of 122**
 have a published reviewed style. The film is outside the episode denominator
 and the linked TV season chain. The four recorded premiere plans, 69
 historical days across 16 editions, and zero timed confirmations are unchanged.
+
+The [alternate-adaptation review](evidence/preview-alternate-adaptations/README.md)
+adds two earlier TV runs and links them to the two already-present
+separate adaptations, with independent tracking and no sequel
+relations between adaptations. The sweep now has **126 editions (124 real,
+two fictional)**, **101 of 108** real episode-format editions with a known
+total, **52 of 124** with a genre and **24 of 124** with a reviewed style.
+The four plans, 69 historic days across 16 editions and zero timed
+confirmations are unchanged.
