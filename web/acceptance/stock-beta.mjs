@@ -47,6 +47,35 @@ try {
       await expect(entry.getByLabel("Rating Dorohedoro Season 2", { exact: true })).toHaveValue(String(owner.Rating));
       await expect(entry.getByLabel("Season rating Dorohedoro Season 2", { exact: true })).toHaveValue(String(owner.SeasonRating));
 
+      if (!RevisedReleaseAt) {
+        phase = "exact library release settings";
+        const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+        const writes = [];
+        const record = request => {
+          const { origin, pathname } = new URL(request.url());
+          if (origin === api && pathname.startsWith("/api/v1/follows/") && !["GET", "OPTIONS"].includes(request.method())) {
+            writes.push(request.method());
+          }
+        };
+        page.on("request", record);
+        for (const [title, expectedScope, alreadyFollowing] of [
+          ["Local Preview: Sample Season 1", owner.ExpectsRelease ? "FRANCHISE" : "ANIME", true],
+          ["Dorohedoro Season 2", "ANIME", false],
+        ]) {
+          await library.getByRole("button", { name: "Open release settings for " + title, exact: true }).click();
+          const scope = panel.getByLabel("Release scope " + title, { exact: true });
+          await expect(panel.getByRole("listitem").filter({ has: page.getByLabel("Release scope " + title, { exact: true }) })).toBeFocused();
+          await expect(scope).toHaveValue(expectedScope);
+          await expect(panel.getByLabel("Release track " + title, { exact: true })).toHaveValue("SUB");
+          await expect(panel.getByRole("button", {
+            name: (alreadyFollowing ? "Save release settings " : "Follow releases ") + title, exact: true,
+          })).toBeVisible();
+        }
+        await panel.getByRole("button", { name: "Hide release alerts", exact: true }).click();
+        page.off("request", record);
+        assert.deepEqual(writes, []);
+      }
+
       phase = "cited catalog";
       // Search hides items already in the signed-in owner's library.
       // Open the reviewed installment from that library entry instead.

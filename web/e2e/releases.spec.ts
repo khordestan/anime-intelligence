@@ -393,3 +393,38 @@ for (const destination of ["unused", "matching", "differing"] as const) test(`ow
     } } : {}),
   });
 });
+
+test("library title shortcut opens exact existing settings outside the first page without opting in", async ({ page }) => {
+  const api = await mockReleases(page, true, false, false, true);
+  await page.goto("/");
+  await login(page, "release-shortcut-one@example.test");
+
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  const library = page.getByRole("region", { name: "My Library", exact: true });
+  const shortcut = library.getByRole("button", { name: "Open release settings for Synthetic Release Sky", exact: true });
+  const track = panel.getByLabel("Release track Synthetic Release Sky", { exact: true });
+  const scope = panel.getByLabel("Release scope Synthetic Release Sky", { exact: true });
+  const row = panel.getByRole("listitem").filter({ has: page.getByLabel("Release track Synthetic Release Sky", { exact: true }) });
+  await expect(shortcut).toBeVisible();
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await expect.poll(api.blocked).toBe(true);
+  await shortcut.focus();
+  await page.keyboard.press("Enter");
+  await api.release();
+  await expect(row).toBeFocused();
+  await expect(track).toHaveValue("DUB");
+  await expect(scope).toHaveValue("FRANCHISE");
+  expect(api.calls.filter(call => call.path === "/follows/" + anime).map(call => call.method)).toEqual(["GET"]);
+  expect(api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET")).toEqual([]);
+
+  // No selected title or follow state may carry to a different owner.
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(shortcut).toHaveCount(0);
+  await login(page, "release-shortcut-two@example.test");
+  await shortcut.click();
+  await expect(row).toBeFocused();
+  await expect(track).toHaveValue("SUB");
+  await expect(scope).toHaveValue("ANIME");
+  await expect(panel.getByRole("button", { name: "Follow releases Synthetic Release Sky", exact: true })).toBeVisible();
+  expect(api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET")).toEqual([]);
+});
