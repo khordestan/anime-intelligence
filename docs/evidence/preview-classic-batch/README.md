@@ -16,3 +16,5 @@ The batch contains separately trackable television works. Counts are for the exa
 | Hikaru no Go | 2001 | 75 | [Studio Pierrot original TV record](https://en.pierrot.jp/archive/2000/tv00_07.html) |
 
 Only names, first years, episode totals, and the reviewed chronology are used. No publisher prose or images are copied. The synopsis, lifecycle status and precise episode availability remain unknown to this fixture. It creates no airing rows, release events, notifications or delivery jobs, contacts no provider, and does not change retained rehearsals. Incorrect or missing anchor mappings and existing lookalikes fail without partially loading the batch.
+
+The fresh preview can separately project [edition-scoped genre reviews](../preview-genres/README.md#classic-television-batch). The underlying count and identity fixture is unchanged.

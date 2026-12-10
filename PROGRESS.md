@@ -71,6 +71,11 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   Sci-Fi finds the original Code Geass without borrowing labels from R2.
   [Narrative review](docs/evidence/preview-narrative-styles/README.md)
 
+- **Reviewed classic TV genres.** Nine existing editions gained scoped
+  genres, including the original Cowboy Bebop and Evangelion under Sci-Fi
+  and Hikaru no Go under Sports. Related unreviewed works do not inherit
+  labels. [Edition evidence](docs/evidence/preview-genres/README.md#classic-television-batch)
+
 - **Reviewed exact first-season totals.** Six existing preview TV editions
   now show their verified completed totals, including Wistoria 12, DanMachi
   13 without its OVA and Log Horizon 25. The public sweep now finds 67 of 70

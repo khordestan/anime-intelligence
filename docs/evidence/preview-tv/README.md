@@ -25,3 +25,5 @@ go run ./cmd/catalog-convert-madb -input=/path/to/metadata207_json.zip \
 ```
 
 The converter emits labels and unambiguous years only. [The reviewed fixture](catalog.json) is separate; its counts are not copied from the candidate and the timestamp is the date of the bounded offline review, not a measure of freshness. These seven deliberately selected cases do not estimate accuracy across the catalog.
+
+The fresh preview can separately project [edition-scoped genre reviews](../preview-genres/README.md#classic-television-batch). The underlying count and identity fixture is unchanged.

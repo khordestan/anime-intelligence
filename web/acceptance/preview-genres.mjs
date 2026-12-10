@@ -28,12 +28,14 @@ try {
 
   await genre.fill("Sci-Fi");
   await apply.click();
-  await expect(details("Code Geass: Lelouch of the Rebellion")).toBeVisible();
+  for (const title of ["Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion"]) {
+    await expect(details(title)).toBeVisible();
+  }
   await expect(details("Mob Psycho 100")).toHaveCount(0);
 
   const format = page.getByLabel("Catalog format", { exact: true });
   const special = "Hajime no Ippo: Champion Road";
-  const television = ["Hajime no Ippo: The Fighting!", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising"];
+  const television = ["Hajime no Ippo: The Fighting!", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising", "Hikaru no Go"];
   await genre.fill("Sports");
   await format.selectOption("TV");
   await apply.click();

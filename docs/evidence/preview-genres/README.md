@@ -1,6 +1,7 @@
 # Reviewed genres in fresh local previews
 
-Eight already-existing TV editions have an initial, positive-only genre review.
+This positive-only genre review covers seventeen existing TV editions.
+The later broadcaster reviews are documented separately.
 Labels are editorial observations scoped to the exact anime edition, not copied
 descriptions, exhaustive classifications or a claim that a service streams it.
 Unreviewed labels remain unknown. Genres are separate from demographics, the
@@ -17,7 +18,27 @@ reviewed style taxonomy, and season, episode, translation and availability data.
 | `offline-preview-reviewed-tv / C15838` | Comedy, Supernatural | The [original TV production's comments](https://mobpsycho100.com/1st/special/officialcomment01.html) and [episode-one story](https://mobpsycho100.com/1st/story/01.html) establish psychic comedy and spirits. |
 | `offline-preview-reviewed-tv / C12499` | Sci-Fi | [Sunrise's original 2006 TV work](https://www.sunrise-inc.co.jp/international/work/detail.php?cid=256) centers an alternate political order and advanced humanoid machines. The reviewed TV title is not R2 or the recap films. |
 
-The local-preview CLI adds only the listed genre arrays before importing the three
+### Classic television batch
+
+Each row was reviewed independently for the exact TV edition, even where an
+original and its sequel carry the same labels. No film or other adaptation
+inherits a genre. The first three Pierrot works and Yu Yu Hakusho are tagged
+as Action and Fantasy by their producer. Hikaru no Go is labelled Sports in
+the producer's catalog for its competitive Go story, not for physical combat.
+
+| Exact preview identity | Reviewed genres | Evidence basis |
+| --- | --- | --- |
+| `offline-preview-reviewed-tv / C10296` | Action, Fantasy | [Studio Pierrot's original 220-episode Naruto](https://en.pierrot.jp/archive/2000/tv00_13.html). |
+| `offline-preview-reviewed-tv / C10997` | Action, Fantasy | [Studio Pierrot's original 366-episode Bleach](https://en.pierrot.jp/archive/2000/tv00_20.html), not Thousand-Year Blood War. |
+| `offline-preview-reviewed-tv / C12663` | Action, Sci-Fi | [Sunrise's 26-episode Cowboy Bebop work record](https://www.sunrise-world.net/titles/titles.php?id=41) and [the studio's genre and broadcast history](https://www.sunrise-world.net/titles/pickup_041.php), not the shorter TV Tokyo scope or a film. |
+| `offline-preview-reviewed-tv / C8806` | Action, Fantasy | [Toei's original 46-episode Sailor Moon](https://lineup.toei-anim.co.jp/ja/tv/sailor_moon/) details magical transformation and battles; editorial labels, not copied text. |
+| `offline-preview-reviewed-tv / C9249` | Action, Sci-Fi | [The official 26-episode 1995 Evangelion work](https://www.evangelion.jp/news/neongenesis_tv/) and [the licensed TV edition's labels](https://www.netflix.com/title/81033445/), not a Rebuild film or a regional availability assertion. |
+| `offline-preview-classic-batch / naruto-shippuden` | Action, Fantasy | [Studio Pierrot's distinct 500-episode Naruto Shippuden](https://en.pierrot.jp/archive/2005/tv00_23.html). |
+| `offline-preview-classic-batch / code-geass-r2` | Sci-Fi | [Original R2 TV episode guide](https://geass.jp/r2/story_02.html) and [the producer's distinct 25-episode scope](https://geass.jp/news/archives/2129); the machines are evidenced directly for R2. |
+| `offline-preview-classic-batch / yu-yu-hakusho-1992` | Action, Fantasy | [Studio Pierrot's original 112-episode Yu Yu Hakusho](https://en.pierrot.jp/archive/1990/tv90_08.html). |
+| `offline-preview-classic-batch / hikaru-no-go-2001` | Drama, Sports | [Studio Pierrot's original 75-episode Hikaru no Go](https://en.pierrot.jp/archive/2000/tv00_07.html). |
+
+The local-preview CLI adds only the listed genre arrays before importing the four
 already reviewed seed snapshots. It does not update a retained rehearsal, add
 a provider, modify canonical IDs or change the shared source fixtures. The
 first-season reviews do not carry to related entries.
