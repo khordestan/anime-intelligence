@@ -67,10 +67,23 @@ func main() {
 	addBroadcaster := flag.Bool(string(broadcasterUpgrade), false, "Add reviewed broadcaster editions to an existing synthetic rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
+	check := flag.Bool("check", false, "Check local tool prerequisites without starting a preview")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
+	}
+	if *check {
+		if flag.NFlag() != 1 {
+			fmt.Fprintln(os.Stderr, "-check must be used on its own")
+			os.Exit(2)
+		}
+		if err := checkPreviewPrerequisites(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println("Local preview tool prerequisites passed. No preview was started.")
+		return
 	}
 	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed, *addTitanFinale, *addBroadcaster)
 	if err != nil {
@@ -109,13 +122,8 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 	}
 	apiAddr := fmt.Sprintf("127.0.0.1:%d", apiPort)
 	webAddr := fmt.Sprintf("127.0.0.1:%d", dashboardPort)
-	if _, err := os.Stat("deployments/runtime-role.sql"); err != nil {
-		return errors.New("run local-preview from the repository root")
-	}
-	for _, name := range []string{"postgres", "initdb", "npm", "node"} {
-		if _, err := executable(name); err != nil {
-			return err
-		}
+	if err := checkPreviewPrerequisites(ctx); err != nil {
+		return err
 	}
 	npmOpts, err := npmOpts.resolve(stateDir)
 	if err != nil {

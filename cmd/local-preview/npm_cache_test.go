@@ -107,11 +107,7 @@ func TestPreviewOfflineCacheMissDoesNotCreateRetainedState(t *testing.T) {
 	tools, base := t.TempDir(), t.TempDir()
 	t.Setenv("PATH", tools)
 	log := filepath.Join(base, "args")
-	for _, tool := range []string{"node", "postgres", "initdb"} {
-		if err := os.WriteFile(filepath.Join(tools, tool), []byte("#!/bin/sh\nexit 52\n"), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
+	stubPreviewVersions(t, tools, "v22.15.0")
 	npm := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"" + log + "\"\nexit 88\n"
 	if err := os.WriteFile(filepath.Join(tools, "npm"), []byte(npm), 0700); err != nil {
 		t.Fatal(err)

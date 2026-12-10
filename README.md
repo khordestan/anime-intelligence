@@ -41,11 +41,18 @@ Use Go 1.26 and Node.js 22 with npm. PostgreSQL 17 and its client tools are need
 
 ### Disposable PostgreSQL preview
 
-To try the tracker, reviewed style filters and a simulated in-app release alert without configuring a database or mail service, run this from a checkout with Go 1.26, Node.js 22/npm and PostgreSQL 17's `postgres` and `initdb` on PATH:
+To try the tracker, reviewed style filters and a simulated in-app release alert without configuring a database or mail service, run this from a checkout with Go 1.26, Node.js 22 or newer, npm and PostgreSQL 17's `postgres` and `initdb` on PATH:
 
 ```sh
+go run ./cmd/local-preview -check
 go run ./cmd/local-preview
 ```
+
+The optional `-check` reports missing tools and unsupported versions together.
+It doesn't run npm, build the dashboard, bind ports or touch any rehearsal
+data. It does not test port availability or the npm cache. Go may need to
+download Go modules on its first run. A normal preview also checks these
+tools before installing the dashboard.
 
 On macOS with Apple Silicon, put Homebrew's PostgreSQL 17 tools on your PATH
 before starting the preview. With Go 1.26 and Node.js 22 installed, run:
@@ -53,7 +60,7 @@ before starting the preview. With Go 1.26 and Node.js 22 installed, run:
 ```sh
 brew install postgresql@17
 export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
-postgres --version
+go run ./cmd/local-preview -check
 go run ./cmd/local-preview
 ```
 

@@ -70,6 +70,7 @@ jobs:
           postgres --version
           initdb --version
           psql --version
+          go run ./cmd/local-preview -check
       - name: Verify reviewed catalog on fresh and retained PostgreSQL
         env:
           LOCAL_PREVIEW_INTEGRATION: "1"
