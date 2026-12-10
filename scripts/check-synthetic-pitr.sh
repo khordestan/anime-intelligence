@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
 # Run as the unprivileged postgres user in a dedicated disposable container.
 set -euo pipefail
+export LC_ALL=C
 unset PGDATABASE PGUSER PGSERVICE PGSERVICEFILE PGOPTIONS PGPASSWORD PGPASSFILE
 scratch=$(mktemp -d)
 source_dir="$scratch/source"
 restore_dir="$scratch/restored"
+quarantine_dir="$scratch/quarantined"
 archive="$scratch/archive"
+incomplete_archive="$scratch/incomplete-archive"
 export PGHOST="$scratch/socket" PGPORT=5432 PGUSER=postgres PGDATABASE=postgres
-mkdir -m 0700 "$PGHOST" "$archive"
+mkdir -m 0700 "$PGHOST" "$archive" "$incomplete_archive"
 
 cleanup() {
   local status=$?
   if (( status != 0 )); then
-    for log in "$scratch/source.log" "$scratch/restore.log"; do
+    for log in "$scratch/source.log" "$scratch/quarantined.log" "$scratch/restore.log"; do
       if [[ -f "$log" ]]; then tail -40 "$log" >&2; fi
     done
   fi
   pg_ctl -D "$source_dir" -m immediate -w stop >/dev/null 2>&1 || true
+  pg_ctl -D "$quarantine_dir" -m immediate -w stop >/dev/null 2>&1 || true
   pg_ctl -D "$restore_dir" -m immediate -w stop >/dev/null 2>&1 || true
   rm -rf -- "$scratch"
 }
@@ -59,13 +63,41 @@ archive_wait_seconds=$((SECONDS - archive_wait_started))
 test "$(query 'SELECT state FROM synthetic_recovery_marker')" = 'after-recovery-point'
 pg_ctl -D "$source_dir" -w -t 20 stop >/dev/null
 
-cat >> "$restore_dir/postgresql.conf" <<CONFIG
+configure_restore() {
+  local data="$1" wal_archive="$2"
+  cat >> "$data/postgresql.conf" <<CONFIG
 archive_mode = off
-restore_command = 'cp "$archive/%f" "%p"'
+restore_command = 'cp "$wal_archive/%f" "%p"'
 recovery_target_name = 'synthetic-before-deletion'
 recovery_target_action = 'promote'
+# Do not admit clients while testing whether the target can be reached.
+hot_standby = off
 CONFIG
-touch "$restore_dir/recovery.signal"
+  touch "$data/recovery.signal"
+}
+
+# Reuse the same base backup in a separate scratch target. Deliberately omit
+# the WAL segment containing the named point, not the segment preceding it.
+# Never modify the complete archive used to verify the successful restore.
+cp -a "$restore_dir" "$quarantine_dir"
+cp "$archive/$first_segment" "$incomplete_archive/"
+test ! -e "$incomplete_archive/$target_segment"
+configure_restore "$quarantine_dir" "$incomplete_archive"
+if pg_ctl -D "$quarantine_dir" -l "$scratch/quarantined.log" -w -t 20 start >/dev/null 2>&1; then
+  echo 'Incomplete WAL archive unexpectedly allowed the target to start.' >&2
+  exit 1
+fi
+# A generic startup error is not proof: require successful archive replay
+# followed by PostgreSQL's explicit failure to reach the configured point.
+grep -Fq "restored log file \"$first_segment\" from archive" "$scratch/quarantined.log"
+grep -Fq 'recovery ended before configured recovery target was reached' "$scratch/quarantined.log"
+if grep -Eq 'database system is ready to accept (read-only )?connections' "$scratch/quarantined.log"; then
+  echo 'Incomplete target unexpectedly became ready.' >&2
+  exit 1
+fi
+echo 'An incomplete WAL archive did not admit clients or promote the restored cluster.'
+
+configure_restore "$restore_dir" "$archive"
 restore_started=$SECONDS
 pg_ctl -D "$restore_dir" -l "$scratch/restore.log" -w -t 20 start >/dev/null
 for attempt in {1..20}; do

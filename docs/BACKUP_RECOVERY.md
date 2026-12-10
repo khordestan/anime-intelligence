@@ -193,6 +193,15 @@ recovery objective.
 
 The recovery workflow starts a disposable PostgreSQL 17 cluster with a private Unix socket and local WAL archive. After taking a physical base backup, it writes a marker and switches WAL segments. In the next segment it commits a transaction that deletes a row from the base backup and inserts another marker, then records a named recovery point. It deletes the remaining markers after that point. The restored cluster must contain both post-backup markers and the original surviving marker. The pre-target deletion must be replayed and the post-target deletion must be excluded.
 
+Before that successful restore, the drill tries a separate copy of the
+same base backup against an incomplete scratch archive. The preceding
+segment is available, but the segment containing the named point is
+withheld. PostgreSQL must replay the earlier archive segment, then reject
+the target explicitly without reporting readiness or promoting. The
+complete archive is never modified. The check is for this exact missing
+segment on disposable PostgreSQL, not a guarantee about target storage,
+backup availability, or real disaster recovery.
+
 Use the actual recovery point as the start of the production reconciliation window. A deletion committed after that point can be absent from the restored database even if the backup and WAL restore succeeded. Check the independent deletion and security-event inventory through the time writes were fenced, then reconcile those events before reopening.
 
 Run the drill locally with Docker and its PostgreSQL 17 image.
