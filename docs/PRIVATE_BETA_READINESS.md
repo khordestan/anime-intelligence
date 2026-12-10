@@ -71,6 +71,11 @@ observations. The sample covers split numbering, returning seasons, day and
 month plans, and explicit unknowns. It does not clear production source
 rights, independent accuracy or the real-account gate.
 
+An [independent archive scope check](evidence/private-beta-offline-cohort/MADB_REGULAR_TV.md)
+found that the pinned MADB regular-series file predates all six finished TV
+editions in the cohort, despite the November 2026 package date. Keep the
+recent-edition accuracy and confirmed-release source gates open.
+
 Run these small probes from the checkout root. After Go dependencies are
 available, the commands need no database, provider access, accounts or model.
 
