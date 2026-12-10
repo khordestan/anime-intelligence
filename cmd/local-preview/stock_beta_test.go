@@ -609,6 +609,7 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 			case "Stock beta browser failed: sign-in", "Stock beta browser failed: private library",
 				"Stock beta browser failed: reviewed DanMachi continuity", "Stock beta browser failed: reviewed numbered seasons",
 				"Stock beta browser failed: exact library release settings", "Stock beta browser failed: reviewed genre edition filtering",
+				"Stock beta browser failed: collapsed unread summary",
 				"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts",
 				"Stock beta browser failed: reviewed correction", "Stock beta browser failed: reviewed correction timestamp",
 				"Stock beta browser failed: reviewed correction read status",
@@ -625,5 +626,5 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	run("", false)
 	revised := correct().Format(time.RFC3339Nano)
 	lifecycle(func() { run(revised, true) })
-	t.Log("stock dashboard: separate progress, attributed dates, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc")
+	t.Log("stock dashboard: separate progress, attributed dates, immediate collapsed unread totals for both owners, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc")
 }
