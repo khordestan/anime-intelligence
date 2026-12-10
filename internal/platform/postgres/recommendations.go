@@ -427,6 +427,7 @@ type DiscoveryFeature struct {
 
 type DiscoveryTitle struct {
 	FeaturedEvidence  []DiscoveryFeature `json:"featuredEvidence"`
+	MatchedFeature    *DiscoveryFeature  `json:"matchedFeature,omitempty"`
 	SupportedFeatures []string           `json:"supportedFeatures"`
 	AnimeID           string             `json:"animeId"`
 	Title             string             `json:"title"`
@@ -498,12 +499,13 @@ func (r *Repository) DiscoverWithOptions(ctx context.Context, limit int, after *
 			SELECT anime_id,count(*) AS feature_count,
 				CASE WHEN $6 THEN count(*) FILTER (WHERE k.feature_id IS NULL) ELSE count(*) END AS rank_count,
 				(array_agg(display_name ORDER BY ($6 AND k.feature_id IS NULL) DESC,value*confidence DESC,feature_key))[1:4] AS feature_names,
-				(array_agg(feature_key ORDER BY ($6 AND k.feature_id IS NULL) DESC,value*confidence DESC,feature_key))[1:4] AS feature_keys
+				(array_agg(feature_key ORDER BY ($6 AND k.feature_id IS NULL) DESC,value*confidence DESC,feature_key))[1:4] AS feature_keys,
+				max(display_name) FILTER (WHERE feature_key=$5::text) AS matched_name
 			FROM latest LEFT JOIN known k USING(feature_id)
 			WHERE value>0 GROUP BY anime_id
 			HAVING ($5::text='' OR bool_or(feature_key=$5)) AND (NOT $6 OR bool_or(k.feature_id IS NULL))
 		)
-		SELECT a.id::text,a.canonical_title,s.feature_count,s.rank_count,s.feature_names,s.feature_keys,COALESCE(fb.direction,0)
+		SELECT a.id::text,a.canonical_title,s.feature_count,s.rank_count,s.feature_names,s.feature_keys,s.matched_name,COALESCE(fb.direction,0)
 		FROM supported s JOIN anime a ON a.id=s.anime_id
 		LEFT JOIN discovery_title_feedback fb ON fb.user_id=$1 AND fb.anime_id=a.id
 		WHERE $3::bigint=0 OR s.rank_count<$3 OR (s.rank_count=$3 AND a.id>NULLIF($4,'')::uuid)
@@ -517,11 +519,18 @@ func (r *Repository) DiscoverWithOptions(ctx context.Context, limit int, after *
 			var item DiscoveryTitle
 			var featureKeys []string
 			var rankCount int
-			if err := rows.Scan(&item.AnimeID, &item.Title, &item.EvidenceCount, &rankCount, &item.SupportedFeatures, &featureKeys, &item.FeedbackDirection); err != nil {
+			var matchedName *string
+			if err := rows.Scan(&item.AnimeID, &item.Title, &item.EvidenceCount, &rankCount, &item.SupportedFeatures, &featureKeys, &matchedName, &item.FeedbackDirection); err != nil {
 				return DiscoveryPage{}, err
 			}
 			if unfamiliar {
 				item.UnfamiliarCount = rankCount
+			}
+			// A filter can match a lower-ranked positive feature that does
+			// not make the four visible labels. Keep the two concepts separate
+			// so unfamiliar ordering and counts remain intact.
+			if featureKey != "" && matchedName != nil {
+				item.MatchedFeature = &DiscoveryFeature{Key: featureKey, Name: *matchedName}
 			}
 			item.FeaturedEvidence = make([]DiscoveryFeature, 0, len(featureKeys))
 			for j, key := range featureKeys {

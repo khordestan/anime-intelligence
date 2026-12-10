@@ -196,7 +196,13 @@ Discovery includes `nextCursor` when more titles are available. Pass its `animeI
 
 Discovery shows up to four feature names per title, ordered by the product of the curated feature value and confidence, with feature key breaking ties. Names come from the same eligible positive observations used for the evidence count. The response also includes paired keys and names in `featuredEvidence`, which the dashboard uses to apply that exact feature filter from a result.
 
-Use `featureKey` to require positive evidence for a feature from the preferences taxonomy. Other eligible features still contribute to the title's evidence count and ranking. For filtered pagination, send the same `featureKey` and the cursor's `featureKey` as `afterFeature`. Unknown keys have no results.
+Use `featureKey` to require positive evidence for a feature from the preferences taxonomy. Other eligible features still contribute to the title's evidence count and ranking. A filtered result also returns the exact `matchedFeature` key and name from
+that eligible observation, even if it is not one of the four featured labels.
+The dashboard shows that reason separately when it would otherwise be absent.
+Unfiltered requests omit it. The match reason does not affect ranking, the
+featured-label limit, or whether a feature is missing from the owner's library.
+For filtered pagination, send the same `featureKey` and the cursor's
+`featureKey` as `afterFeature`. Unknown keys have no results.
 
 
 Select **Explore features missing from my library** or pass `unfamiliar=true` to rank by the number of supported features with no positive eligible evidence on titles you have saved. A title needs at least one such feature. The mode uses only the verified caller's library and does not interpret absence as a dislike. The existing feature filter still applies. Featured labels show unfamiliar evidence first and each row reports `unfamiliarCount` as well as the full `evidenceCount`.
