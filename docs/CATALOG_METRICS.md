@@ -294,7 +294,16 @@ pages may contain spoilers. No coverage numbers or source permissions change.
 
 An [Edgerunners two-installment audit](evidence/preview-edgerunners/README.md)
 adds two complete online works with 20 separately cited whole-batch day
-rows. The current fresh-preview catalog has 128 editions (126 real and 2
+rows. That fresh-preview catalog had 128 editions (126 real and 2
 fictional), with 103/110 known episode-format totals, 54 real editions
 with a genre, and 89 historical days across 18 works. It still has zero
 timed confirmations, and a replay does not generate delivery work.
+
+
+The [fantasy franchise audit](evidence/preview-fantasy-franchises/README.md)
+adds nine editions and links the existing 2015 Overlord record without
+rewriting it. The fresh API sweep now has **137 editions (135 real and 2
+fictional)**, **108/115** known real episode-format totals, **55/135** real
+editions with a genre, and **24/135** with a reviewed style. Historical
+coverage stays at 89 calendar days across 18 works; there are five recorded
+premiere plans and zero timed confirmations or scheduled delivery work.

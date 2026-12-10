@@ -113,7 +113,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 			t.Fatal(err)
 		}
 		repo := owner(db, i)
-		anime := []string{"10000000-0000-4000-8000-000000000005", "10000000-0000-4000-8000-000000000004"}[i]
+		anime := []string{overlordOriginalID, "10000000-0000-4000-8000-000000000004"}[i]
 		entry, err := repo.Add(ctx, anime, "WATCHING", i+1)
 		if err != nil {
 			t.Fatal(err)
@@ -161,20 +161,23 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if _, err := admin.Exec(ctx, "UPDATE anime SET episode_count=148 WHERE id=$1", hunter2011); err != nil {
 		t.Fatal(err)
 	}
-	var anchorVersion string
+	var anchorVersion, overlordVersion string
 	if err := admin.QueryRow(ctx, "SELECT xmin::text FROM anime WHERE id=$1", hunter2011).Scan(&anchorVersion); err != nil {
+		t.Fatal(err)
+	}
+	if err := admin.QueryRow(ctx, "SELECT xmin::text FROM anime WHERE id=$1", overlordOriginalID).Scan(&overlordVersion); err != nil {
 		t.Fatal(err)
 	}
 	// A pre-existing canonical title clashes with the final pack.
 	// Even the already-staged Fire Force pack must roll back.
-	const conflict = "Cyberpunk: Edgerunners 2"
+	const conflict = "The Eminence in Shadow: Lost Echoes"
 	if _, err := admin.Exec(ctx, "INSERT INTO anime(canonical_title) VALUES($1)", conflict); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 0 || !errors.Is(err, errPreviewRefresh) {
 		t.Fatalf("late conflict did not refuse the full batch: %d %v", added, err)
 	}
-	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider, jujutsuKaisenPreviewProvider, alternateAdaptationProvider, edgerunnersPreviewProvider} {
+	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider, jujutsuKaisenPreviewProvider, alternateAdaptationProvider, edgerunnersPreviewProvider, overlordPreviewProvider, eminencePreviewProvider} {
 		exist(p, 0)
 	}
 	exist(previewFilmProvider, 10)
@@ -182,7 +185,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if _, err := admin.Exec(ctx, "DELETE FROM anime WHERE canonical_title=$1", conflict); err != nil {
 		t.Fatal(err)
 	}
-	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 32 || err != nil {
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 41 || err != nil {
 		t.Fatalf("refresh missing packs: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(2*time.Minute)); added != 0 || err != nil {
@@ -199,9 +202,14 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	exist(jujutsuKaisenPreviewProvider, 5)
 	exist(alternateAdaptationProvider, 4)
 	exist(edgerunnersPreviewProvider, 2)
+	exist(overlordPreviewProvider, 7)
+	exist(eminencePreviewProvider, 3)
 	var appliedAnchorVersion string
 	if err := admin.QueryRow(ctx, "SELECT xmin::text FROM anime WHERE id=$1", hunter2011).Scan(&appliedAnchorVersion); err != nil || appliedAnchorVersion != anchorVersion {
 		t.Fatal("the starter row was rewritten during retained refresh")
+	}
+	if err := admin.QueryRow(ctx, "SELECT xmin::text FROM anime WHERE id=$1", overlordOriginalID).Scan(&appliedAnchorVersion); err != nil || appliedAnchorVersion != overlordVersion {
+		t.Fatal("original Overlord metadata was rewritten during retained refresh")
 	}
 	var oldFilmTime time.Time
 	if err := admin.QueryRow(ctx, `SELECT s.observed_at FROM catalog_sync_state s JOIN data_sources d ON d.id=s.source_id WHERE d.provider_key=$1`, previewFilmProvider).Scan(&oldFilmTime); err != nil || !oldFilmTime.Equal(now) {
@@ -216,6 +224,12 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 		{previewFilmProvider, "chihiro", "MOVIE", 0, 0},
 		{alternateAdaptationProvider, "hunter-1999", "TV", 62, 0},
 		{edgerunnersPreviewProvider, "original-2022", "ONA", 10, 10}, {edgerunnersPreviewProvider, "followup-2026", "ONA", 10, 10},
+		{overlordPreviewProvider, "season-4", "TV", 13, 0},
+		{overlordPreviewProvider, "recap-undead-king", "MOVIE", 0, 0},
+		{overlordPreviewProvider, "recap-dark-hero", "MOVIE", 0, 0},
+		{overlordPreviewProvider, "sacred-kingdom", "MOVIE", 0, 0},
+		{eminencePreviewProvider, "season-2", "TV", 12, 0},
+		{eminencePreviewProvider, "lost-echoes", "MOVIE", 0, 0},
 		{jujutsuKaisenPreviewProvider, "season-3", "TV", 12, 0}, {jujutsuKaisenPreviewProvider, "film-0", "MOVIE", 0, 0}, {demonSlayerProvider, "mugen-train-tv", "TV", 7, 0}, {demonSlayerProvider, "mugen-train-film", "MOVIE", 0, 0},
 		{reviewedTVNumberingProvider, "classroom-2017-tv", "TV", 12, 0},
 		{reviewedTVNumberingProvider, "classroom-2022-tv", "TV", 13, 0},
@@ -231,6 +245,24 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &d) != nil || d.Provider != tc.provider || d.Anime.MediaType != tc.format ||
 			d.Anime.EpisodeCount != tc.total || len(d.ConfirmedEpisodeDates) != tc.dates || len(d.Episodes) != 0 {
 			t.Fatalf("unexpected restricted catalog result: %s (%d)", tc.key, w.Code)
+		}
+		if tc.key == "recap-undead-king" || tc.key == "recap-dark-hero" {
+			if len(d.Relations) != 1 || d.Relations[0].Type != "SUMMARY" ||
+				d.Relations[0].AnimeID != overlordOriginalID ||
+				d.Anime.EpisodeCountKnown || d.SeasonNumber != 0 {
+				t.Fatal("recap borrowed TV scope or became a continuation")
+			}
+		}
+		if tc.key == "sacred-kingdom" && (d.Anime.EpisodeCountKnown || d.SeasonNumber != 0 || !reflect.DeepEqual(d.Genres, []string{"Action", "Fantasy"})) {
+			t.Fatal("the 2024 film lost its separate film metadata")
+		}
+		if tc.key == "lost-echoes" {
+			if d.PremierePlan == nil || d.PremierePlan.Period != "2027-05" || d.PremierePlan.Reference != lostEchoesPremiereSource ||
+				d.SeasonNumber != 0 || d.Anime.EpisodeCountKnown || d.Anime.Status != "ANNOUNCED" ||
+				len(d.Relations) != 1 || d.Relations[0].Type != "PREQUEL" ||
+				d.Relations[0].AnimeID != previewTitleID(eminencePreviewProvider, "season-2").String() {
+				t.Fatal("retained refresh lost the separate film, predecessor or month-only plan")
+			}
 		}
 		if tc.provider == demonSlayerProvider && len(d.Genres) > 0 {
 			t.Fatal("refresh rewrote an already installed earlier Demon Slayer observation")
@@ -277,8 +309,8 @@ func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
 	defer curator.Close(ctx)
 	defer db.Close()
 	now := time.Now().UTC()
-	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 48 || err != nil {
-		t.Fatalf("expected 48 exact added records: %d %v", added, err)
+	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 57 || err != nil {
+		t.Fatalf("expected 57 exact added records: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Second)); added != 0 || err != nil {
 		t.Fatalf("refresh replay: %d %v", added, err)

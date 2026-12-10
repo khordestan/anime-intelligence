@@ -2,6 +2,21 @@
 
 Updated 2026-12-08 through [main at e862ef9](https://github.com/khordestan/anime-intelligence/commit/e862ef96f35f4b248b2b9ff5499ff6f1714009c6). Use [ROADMAP.md](ROADMAP.md) for the full milestone checklist.
 
+## Current offline beta checkpoint
+
+The disposable catalog now has 135 real editions, with 108 known totals
+across 115 episode-format editions, 55 editions with a genre, and 24 with a
+reviewed style. The reviewed fantasy pack distinguishes TV seasons, recap
+films, a new theatrical story and a still-announced sequel film.
+[Coverage and verification](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
+covers the local sample, not the production catalog.
+
+The [private beta gates](docs/PRIVATE_BETA_READINESS.md) remain open.
+The preview has no timed release confirmations or real delivery. A limited
+real-account beta still requires an authorized environment and independent
+review of supported source rights, content coverage, isolation and recovery.
+The 18 unchecked roadmap entries are not closed by this sample.
+
 ## What works
 
 | Area | Implementation |

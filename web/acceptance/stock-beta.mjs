@@ -47,6 +47,8 @@ try {
         await verifyNumberedSeasons(page);
         phase = "reviewed genre edition filtering";
         await verifyGenreEditionFiltering(page);
+        phase = "reviewed fantasy series and distinct films";
+        await verifyFantasyFranchises(page);
         phase = "reviewed Edgerunners batch dates";
         await verifyEdgerunnersBatchDates(page);
         phase = "reviewed Fire Force and Dr. Stone";
@@ -324,6 +326,65 @@ async function verifyGenreEditionFiltering(page) {
   await genre.fill("");
   await format.selectOption("");
   await apply.click();
+  await search.fill("");
+}
+
+async function verifyFantasyFranchises(page) {
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const search = catalog.getByPlaceholder("Search starter catalog…");
+  const open = name => catalog.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+  const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
+  const close = name => panel(name).getByRole("button", { name: "Close catalog details", exact: true }).click();
+  const sequel = (from, to) => panel(from).getByRole("button", { name: "View sequel: " + to }).click();
+  const tv = [
+    ["Overlord", 2015, "https://overlord-anime.com/_season1/story.html"],
+    ["Overlord II", 2018, "https://overlord-anime.com/_season2/news/7.html"],
+    ["Overlord III", 2018, "https://overlord-anime.com/_season2/story/"],
+    ["Overlord IV", 2022, "https://overlord-anime.com/_season4/products/"],
+  ];
+  await search.fill("Overlord");
+  await open(tv[0][0]);
+  for (const [index, [name, year, source]] of tv.entries()) {
+    await expect(panel(name).getByText(new RegExp(year + " · 13 episodes"))).toBeVisible();
+    await verifyEpisodeTotalSource(panel(name), source);
+    if (tv[index + 1]) await sequel(name, tv[index + 1][0]);
+  }
+  await close(tv.at(-1)[0]);
+  for (const [title, year] of [
+    ["Overlord: The Undead King", 2017], ["Overlord: The Dark Hero", 2017],
+    ["Overlord: The Sacred Kingdom", 2024],
+  ]) {
+    await open(title);
+    await expect(panel(title).getByText(new RegExp("MOVIE.*" + year))).toBeVisible();
+    await expect(panel(title).getByText(/No episode total is recorded for this film/)).toBeVisible();
+    if (year === 2024) {
+      await expect(panel(title).getByText("Genres: Action, Fantasy", { exact: true })).toBeVisible();
+    }
+    await verifyEpisodeTotalSource(panel(title));
+    await close(title);
+  }
+  const first = "The Eminence in Shadow";
+  const second = first + " Season 2";
+  const film = first + ": Lost Echoes";
+  await search.fill(first);
+  await open(first);
+  await expect(panel(first).getByText(/2022 · 20 episodes/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(first), "https://shadow-garden.jp/1st/story/");
+  await sequel(first, second);
+  await expect(panel(second).getByText(/2023 · 12 episodes/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(second), "https://shadow-garden.jp/2nd/story/");
+  await expect(panel(second).getByRole("button", { name: "View sequel: " + film + " · MOVIE · ANNOUNCED", exact: true })).toBeVisible();
+  await sequel(second, film);
+  const details = panel(film);
+  await expect(details.getByText(/MOVIE.*2027/)).toBeVisible();
+  await expect(details.getByText(/Month only · Unconfirmed, not an episode schedule/)).toBeVisible();
+  await expect(details.locator('time[datetime="2027-05"]')).toHaveCount(1);
+  await expect(details.locator('time[datetime^="2027-05-"]')).toHaveCount(0);
+  await expect(details.getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveAttribute("href",
+    "https://store.kadokawa.co.jp/shop/g/g7015027051402/");
+  await expect(details.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  await verifyEpisodeTotalSource(details);
+  await close(film);
   await search.fill("");
 }
 
