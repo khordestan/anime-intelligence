@@ -70,3 +70,26 @@ Catalog details and unscoped or episode-scoped analyst answers can show an accep
 Any primary refresh invalidates prior secondary approvals for that title, including a refresh that withdraws a primary date. A later primary correction takes precedence without reviving old secondary data. The operator may withdraw a stale receipt and review again against the new primary snapshot. Primary dates retain priority within the existing 1,000-row response bound.
 
 No tracked release, availability or schedule is written. The migration can be rolled back on a clean database. Downgrade stops when review history exists, including withdrawn receipts, to prevent accidental loss. Archive and explicitly retire those rows under operator control before a schema downgrade.
+
+## Rehearse the operator path without a provider
+
+The PostgreSQL CI suite runs the actual `catalog-import` command with the
+dedicated catalog-writer grants and an invented source and clock history. The
+scheduled episode passes without a notice. A later exact SUB confirmation
+behind a partial refresh previews one event but leaves the observations, release
+ledger and inbox unchanged. If approval is withdrawn after review, apply is
+rejected without writes. After the fixture restores its synthetic approval,
+only the earlier linked-season SUB follow receives the notice. The DUB,
+single-season and late follows see none. Reapplying the same file is rejected
+as stale, and a newer observation of the same confirmation keeps the same
+notice ID. No email delivery job is created.
+
+Run only against a disposable provisioning PostgreSQL database:
+
+```sh
+go test -race -count=1 -run '^TestReleaseConfirmationAfterPartialTitleRefresh$'   ./internal/platform/postgres
+```
+
+See the [PostgreSQL test setup](../README.md#tests) for
+`TEST_DATABASE_URL`. This rehearsal does not contact a provider, approve any
+real source, or prove that a live source provides the required confirmation.
