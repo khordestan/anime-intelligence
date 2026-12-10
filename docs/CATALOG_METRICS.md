@@ -204,3 +204,8 @@ reviewed positive labels to seven finished exact editions, bringing genre
 presence to **39 of 93** real editions in the fresh preview. The three
 announced installments in that cohort stay unreviewed. Other denominators
 and confirmed-release results are unchanged.
+
+The [continuation progression review](evidence/progression-continuation-retrieval/README.md)
+adds positive reviewed styles on two exact second seasons, bringing style
+presence to **24 of 93** real editions. Genre presence remains 39, and
+historical days, timed confirmations and the total catalog are unchanged.

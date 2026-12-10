@@ -19,10 +19,14 @@ func seedContinuationStyles(ctx context.Context, admin, curator *pgx.Conn, now t
 	snapshot := curation.Snapshot{Version: 1, ObservedAt: now}
 	for _, claim := range []struct {
 		key, title, feature, source string
-		year                        int
+		year, total                 int
 	}{
-		{"solo-leveling-s2", soloTitle, outsideLeveling, "https://www.aniplex.co.jp/lineup/sololeveling-2/story/", 2025},
-		{"shangri-la-frontier-s2", shangriTitle, insideLeveling, "https://anime.shangrilafrontier.com/1st2nd/story/ep30/", 2024},
+		{"solo-leveling-s2", soloTitle, outsideLeveling, "https://www.aniplex.co.jp/lineup/sololeveling-2/story/", 2025, 13},
+		{"shangri-la-frontier-s2", shangriTitle, insideLeveling, "https://anime.shangrilafrontier.com/1st2nd/story/ep30/", 2024, 25},
+		{"bofuri-s2", "BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense. Season 2",
+			insideLeveling, "https://bofuri.jp/story/episode.html", 2023, 12},
+		{"shield-hero-s2", "The Rising of the Shield Hero Season 2",
+			outsideLeveling, "https://shieldhero-anime.jp/2nd/", 2022, 13},
 	} {
 		var id string
 		err := admin.QueryRow(ctx, `SELECT a.id::text FROM anime a
@@ -30,8 +34,9 @@ func seedContinuationStyles(ctx context.Context, admin, curator *pgx.Conn, now t
    JOIN data_sources d ON d.provider_key=i.provider
    JOIN catalog_metadata m ON m.anime_id=a.id AND m.source_id=d.id
    WHERE a.id=$1 AND i.provider=$2 AND i.external_id=$3 AND a.canonical_title=$4
-   AND a.media_type='TV' AND a.release_year=$5 AND a.status='FINISHED' AND m.payload->'seasonNumber'='2'::jsonb AND d.enabled`,
-			previewTitleID(progressionContinuationsProvider, claim.key), progressionContinuationsProvider, claim.key, claim.title, claim.year).Scan(&id)
+   AND a.media_type='TV' AND a.release_year=$5 AND a.episode_count=$6 AND a.status='FINISHED'
+   AND m.payload->'seasonNumber'='2'::jsonb AND COALESCE((m.payload->>'partNumber')::int,0)=0 AND d.enabled`,
+			previewTitleID(progressionContinuationsProvider, claim.key), progressionContinuationsProvider, claim.key, claim.title, claim.year, claim.total).Scan(&id)
 		if err != nil {
 			return errStyle
 		}

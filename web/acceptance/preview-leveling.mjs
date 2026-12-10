@@ -26,6 +26,9 @@ const cases = [
   ["Solo Leveling", "editorial-progression-sample", "solo-leveling-s1", 1, [outside, broad]],
   ["Shangri-La Frontier Season 2", "offline-preview-progression-continuations", "shangri-la-frontier-s2", 2, [inside, broad]],
   ["Solo Leveling Season 2: Arise from the Shadow", "offline-preview-progression-continuations", "solo-leveling-s2", 2, [outside, broad]],
+  ["BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense. Season 2", "offline-preview-progression-continuations", "bofuri-s2", 2, [inside, broad]],
+  ["The Rising of the Shield Hero Season 2", "offline-preview-progression-continuations", "shield-hero-s2", 2, [outside, broad]],
+  ["The Rising of the Shield Hero Season 3", "offline-preview-progression-continuations", "shield-hero-s3", 3, []],
   ["Shangri-La Frontier Season 3", "offline-preview-progression-continuations", "shangri-la-frontier-s3", 3, []],
 ];
 const sourceByKey = new Map([
@@ -35,6 +38,8 @@ const sourceByKey = new Map([
   ["shangri-la-frontier-s2", "https://anime.shangrilafrontier.com/1st2nd/story/ep30/"],
   ["solo-leveling-s1", "https://sololeveling-anime.net/1st/character/"],
   ["solo-leveling-s2", "https://www.aniplex.co.jp/lineup/sololeveling-2/story/"],
+  ["bofuri-s2", "https://bofuri.jp/story/episode.html"],
+  ["shield-hero-s2", "https://shieldhero-anime.jp/2nd/"],
 ]);
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 try {
@@ -50,10 +55,16 @@ try {
   await apply.click();
   await expect(solo).toBeVisible();
   await expect(shangri).toHaveCount(0);
+  const bofuri = titleButton("BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense. Season 2");
+  const shield = titleButton("The Rising of the Shield Hero Season 2");
+  await expect(shield).toBeVisible();
+  await expect(bofuri).toHaveCount(0);
   await style.fill("In-game progression");
   await apply.click();
   await expect(shangri).toBeVisible();
   await expect(solo).toHaveCount(0);
+  await expect(bofuri).toBeVisible();
+  await expect(shield).toHaveCount(0);
   await expect(titleButton("Shangri-La Frontier Season 3")).toHaveCount(0);
   for (const [title, provider, externalId, season, positive] of cases) {
     await page.goto(dashboard);

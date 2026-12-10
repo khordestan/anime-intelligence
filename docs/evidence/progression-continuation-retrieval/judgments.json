@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "k": 5,
+  "works": [
+    {"key":"bofuri-s2","provider":"offline-preview-progression-continuations","externalId":"bofuri-s2","title":"BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense. Season 2","source":"https://bofuri.jp/story/episode.html"},
+    {"key":"shangri-s2","provider":"offline-preview-progression-continuations","externalId":"shangri-la-frontier-s2","title":"Shangri-La Frontier Season 2","source":"https://anime.shangrilafrontier.com/1st2nd/story/ep30/"},
+    {"key":"dendrogram","provider":"offline-preview-leveling-cases","externalId":"infinite-dendrogram-tv","title":"Infinite Dendrogram","source":"https://dendro-anime.jp/story/ep02/"},
+    {"key":"shield-s2","provider":"offline-preview-progression-continuations","externalId":"shield-hero-s2","title":"The Rising of the Shield Hero Season 2","source":"https://shieldhero-anime.jp/2nd/"},
+    {"key":"solo-s2","provider":"offline-preview-progression-continuations","externalId":"solo-leveling-s2","title":"Solo Leveling Season 2: Arise from the Shadow","source":"https://www.aniplex.co.jp/lineup/sololeveling-2/story/"},
+    {"key":"danmachi-s1","provider":"editorial-setting-s1","externalId":"danmachi-s1","title":"Is It Wrong to Try to Pick Up Girls in a Dungeon?","source":"https://danmachi.com/danmachi/special/index.html","fixedId":"33100000-0000-4000-8000-000000000004"},
+    {"key":"log-horizon-s1","provider":"offline-preview-leveling-cases","externalId":"log-horizon-s1","title":"Log Horizon","source":"https://www.primevideo.com/detail/0TRC777N87BR5006EF21TNHM3J"},
+    {"key":"shangri-s3","provider":"offline-preview-progression-continuations","externalId":"shangri-la-frontier-s3","title":"Shangri-La Frontier Season 3","source":"https://anime.shangrilafrontier.com/onair/"}
+  ],
+  "intents": [
+    {"feature":"power.leveling_in_game","relevant":["bofuri-s2","shangri-s2","dendrogram"],"nearMisses":["shield-s2","solo-s2","danmachi-s1"],"withhold":["log-horizon-s1","shangri-s3"]},
+    {"feature":"power.leveling_outside_game","relevant":["shield-s2","solo-s2","danmachi-s1"],"nearMisses":["bofuri-s2","shangri-s2","dendrogram"],"withhold":["log-horizon-s1","shangri-s3"]}
+  ]
+}
