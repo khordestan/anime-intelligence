@@ -4,8 +4,10 @@ Reviewed 2026-12-10. This is a fixed, manual local-preview cohort. The links
 support identity, initial year and the number of regular episodes in each
 listed edition; no episodic synopsis, broadcast time, streaming offer, live
 provider, or release trigger is included. No unlisted seasons or specials
-are implied to be covered. Use a fresh preview; existing retained databases
-are not silently updated.
+are implied to be covered. Fresh previews include these six editions.
+To add them to an older synthetic rehearsal, use
+[the explicit retained catalog refresh](../../../README.md#disposable-postgresql-preview)
+with the existing rehearsal path; starting normally does not change it.
 
 | Exact tracked edition | Initial year | Regular total | Primary evidence |
 | --- | ---: | ---: | --- |

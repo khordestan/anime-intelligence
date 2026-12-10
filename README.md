@@ -170,7 +170,10 @@ go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal"
 
 This refresh adds only missing packs: Frieren and Black Clover (five TV
 records with up to 26 historical days), ten Studio Ghibli films, and the five
-Demon Slayer TV arcs and one theatrical alternative. It verifies already
+Demon Slayer TV arcs and one theatrical alternative, and six
+[reviewed TV editions](docs/evidence/preview-tv-season-numbering/README.md)
+(three Classroom of the Elite seasons, 86 Eighty-Six, and two Kaiju No. 8
+seasons). It verifies already
 installed packs without reimporting them. If any pack conflicts or is only
 partially present, none of the new records are installed. This keeps both
 synthetic accounts and their progress, ratings, notes and follows; a repeat

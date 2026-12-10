@@ -34,7 +34,8 @@ func addPreviewBroadcastCatalog(ctx context.Context, admin *pgx.Conn, now time.T
 func refreshPreviewCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) (int, error) {
 	batches := append(reviewedBroadcastBatches(now),
 		reviewedPreviewBatch{previewFilmSnapshot(now), previewFilmName, previewFilmReview, 0},
-		reviewedPreviewBatch{demonSlayerSnapshot(now), demonSlayerName, demonSlayerReview, 0})
+		reviewedPreviewBatch{demonSlayerSnapshot(now), demonSlayerName, demonSlayerReview, 0},
+		reviewedPreviewBatch{reviewedTVNumberingSnapshot(now), reviewedTVNumberingName, reviewedTVNumberingReference, 0})
 	return applyReviewedPreviewBatches(ctx, admin, now, batches, errPreviewRefresh)
 }
 
