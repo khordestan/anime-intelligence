@@ -90,6 +90,39 @@ continues to describe just candidates passing the filter and evidence gates.
 Both reports count title-and-case pairs in aggregates. A relevant candidate
 missing a matching review is a coverage gap, not necessarily a ranking defect.
 
+### Prepare a blind Discovery review
+
+Before inspecting rank output, freeze the case intent and exact public editions.
+Use an **unjudged** v1 suite with `"judgmentScope":"catalog"`, a stable
+case ID, and an exact public `title` for every non-excluded candidate.
+Include the year and edition when they disambiguate a work. Use only a
+purpose-built public or synthetic fixture, not an account export or real
+watch history. The same candidate ID must refer to the same edition in
+every case.
+
+```sh
+go run ./cmd/evaluate-discovery -review-packet \
+  < cmd/evaluate-discovery/testdata/public-mystery-review.json
+```
+
+The packet has case IDs and exact candidate IDs and titles only. Excluded
+works do not appear. Works with no review or no matching feature do appear:
+otherwise reviewers could not find true positives the ranker never sees.
+Within each case the order is a stable hash of case ID and candidate ID,
+not input row order, the feature filter, library features, score or cutoff.
+The command rejects packet input with existing judgments. Without
+`-review-packet`, the ordinary evaluator still requires a relevant judgment
+and produces its existing report.
+
+Give the reviewer the packet and the intent, but not the input evidence or
+ranked output. The example asks whether uncovering unknown information
+drives major plot progression in the original TV edition, not whether it has
+a mysterious atmosphere. Assign `relevant` or `irrelevant` by exact ID and
+leave uncertain works unjudged. Record source and rationale separately,
+then evaluate a separate copy of the frozen suite with independently
+prepared ranking input. Do not copy judgments into its ranking evidence.
+The six-work example is a review preparation fixture, not an evaluation result.
+
 ### Independently judged catalog-gap probe
 
 ```sh

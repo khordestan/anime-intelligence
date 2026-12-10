@@ -71,6 +71,11 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   Sci-Fi finds the original Code Geass without borrowing labels from R2.
   [Narrative review](docs/evidence/preview-narrative-styles/README.md)
 
+- **Blind Discovery review packets.** The offline evaluator can export
+  every non-excluded exact catalog candidate, including those without
+  ranking evidence. The packet hides features, rank and prior judgments.
+  The six-work example is unjudged. [Review workflow](docs/RECOMMENDATIONS.md#prepare-a-blind-discovery-review)
+
 - **Reviewed classic TV genres.** Nine existing editions gained scoped
   genres, including the original Cowboy Bebop and Evangelion under Sci-Fi
   and Hikaru no Go under Sports. Related unreviewed works do not inherit
