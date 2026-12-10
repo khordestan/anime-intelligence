@@ -133,3 +133,10 @@ Season 2, whose total is not established by its partial episode dates.
 The same 83 real editions, 56 historical days and zero timed confirmations
 were visible. Log Horizon's original year is now recorded, bringing release
 year presence to 81 of 83.
+
+
+A sweep after the [narrative style review](evidence/preview-narrative-styles/README.md)
+found **22 of 83** real editions with at least one reviewed public style,
+up from 16, with genre coverage unchanged at 19. The test verifies
+visible editorial evidence, not the relevance or ordering of personalized
+recommendations.

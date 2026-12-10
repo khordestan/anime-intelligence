@@ -65,6 +65,12 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   outside the stricter repeated dungeon exploration style. No held-out quality
   claim or real account data. [Review](docs/evidence/preview-discovery-styles/README.md)
 
+- **Reviewed narrative styles.** Six exact TV works gain sourced
+  non-spoiler styles independent of the leveling cohort. For example,
+  Mystery-driven story + Thriller finds Monster, and Hidden identity +
+  Sci-Fi finds the original Code Geass without borrowing labels from R2.
+  [Narrative review](docs/evidence/preview-narrative-styles/README.md)
+
 - **Reviewed exact first-season totals.** Six existing preview TV editions
   now show their verified completed totals, including Wistoria 12, DanMachi
   13 without its OVA and Log Horizon 25. The public sweep now finds 67 of 70
