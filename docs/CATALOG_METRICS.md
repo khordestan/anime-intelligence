@@ -219,3 +219,13 @@ genre and **24 of 99** have a published style. The sixth season has no
 reviewed format yet and is not in the episode-format denominator.
 Historical broadcast days (67 across 14 editions), recorded premiere
 plans (two) and timed confirmations (zero) are unchanged.
+
+The [Wistoria, Mashle and Log Horizon season review](evidence/preview-numbered-seasons/README.md)
+adds six TV editions without reassigning the original IDs. The fresh
+sweep found **107 editions (105 real, two fictional)**: **86 of 91**
+real episode-format editions with a known total, **44 of 105** with
+a genre and **24 of 105** with a published style. There are **68
+historical calendar days across 15 editions**, three recorded
+premiere plans and zero timed confirmations. Wistoria's cumulative
+episode 24 is Season 2 Episode 12, and the planned Mashle premiere
+month creates no schedule or release evidence.
