@@ -254,6 +254,50 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		}
 	}
 
+	// The catalog knows the exact second-season total but no dubbed or
+	// subtitled total. Exercise the same deterministic endpoint as the UI.
+	for _, q := range []struct {
+		question, track string
+		wantTotal       bool
+	}{
+		{"این انیمه چند قسمته؟", "", true},
+		{"این فصل چند قسمت دوبله داره؟", "", false},
+		{"How many episodes are dubbed?", "", false},
+		{"How many dubbed episodes does this have?", "DUB", false},
+	} {
+		key := tvID("kaiju-no-8-2025-tv")
+		request := map[string]any{"animeIds": []string{key}, "question": q.question}
+		if q.track != "" {
+			request["releaseScope"] = map[string]string{"track": q.track}
+		}
+		var answer struct {
+			TopicMatched bool
+			Items        []struct {
+				AnimeID  string
+				Evidence []struct {
+					Field  string
+					Values []string
+				}
+			}
+		}
+		call("POST", "/analysis/catalog", "", request, 200, &answer)
+		if len(answer.Items) != 1 || answer.Items[0].AnimeID != key || answer.TopicMatched != q.wantTotal {
+			t.Fatalf("unexpected catalog answer scope for %q", q.question)
+		}
+		found := false
+		for _, f := range answer.Items[0].Evidence {
+			if f.Field == "episodeCount" {
+				found = true
+				if !q.wantTotal || !slices.Equal(f.Values, []string{"11"}) {
+					t.Fatalf("episode count incorrectly answered %q: %v", q.question, f.Values)
+				}
+			}
+		}
+		if found != q.wantTotal {
+			t.Fatalf("incorrect count evidence for %q", q.question)
+		}
+	}
+
 	var effects int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule) + (SELECT count(*) FROM domain_events)
 	    + (SELECT count(*) FROM notifications) + (SELECT count(*) FROM release_email_jobs)
