@@ -400,6 +400,59 @@ test("a visible summary cannot block or overwrite the open alerts panel", async 
   }
 });
 
+test("follow failure leaves the inbox usable and retry does not check another batch", async ({ page }) => {
+  const api = await mockReleases(page);
+  let followsUnavailable = true;
+  await page.route("**/api/v1/follows?limit=50", route => {
+    if (!followsUnavailable || route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({ status: 500, headers: { "Access-Control-Allow-Origin": "http://127.0.0.1:3000" }, json: { error: "synthetic_follow_failure" } });
+  });
+  await page.goto("/");
+  await login(page, "follow-failure@example.test");
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Follow releases Synthetic Release Sky", exact: true })).not.toBeVisible();
+  await panel.getByRole("button", { name: "Mark as read", exact: true }).click();
+  await expect(panel.getByText("Unread", { exact: true })).toHaveCount(0);
+  const checks = () => api.calls.filter(call => call.path === "/notifications" && call.method === "GET").length;
+  expect(checks()).toBe(2);
+
+  followsUnavailable = false;
+  await panel.getByRole("button", { name: "Retry release subscriptions", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Follow releases Synthetic Release Sky", exact: true })).toBeEnabled();
+  expect(checks()).toBe(2);
+  expect(api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET")).toHaveLength(0);
+});
+
+test("inbox failure leaves follow settings usable and does not report an empty inbox", async ({ page }) => {
+  const api = await mockReleases(page);
+  let inboxUnavailable = true;
+  let inboxAttempts = 0;
+  await page.route("**/api/v1/notifications", route => {
+    if (route.request().method() !== "GET") return route.fallback();
+    inboxAttempts++;
+    if (!inboxUnavailable) return route.fallback();
+    return route.fulfill({ status: 500, headers: { "Access-Control-Allow-Origin": "http://127.0.0.1:3000" }, json: { error: "synthetic_inbox_failure" } });
+  });
+  await page.goto("/");
+  await login(page, "inbox-failure@example.test");
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await expect(panel.getByText("Could not refresh release alerts. Try again.", { exact: true })).toBeVisible();
+  await expect(panel.getByText("No release notifications yet.", { exact: true })).toHaveCount(0);
+  await panel.getByLabel("Release track Synthetic Release Sky", { exact: true }).selectOption("DUB");
+  await panel.getByRole("button", { name: "Follow releases Synthetic Release Sky", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Release Sky", exact: true })).toBeEnabled();
+  expect(inboxAttempts).toBe(1);
+  expect(api.calls.filter(call => call.method === "PUT" && call.path === "/follows/" + anime)).toHaveLength(1);
+
+  inboxUnavailable = false;
+  await panel.getByRole("button", { name: "Refresh alerts", exact: true }).click();
+  await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+  await expect(panel.getByLabel("Release track Synthetic Release Sky", { exact: true })).toHaveValue("DUB");
+});
+
 test("paged follows retain the current page on error and resolve off-page library settings", async ({ page }) => {
   const api = await mockReleases(page, false, false, false, true);
   await page.goto("/");
