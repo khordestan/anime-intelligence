@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "minTitles": 4,
+  "accuracy": {
+    "title": {"minJudgments": 4, "minCorrectRate": 1, "minTitlesWithEvidence": 4},
+    "releaseYear": {"minJudgments": 4, "minCorrectRate": 1, "minTitlesWithEvidence": 4}
+  }
+}

@@ -83,6 +83,13 @@ Source: Media Arts Database dataset 1.2.22, provided by the Media Arts Database.
 
 A [second MADB 1.2.22 comparison](evidence/madb-1.2.22-episode-scope/README.md) checks two exact Attack on Titan season collections. One explicit archive total includes a separately labelled program outside the main episode count; the other collection omits its total even though it links episodes for both parts. Dorohedoro's partial program rows are not a season crosswalk. The same review found examples where archived dates paired with a late-night Japanese `24:xx` broadcast notation cannot be blindly advanced to the next day. No release timestamp or availability event is imported by this sample.
 
+A [four-candidate identity check](evidence/madb-1.2.22-identity-holdout/README.md)
+matches both Clannad TV editions and the original Monster against studio
+references. It rejects the proposed ID for original Hajime no Ippo: the
+pinned archive row instead points to the 2003 Champion Road special.
+An exact supplied ID and a regular-series archive class do not establish
+an edition link. No catalog mapping or release fact was changed.
+
 ### Audit declared archive episode totals without importing them
 
 The pinned MADB converter has an explicit [episode-total audit](evidence/madb-1.2.22-regular-totals/README.md) with nine actual TV editions. Its output distinguishes three agreements, five conflicts, and one missing declaration against publisher-reviewed counts. It cannot be used as an import snapshot, and the normal title/year projection does not promote those counts. The sample is intentionally nonrepresentative.
