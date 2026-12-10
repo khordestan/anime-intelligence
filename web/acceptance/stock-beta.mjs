@@ -154,7 +154,7 @@ async function verifyDanmachi(page) {
   const chain = panel(title).getByRole("region", { name: "Linked titles for " + title, exact: true });
   await expect(chain.getByRole("button", { name: /^View linked title: / })).toHaveCount(6);
   await expect(chain.getByRole("button", { name: /^View linked title: Sword Oratoria/ })).toHaveCount(0);
-  const six = chain.getByRole("button", { name: linkedButton(season(6)), exact: true });
+  const six = page.getByRole("button", { name: linkedButton(season(6)), exact: true });
   await expect(chain.getByRole("listitem").filter({ has: six })).toContainText("ANNOUNCED · Episode total unknown");
   await chain.getByRole("button", { name: linkedButton(season(4)), exact: true }).click();
   await expect(panel(season(4)).getByText("Season 4", { exact: true })).toBeVisible();
