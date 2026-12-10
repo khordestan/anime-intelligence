@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": [
+    {"id":"dub-fa","question":"این فصل چند قسمت دوبله داره؟","expectedFields":[]},
+    {"id":"dub-edition-fa","question":"نسخهٔ دوبلهٔ این فصل چند قسمته؟","expectedFields":[]},
+    {"id":"sub-fa","question":"تعداد قسمت‌های زیرنویس‌دار این فصل چقدره؟","expectedFields":[]},
+    {"id":"dub-en","question":"How many episodes are dubbed?","expectedFields":[]},
+    {"id":"sub-en","question":"How many subtitled episodes does this season have?","expectedFields":[]},
+    {"id":"raw-en","question":"What is the number of RAW episodes?","expectedFields":[]},
+    {"id":"dub-scoped","question":"How many dubbed episodes does this have?","releaseScope":{"track":"DUB"},"expectedFields":[]},
+    {"id":"dub-genre-en","question":"How many episodes are dubbed and what are the genres?","expectedFields":["genres"]},
+    {"id":"dub-genre-fa","question":"این فصل چند قسمت دوبله داره و ژانرش چیه؟","expectedFields":["genres"]},
+    {"id":"season-total-en","question":"How many episodes does this have?","expectedFields":["episodeCount"]},
+    {"id":"season-total-fa","question":"این انیمه چند قسمته؟","expectedFields":["episodeCount"]},
+    {"id":"episode-date-en","question":"When did the dub for episode 3 come out?","releaseScope":{"episodeNumber":3,"track":"DUB"},"expectedFields":["confirmedReleases"]}
+  ]
+}

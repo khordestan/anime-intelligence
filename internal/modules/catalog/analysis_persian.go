@@ -29,8 +29,8 @@ func selectPersianAnalysisFields(question string, releaseScoped bool) ([]string,
 			has("منتشر شد", "پخش شد", "منتشر شده", "پخش شده", "اومد", "اومده", "آمد", "آمده")
 
 	// The catalog total is a property of the installment. The number
-	// already aired or still remaining is a different, unsupported
-	// aggregate: partial release evidence cannot establish it.
+	// already aired, remaining or available on a specific track is a
+	// different, unsupported aggregate.
 	unsupportedCount := false
 	for _, clause := range strings.Split(strings.TrimSpace(q), " و ") {
 		clause = " " + strings.TrimSpace(clause) + " "
@@ -38,7 +38,8 @@ func selectPersianAnalysisFields(question string, releaseScoped bool) ([]string,
 			"تا الان", "تا حالا", "تا امروز", "تاکنون", "تا کنون",
 			"پخش شده", "پخششده", "پخش شدن", "پخش شد",
 			"منتشر شده", "منتشرشده", "منتشر شدن", "منتشر شد", "اومده", "آمده",
-			"باقی مونده", "باقی مانده", "مونده", "مانده", "قراره پخش", "قراره چند", "قرار است پخش") {
+			"باقی مونده", "باقی مانده", "مونده", "مانده", "قراره پخش", "قراره چند", "قرار است پخش",
+			"دوبله", "دوبلش", "زیرنویس", "زیرنویسدار", "بدون زیرنویس") {
 			unsupportedCount = true
 			break
 		}

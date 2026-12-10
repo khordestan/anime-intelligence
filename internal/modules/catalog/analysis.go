@@ -407,6 +407,12 @@ func removeUnsupportedEnglishEpisodeCount(question string) (string, bool) {
 			!containsAny(q, "how many", "number of", "episode count", "episodes count", "count of") {
 			return false
 		}
+		// Track-specific totals are not the edition total. Neither partial
+		// release evidence nor a known catalog count establishes them.
+		if containsAny(q, "dub", "dubs", "dubbed", "dubbing", "sub", "subs",
+			"subbed", "subtitled", "subtitles", "raw") {
+			return true
+		}
 		return containsAny(q, "have aired", "has aired", "were aired", "aired episodes",
 			"been aired", "are airing", "have come out", "already out",
 			"been released", "were released", "released episodes", "already released",

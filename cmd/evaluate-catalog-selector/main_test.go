@@ -122,3 +122,22 @@ func TestDeterministicFinaleQualityReplay(t *testing.T) {
 		t.Fatalf("unexpected finale evaluation: %s", output.String())
 	}
 }
+
+func TestDeterministicTrackTotalQualityReplay(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/track-episode-totals.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := run(bytes.NewReader(fixture), &output); err != nil {
+		t.Fatal(err)
+	}
+	var report catalog.SelectorEvaluationReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Deterministic.Cases != 12 || report.Deterministic.Exact != 12 ||
+		report.Deterministic.CorrectAbstentions != 7 || report.Model != nil {
+		t.Fatalf("unexpected track-qualified count evaluation: %s", output.String())
+	}
+}
