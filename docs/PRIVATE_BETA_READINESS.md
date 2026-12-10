@@ -1,0 +1,89 @@
+# Private beta: evidence and remaining gates
+
+The local preview is available for synthetic testing. A private beta with real
+accounts is **not ready or authorized**. Even an invite-only environment
+handles personal data; it is not the local preview with different ports.
+The [product scope](PRODUCT_SPEC.md) and [full roadmap](../ROADMAP.md) are
+unchanged. Passing a small cohort would not establish full catalog coverage,
+recommendation quality, or public launch readiness.
+
+## What we can verify now
+
+| Critical workflow | Evidence on a clean, disposable setup | What the check does not prove |
+| --- | --- | --- |
+| Track a series and its separate seasons | The local catalog exposes exact editions and separate totals. The stock API/browser rehearsal verifies two test owners’ separate progress and ratings after restart, with restricted PostgreSQL credentials. | Durable operations on the intended beta host, or isolation against an independently reviewed target configuration. |
+| Find and explain matching titles | The fresh preview has 87 real editions, 71 known totals among 74 episode-format editions, 32 editions with a genre, and 22 with a reviewed style. The reviewed filters and deterministic analyst can return source-backed answers for specific cases. | Missing genre/style coverage, representative discovery or model quality, or a full and current catalog. |
+| Follow a past series for a new season | In the stock rehearsal, reviewed Dorohedoro historical days create no notice. Only the test owner following a different fictional franchise across seasons gets its simulated sequel notice. Replay and restart preserve exactly one notice. | A permitted, current source with exact title/season/episode/track confirmations, or any real delivery. |
+| Operate and recover | The repository rehearses migrations, restricted roles, synthetic recovery, and application rollback checks. | A target-specific backup or key recovery, monitoring, launch approval, or a safe restoration of real account state. |
+
+[Fresh preview audit](CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
+· [Stock API and browser rehearsal](RELEASE_BUNDLE.md#rehearse-the-stock-private-beta-path)
+· [Local setup](../README.md#disposable-postgresql-preview)
+
+## Shortest path to a beta decision
+
+1. **Freeze the supported cohort and evidence before scoring it.** Record
+   exact edition IDs, geography/track when relevant, the fields the beta
+   promises to cover, and how gaps will be shown. Verify the rights to retain,
+   display and process each field, including permitted retention, attribution
+   and access limits. The reviewed offline samples are not live-source
+   authorization. No provider, network job or contact follows from this step.
+2. **Prove the supported catalog and release paths offline.** Compare an
+   independently reviewed reference to the exact candidate IDs and comparable
+   observation dates. Include complete, split, returning and undated season
+   cases, and record mismatches and missing rows rather than selecting only
+   successful examples. Keep historical days and forecasts distinct from
+   timed confirmations. For any live-alert claim, require an approved source
+   with confirmed event observations and scope, and verify replay, correction,
+   and no alert on absence or ambiguity. Existing guards and dry runs do not
+   authorize activation. [Source policy](DATA_SOURCE_POLICY.md) ·
+   [Offline comparison](CATALOG_METRICS.md#offline-field-accuracy)
+3. **Keep the supported intelligence modes honest.** Freeze the question or
+   search intent and exact cohort before scoring; use separate, blind judgments
+   and report missing evidence and unjudged results. Validate deterministic
+   sourced answers and abstentions first. An optional model may remain off
+   until representative grounded and abstention cases are reviewed; a synthetic
+   model replay does not pass that gate.
+   [Discovery review](RECOMMENDATIONS.md#prepare-a-blind-discovery-review) ·
+   [Analyst evaluation](CATALOG_ANALYST.md#evaluate-topic-selection-offline)
+4. **Before allowing any real account, require an approved private
+   environment.** Rehearse the exact candidate and access configuration:
+   private ingress, verified identity, restricted roles, cross-account
+   denial, export and deletion, monitoring, backup/key restoration and
+   a stop or rollback procedure. Record the approved operator, commit,
+   audience, source scopes and decisions to enable or withhold each
+   delivery channel. Email/push require their own authorization, verified
+   configuration and owner opt-in.
+   [Security status](IDENTITY_SECURITY.md#implemented-limits-and-remaining-launch-work)
+   · [Controlled rollout](RELEASE_BUNDLE.md#plan-a-controlled-rollout)
+
+Record a passing artifact or an explicit blocked/not-evaluated result for
+each gate. Missing evidence is not a pass. In particular, keep the preview
+synthetic-only while the real-account gate is open. If current release
+confirmations cannot be supported, report that gap rather than advertising
+live alerts. Where-to-watch and the Iran pilot remain deferred.
+
+## Reproduce the offline starting point
+
+Run these small probes from the checkout root. After Go dependencies are
+available, the commands need no database, provider access, accounts or model.
+
+```sh
+go run ./cmd/catalog-check \
+  -input docs/evidence/madb-1.2.22-episode-scope/candidate.json \
+  -reference docs/evidence/madb-1.2.22-episode-scope/reference.json \
+  -coverage -review-discrepancies
+go run ./cmd/evaluate-discovery -k 5 \
+  < cmd/evaluate-discovery/testdata/publisher-catalog-gaps.json
+go run ./cmd/evaluate-catalog-selector \
+  < cmd/evaluate-catalog-selector/testdata/publisher-release-intents.json
+```
+
+In the pinned archive comparison, one of two episode totals conflicts and
+the other is missing; neither snapshot asserts release events. The frozen
+Discovery fixture exposes missing supporting observations for relevant
+titles. It preserves a **pre-review** baseline and must not be used as a
+current preview count. The targeted 13-question deterministic selector
+fixture passes, including three correct abstentions. That run does not
+judge answer content, a live model, or questions from real users. Preserve
+these distinctions when replacing the probes with a reviewed beta cohort.
