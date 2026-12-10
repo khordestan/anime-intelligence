@@ -47,6 +47,8 @@ try {
         await verifyNumberedSeasons(page);
         phase = "reviewed genre edition filtering";
         await verifyGenreEditionFiltering(page);
+        phase = "reviewed Fire Force and Dr. Stone";
+        await verifyRecentFranchises(page);
       }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
@@ -303,5 +305,46 @@ async function verifyGenreEditionFiltering(page) {
   await genre.fill("");
   await format.selectOption("");
   await apply.click();
+  await search.fill("");
+}
+
+async function verifyRecentFranchises(page) {
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const search = catalog.getByPlaceholder("Search starter catalog…");
+  const open = name => catalog.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+  const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
+  const sequel = (from, to) => panel(from).getByRole("button", { name: "View sequel: " + to }).click();
+  const close = name => panel(name).getByRole("button", { name: "Close catalog details", exact: true }).click();
+
+  await search.fill("Fire Force");
+  await open("Fire Force");
+  await expect(panel("Fire Force").getByText(/2019 · 24 episodes/)).toBeVisible();
+  await sequel("Fire Force", "Fire Force Season 2");
+  await expect(panel("Fire Force Season 2").getByText(/2020 · 24 episodes/)).toBeVisible();
+  await sequel("Fire Force Season 2", "Fire Force Season 3");
+  await expect(panel("Fire Force Season 3").getByText(/2025 · 25 episodes/)).toBeVisible();
+  await expect(panel("Fire Force Season 3").getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  await close("Fire Force Season 3");
+
+  const seasons = ["Dr. Stone: Stone Wars", "Dr. Stone: Ryusui", "Dr. Stone: New World", "Dr. Stone: Science Future", "Dr. Stone: Terraforming"];
+  await search.fill("Dr. Stone Season 2");
+  await open(seasons[0]);
+  await expect(panel(seasons[0]).getByText(/2021 · 11 episodes/)).toBeVisible();
+  await sequel(seasons[0], seasons[1]);
+  await expect(panel(seasons[1]).getByText(/SPECIAL.*2022 · 1 episodes/)).toBeVisible();
+  await sequel(seasons[1], seasons[2]);
+  await expect(panel(seasons[2]).getByText(/2023 · 22 episodes/)).toBeVisible();
+  await sequel(seasons[2], seasons[3]);
+  await expect(panel(seasons[3]).getByText(/2025 · 37 episodes/)).toBeVisible();
+  const date = panel(seasons[3]).getByRole("region", { name: "Confirmed episode dates", exact: true })
+    .getByRole("listitem").filter({ hasText: /^Episode 37 ·/ });
+  await expect(date.getByText("2026-06-25", { exact: true })).toBeVisible();
+  await expect(date.getByRole("link", { name: "Release source", exact: true })).toHaveAttribute("href", "https://dr-stone.jp/news/6340/");
+  await expect(panel(seasons[3]).getByRole("button", { name: /View sequel: Dr\. Stone: Terraforming.*ANNOUNCED/ })).toBeVisible();
+  await sequel(seasons[3], seasons[4]);
+  await expect(panel(seasons[4]).getByText(/Episode total unknown/)).toBeVisible();
+  await expect(panel(seasons[4]).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  await expect(panel(seasons[4]).getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveCount(0);
+  await close(seasons[4]);
   await search.fill("");
 }

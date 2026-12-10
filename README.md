@@ -188,7 +188,8 @@ records with up to 26 historical days), ten Studio Ghibli films, and the five
 Demon Slayer TV arcs and one theatrical alternative, and six
 [reviewed TV editions](docs/evidence/preview-tv-season-numbering/README.md)
 (three Classroom of the Elite seasons, 86 Eighty-Six, and two Kaiju No. 8
-seasons). It accepts a complete, exact previously installed or richer fresh
+seasons) plus nine [Fire Force and Dr. Stone editions](docs/evidence/preview-recent-franchises/README.md).
+It accepts a complete, exact previously installed or richer fresh
 pack without reimporting or rewriting it. A new Demon Slayer pack includes
 [reviewed genres](docs/evidence/preview-demon-slayer/README.md#reviewed-genres);
 existing copies are left intact. If any pack conflicts or is only

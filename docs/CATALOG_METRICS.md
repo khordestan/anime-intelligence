@@ -237,3 +237,12 @@ total records, 86 of 91 known episode totals, 24 published style editions,
 68 historical days, three plans and zero timed confirmations remain.
 The Mugen Train film and TV cut match the same genre but different format
 filters. Announced seasons and other unreviewed works do not inherit labels.
+
+The [Fire Force and Dr. Stone edition review](evidence/preview-recent-franchises/README.md)
+adds nine exact records, yielding **116 editions (114 real, two fictional)**.
+**94 of 99** real episode-format editions have known totals. Genre and
+reviewed style counts remain **52 of 114** and **24 of 114** respectively.
+The eight additional known totals include the one-part Ryusui special;
+Terraforming has no reviewed format, so it remains outside that denominator.
+Science Future's sourced finale adds one date: **69 historical day rows
+across 16 editions**, three recorded premiere plans and zero timed confirmations.
