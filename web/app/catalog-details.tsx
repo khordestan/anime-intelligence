@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiClient } from "../lib/api";
+import { reviewedEpisodeTotalCitation } from "../lib/reviewed-episode-total";
 import CatalogAnalysis from "./catalog-analysis";
 import CatalogContinuity from "./catalog-continuity";
 import CharacterCredits, { CreditList, type Credit } from "./catalog-credits";
@@ -19,7 +20,7 @@ type Details = {
   externalIds?: { provider: string; externalId: string }[];
   curatedFeatures?: ReviewedFeature[];
   curatedFeaturesTruncated?: boolean;
-  anime: { id: string; title: string; mediaType?: string; nativeTitle?: string; synopsis?: string; season?: string; releaseYear?: number; episodeCount?: number; episodeCountKnown: boolean };
+  anime: { id: string; title: string; status?: string; mediaType?: string; nativeTitle?: string; synopsis?: string; season?: string; releaseYear?: number; episodeCount?: number; episodeCountKnown: boolean };
   provider?: string; observedAt?: string; genres: string[]; tags: string[]; themes?: string[]; demographics?: string[]; studios: string[]; synonyms: string[];
   relations: { animeId: string; type: string; title?: string; mediaType?: string; status?: string }[];
   premierePlan?: PremierePlan;
@@ -53,6 +54,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
   }
   const categorized = new Set([...(details?.themes ?? []), ...(details?.demographics ?? [])].map(value => value.toLowerCase()));
   const otherTags = details?.tags.filter(value => !categorized.has(value.toLowerCase())) ?? [];
+  const countCitation = details && reviewedEpisodeTotalCitation(details, requestedId);
   const regionLabel = details
     ? "Catalog details " + details.anime.title
     : requestedId === id ? "Catalog details " + title : "Linked catalog details for " + title;
@@ -81,6 +83,11 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
               ? ` · ${details.anime.episodeCount ?? 0} episodes`
               : details.anime.mediaType === "MOVIE" ? " · No episode total is recorded for this film." : " · Episode total unknown"}
           </p>
+          {countCitation && <p className="text-xs text-slate-400">
+            <a href={countCitation.href} target="_blank" rel="noopener noreferrer" className="underline">
+              Episode total source: {countCitation.label}
+            </a>
+          </p>}
           {details.seasonNumber !== undefined && (
             <p className="text-xs text-slate-300">
               Season {details.seasonNumber}{details.partNumber !== undefined && " · Part " + details.partNumber}

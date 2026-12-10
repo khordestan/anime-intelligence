@@ -274,3 +274,20 @@ two fictional)**, **101 of 108** real episode-format editions with a known
 total, **52 of 124** with a genre and **24 of 124** with a reviewed style.
 The four plans, 69 historic days across 16 editions and zero timed
 confirmations are unchanged.
+
+### Follow a reviewed episode total to its publisher
+
+Catalog details link nine finished television editions from the
+[Jujutsu Kaisen](evidence/preview-jujutsu-kaisen/README.md),
+[Dandadan](evidence/preview-dandadan/README.md), and
+[alternate-adaptation](evidence/preview-alternate-adaptations/README.md)
+reviews to their count evidence. This is a fixed list of public links: the
+requested stable preview ID, exact work and season, year, format, finished
+status, known count, and expected catalog mapping must all match. The two
+starter titles require their reviewed mapping and no different primary source.
+
+A redirect, different edition, unknown total, or separately selected count,
+format, or year does not inherit the link. The standard provider and field
+attribution remains separate. These citations do not expose source policy
+URLs, add network activity when shown, or document where to watch. Publisher
+pages may contain spoilers. No coverage numbers or source permissions change.

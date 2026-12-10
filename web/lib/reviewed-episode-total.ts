@@ -1,0 +1,99 @@
+type DetailsForEpisodeTotal = {
+  anime: {
+    id: string;
+    title: string;
+    status?: string;
+    mediaType?: string;
+    releaseYear?: number;
+    episodeCount?: number;
+    episodeCountKnown: boolean;
+  };
+  provider?: string;
+  seasonNumber?: number;
+  partNumber?: number;
+  externalIds?: ReadonlyArray<{ provider: string; externalId: string }>;
+  fieldSources?: ReadonlyArray<{ field: string; mode: string; provider: string }>;
+};
+
+type Citation = Readonly<{ label: string; href: string }>;
+
+type Review = Citation & {
+  title: string;
+  year: number;
+  total: number;
+  season?: number;
+  provider: string;
+  key: string;
+  // A starter title can have a reviewed relation mapping without primary
+  // imported metadata. Do not treat the mapping as that primary source.
+  starter?: true;
+};
+
+const jujutsu = "offline-preview-reviewed-jujutsu-kaisen";
+const dandadan = "offline-preview-reviewed-dandadan";
+const adaptations = "offline-preview-reviewed-alternate-adaptations";
+
+// Fixed links from the bounded reviews in docs/evidence. The exact stable
+// preview UUID, provider mapping and visible fact must agree. These are count
+// citations only, not a provider policy, streaming location or schedule.
+const reviewed = new Map<string, Review>([
+  ["ccf5bfd6-708e-8527-92a2-8137c4346cc2", {
+    title: "Jujutsu Kaisen", year: 2020, total: 24, season: 1, provider: jujutsu, key: "season-1",
+    label: "Official Jujutsu Kaisen Season 1 archive", href: "https://jujutsukaisen.jp/episodes/index_1st.php",
+  }],
+  ["9fdc1a8d-bd1a-8e2e-bcad-fe6811810a27", {
+    title: "Jujutsu Kaisen Season 2", year: 2023, total: 23, season: 2, provider: jujutsu, key: "season-2",
+    label: "Official Jujutsu Kaisen Season 2 archive", href: "https://jujutsukaisen.jp/episodes/index_2nd.php",
+  }],
+  ["2fdc68ab-4f6e-8c6c-9a5b-bef94aba16db", {
+    title: "Jujutsu Kaisen Season 3", year: 2026, total: 12, season: 3, provider: jujutsu, key: "season-3",
+    label: "Official Jujutsu Kaisen Season 3 finale notice", href: "https://jujutsukaisen.jp/news/20260319_04.php",
+  }],
+  ["256a4077-ba6f-8b19-a7be-919faa5ee158", {
+    title: "Dandadan", year: 2024, total: 12, season: 1, provider: dandadan, key: "season-1",
+    label: "Aniplex’s Dandadan Season 1 listing", href: "https://www.aniplex.co.jp/dandadan/1st.html",
+  }],
+  ["2d11989b-690f-8a78-bf94-aa3bec484b79", {
+    title: "Dandadan Season 2", year: 2025, total: 12, season: 2, provider: dandadan, key: "season-2",
+    label: "Aniplex’s Dandadan Season 2 listing", href: "https://www.aniplex.co.jp/dandadan/2nd.html",
+  }],
+  ["00561cb5-5698-8d91-8d73-171318dd5faf", {
+    title: "Hunter × Hunter (1999)", year: 1999, total: 62, provider: adaptations, key: "hunter-1999",
+    label: "Nippon Animation’s original TV record", href: "https://www.nippon-animation.co.jp/work/1803/",
+  }],
+  ["10000000-0000-4000-8000-000000000005", {
+    title: "Hunter x Hunter (2011)", year: 2011, total: 148, provider: adaptations, key: "hunter-2011", starter: true,
+    label: "Nippon TV’s 2011 program record", href: "https://www.ntv.co.jp/english/pc/2011/08/hunter-x-hunter.html",
+  }],
+  ["cfb83c0b-8493-87fc-8e58-5a2804c1acac", {
+    title: "Fullmetal Alchemist (2003)", year: 2003, total: 51, provider: adaptations, key: "fullmetal-2003",
+    label: "Aniplex’s original Fullmetal Alchemist TV listing", href: "https://online.aniplex.co.jp/itemTqLEXigu.html",
+  }],
+  ["10000000-0000-4000-8000-000000000004", {
+    title: "Fullmetal Alchemist: Brotherhood", year: 2009, total: 64, provider: adaptations, key: "fullmetal-2009", starter: true,
+    label: "Aniplex’s Fullmetal Alchemist: Brotherhood finale listing", href: "https://www.aniplex.co.jp/lineup/hagarenfa/products/detail/?id=2238",
+  }],
+]);
+
+export function reviewedEpisodeTotalCitation(details: DetailsForEpisodeTotal, requestedId: string): Citation | undefined {
+  const { anime } = details;
+  const id = anime.id.toLowerCase();
+  const review = reviewed.get(id);
+  if (!review || id !== requestedId.toLowerCase() || anime.title !== review.title ||
+    anime.mediaType !== "TV" || anime.status !== "FINISHED" || anime.releaseYear !== review.year ||
+    !anime.episodeCountKnown || anime.episodeCount !== review.total ||
+    details.seasonNumber !== review.season || details.partNumber !== undefined) return;
+
+  const primary = review.starter ? undefined : review.provider;
+  if (details.provider !== primary) return;
+  const mappings = details.externalIds?.filter(identity => identity.provider === review.provider);
+  if (mappings?.length !== 1 || mappings[0].externalId !== review.key) return;
+
+  // A separately selected count (even the same number) or a changed format
+  // or year has different provenance. Leave the existing field label intact.
+  for (const source of details.fieldSources ?? []) {
+    if ((source.field === "episodeCount" || source.field === "mediaType" || source.field === "releaseYear") &&
+      (source.mode !== "BASE" || source.provider !== (primary ?? ""))) return;
+  }
+  return { label: review.label, href: review.href };
+}
