@@ -378,14 +378,9 @@ export default function Home() {
     });
   }, [library, filter, libraryQuery, libraryRating, librarySort, libraryProgress]);
   const matchingCatalog = useMemo(
-    () =>
-      (searchedCatalog ?? (hasCatalogFilters || browseCatalog ? [] : catalog))
-        .filter(
-          (x) =>
-            (searchedCatalog !== null || x.title.toLowerCase().includes(query.toLowerCase())) &&
-            !library.some((e) => e.animeId === x.id),
-        ),
-    [catalog, searchedCatalog, library, query, hasCatalogFilters, browseCatalog],
+    () => searchedCatalog ?? (hasCatalogFilters || browseCatalog ? [] :
+      catalog.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase()))),
+    [catalog, searchedCatalog, query, hasCatalogFilters, browseCatalog],
   );
   const results = matchingCatalog.slice(0, catalogResultLimit);
   async function add(a: Anime) {
@@ -717,8 +712,8 @@ export default function Home() {
         />
         <Stat label="Episodes watched" value={episodes} />
       </section>
-      <section className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
-        <h2 className="font-semibold">Add anime</h2>
+      <section aria-labelledby="catalog-heading" className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
+        <h2 id="catalog-heading" className="font-semibold">Catalog</h2>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -731,7 +726,7 @@ export default function Home() {
         <CatalogFilters key={"catalog-filters:"+(session?.user.id??"public")} client={client} values={catalogFilters} onApply={values => { catalogSearchRevision.current++; setSearchedCatalog(null); setCatalogFilters({ ...values }); }} />
         {showCatalogResults && catalogSearchBusy && <p role="status" className="mt-3 text-sm text-slate-400">Searching catalog…</p>}
         {catalogSearchError && <p role="alert" className="mt-3 text-sm text-rose-200">{catalogSearchError} <button onClick={() => retryPage.current!==null?void catalogPageRequest(retryPage.current):setCatalogFilters(current => ({ ...current }))} className="underline">Retry catalog search</button></p>}
-        {showCatalogResults && searchedCatalog !== null && !catalogSearchBusy && results.length === 0 && <p className="mt-3 text-sm text-slate-400">No matching anime outside your library.</p>}
+        {showCatalogResults && searchedCatalog !== null && !catalogSearchBusy && results.length === 0 && <p className="mt-3 text-sm text-slate-400">No matching anime.</p>}
         {showCatalogResults && (
           <div className="mt-3 space-y-2">
             {results.map((a) => (
@@ -744,13 +739,17 @@ export default function Home() {
                   {a.title}{" "}
                   <small className="text-slate-500">{a.releaseYear}</small>
                 </span>
-                <button
-                  disabled={!canEdit || busy}
-                  onClick={() => void add(a)}
-                  className="rounded-lg bg-violet-400/20 px-3 py-2 text-sm text-violet-200"
-                >
-                  Add
-                </button>
+                {canEdit && trackedEntries.has(a.id) ? (
+                  <span className="rounded-lg bg-white/10 px-3 py-2 text-sm text-slate-200">In My Library</span>
+                ) : (
+                  <button
+                    disabled={!canEdit || busy || loading}
+                    onClick={() => void add(a)}
+                    className="rounded-lg bg-violet-400/20 px-3 py-2 text-sm text-violet-200 disabled:opacity-50"
+                  >
+                    Add
+                  </button>
+                )}
                 </div>
                 <CatalogDetails key={`search-catalog:${session?.user.id ?? "public"}:${a.id}`} client={client} id={a.id} title={a.title} onError={handleError} assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified} />
               </div>
