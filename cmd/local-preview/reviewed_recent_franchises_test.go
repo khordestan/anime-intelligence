@@ -56,6 +56,12 @@ func TestFreshPreviewReviewedRecentFranchises(t *testing.T) {
 		query, provider string
 		editions        []edition
 	}{
+		{"Jujutsu+Kaisen&mediaType=TV", "offline-preview-reviewed-jujutsu-kaisen", []edition{
+			{"Jujutsu Kaisen", "TV", "FINISHED", 2020, 24, 1},
+			{"Jujutsu Kaisen Season 2", "TV", "FINISHED", 2023, 23, 2},
+			{"Jujutsu Kaisen Season 3", "TV", "FINISHED", 2026, 12, 3},
+			{"Jujutsu Kaisen Season 4", "TV", "ANNOUNCED", 0, 0, 4},
+		}},
 		{"Fire+Force", "offline-preview-reviewed-fire-force", []edition{
 			{"Fire Force", "TV", "FINISHED", 2019, 24, 1},
 			{"Fire Force Season 2", "TV", "FINISHED", 2020, 24, 2},
@@ -125,6 +131,22 @@ func TestFreshPreviewReviewedRecentFranchises(t *testing.T) {
 			t.Fatalf("exact search %s did not isolate %s", search.query, search.title)
 		}
 	}
+	var movies struct{ Items []store.Anime }
+	get("?q=Jujutsu+Kaisen&mediaType=MOVIE", &movies)
+	if len(movies.Items) != 1 || movies.Items[0].Title != "Jujutsu Kaisen 0" {
+		t.Fatal("the movie filter did not isolate Jujutsu Kaisen 0")
+	}
+	var film, first store.CatalogDetails
+	get("/"+movies.Items[0].ID+"/details", &film)
+	get("/"+previewTitleID("offline-preview-reviewed-jujutsu-kaisen", "season-1").String()+"/details", &first)
+	if film.Provider != "offline-preview-reviewed-jujutsu-kaisen" || film.Anime.MediaType != "MOVIE" ||
+		film.Anime.ReleaseYear != 2021 || film.Anime.EpisodeCountKnown || film.SeasonNumber != 0 ||
+		film.PremierePlan != nil || len(film.Episodes)+len(film.ConfirmedEpisodeDates) != 0 ||
+		!slices.ContainsFunc(first.Relations, func(r store.CatalogRelation) bool {
+			return r.AnimeID == film.Anime.ID && r.Type == "SIDE_STORY" && r.MediaType == "MOVIE"
+		}) {
+		t.Fatal("the original film acquired TV numbering, timing, or the wrong relation")
+	}
 	var sideEffects int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule)
 		+ (SELECT count(*) FROM domain_events) + (SELECT count(*) FROM notifications)
@@ -135,5 +157,5 @@ func TestFreshPreviewReviewedRecentFranchises(t *testing.T) {
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); err != nil || added != 0 {
 		t.Fatalf("refresh rewrote the full fresh packs: %d %v", added, err)
 	}
-	t.Log("reviewed franchises: Fire Force 24/24/25; Dr. Stone 24/11/1/22/37 plus undated Terraforming; zero external work")
+	t.Log("reviewed franchises: Fire Force 24/24/25; Dr. Stone 24/11/1/22/37 plus undated Terraforming; Jujutsu Kaisen 24/23/12, separate undated Season 4 and film; zero external work")
 }
