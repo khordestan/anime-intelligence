@@ -5,6 +5,19 @@ import (
 	"time"
 )
 
+func TestYearOnlyPlanRetainsYearWithoutInventingADate(t *testing.T) {
+	plan := &Plan{Period: "2027", Reference: "https://publisher.example.com/announcement"}
+	if !plan.ValidFor("ANNOUNCED", 2027) || !plan.ValidFor("ANNOUNCED", 0) ||
+		plan.ValidFor("ANNOUNCED", 2028) || plan.ValidFor("FINISHED", 2027) {
+		t.Fatal("year precision must remain tied to the exact announced edition")
+	}
+	at := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 23, 59, 0, 0, time.UTC) }
+	if !plan.NotPassed(at(2026, time.December, 31)) || !plan.NotPassed(at(2027, time.December, 31)) ||
+		plan.NotPassed(at(2028, time.January, 1)) || plan.Period != "2027" {
+		t.Fatal("year-only plan was lost or compared at a fabricated day or month")
+	}
+}
+
 func TestPublishedPlanKeepsItsCivilPrecisionAndScope(t *testing.T) {
 	const source = "https://publisher.example.com/announcement"
 	for _, period := range []string{"2027-10", "2027-10-10", "2028-02-29"} {
@@ -13,7 +26,7 @@ func TestPublishedPlanKeepsItsCivilPrecisionAndScope(t *testing.T) {
 			t.Fatalf("invalid scope for %s", period)
 		}
 	}
-	for _, period := range []string{"2027", "2027-2", "2027-02-29", "2027-10-10T00:00:00Z", "2027-10-10Z", "1890-01", "2027-13"} {
+	for _, period := range []string{"27", "20270", "1890", "2027 ", "2027-2", "2027-02-29", "2027-10-10T00:00:00Z", "2027-10-10Z", "1890-01", "2027-13"} {
 		if (&Plan{Period: period, Reference: source}).ValidFor("ANNOUNCED", 0) {
 			t.Fatalf("accepted noncanonical plan period %s", period)
 		}

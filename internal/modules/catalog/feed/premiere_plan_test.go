@@ -13,6 +13,13 @@ func TestPremierePlanRequiresAnAnnouncedTitleAndCleanCitation(t *testing.T) {
 	if err != nil || out.Titles[0].PremierePlan == nil || out.Titles[0].PremierePlan.Period != "2027-10" {
 		t.Fatalf("valid month precision was rejected: %v", err)
 	}
+	yearInput := strings.Replace(input, "2027-10", "2027", 1)
+	yearPlan, err := Decode(strings.NewReader(yearInput), now)
+	if err != nil || len(yearPlan.Titles) != 1 || yearPlan.Titles[0].PremierePlan == nil ||
+		yearPlan.Titles[0].PremierePlan.Period != "2027" {
+		t.Fatalf("valid year precision was rejected or padded: %v", err)
+	}
+
 	for old, replacement := range map[string]string{
 		"ANNOUNCED":        "RELEASING",
 		"2027-10":          "2028-10",

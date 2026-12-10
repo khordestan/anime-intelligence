@@ -2054,7 +2054,7 @@ components:
       type: object
       required: [period, reference]
       properties:
-        period: { type: string, pattern: '^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$', description: 'A published civil month or day, at the exact announced precision. Never a release timestamp.' }
+        period: { type: string, pattern: '^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$', description: 'A published civil year, month, or day, at the exact announced precision. Never a release timestamp.' }
         reference: { type: string, format: uri, description: Public HTTPS announcement citation. }
     CatalogAnalysisFact:
       type: object

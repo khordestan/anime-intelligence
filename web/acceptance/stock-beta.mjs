@@ -49,6 +49,8 @@ try {
         await verifyGenreEditionFiltering(page);
         phase = "reviewed Fire Force and Dr. Stone";
         await verifyRecentFranchises(page);
+        phase = "year-only Dandadan plan";
+        await verifyDandadanYearOnlyPlan(page);
       }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
@@ -366,5 +368,41 @@ async function verifyRecentFranchises(page) {
   await expect(panel(seasons[4]).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
   await expect(panel(seasons[4]).getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveCount(0);
   await close(seasons[4]);
+  await search.fill("");
+}
+
+async function verifyDandadanYearOnlyPlan(page) {
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const search = catalog.getByPlaceholder("Search starter catalog…");
+  const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
+  const sequel = (from, to) => panel(from).getByRole("button", { name: "View sequel: " + to }).click();
+  const first = "Dandadan";
+  const second = "Dandadan Season 2";
+  const third = "Dandadan Season 3";
+  await search.fill(first);
+  await catalog.getByRole("button", { name: "View catalog details " + first, exact: true }).click();
+  await expect(panel(first).getByText(/2024 · 12 episodes/)).toBeVisible();
+  await sequel(first, second);
+  await expect(panel(second).getByText(/2025 · 12 episodes/)).toBeVisible();
+  await sequel(second, third);
+  const details = panel(third);
+  const verifyPlan = async container => {
+    const source = container.getByRole("link", { name: "Premiere announcement source", exact: true });
+    await expect(source).toHaveAttribute("href", "https://anime-dandadan.com/news/2673/");
+    await expect(container.getByText("2027", { exact: true })).toBeVisible();
+    await expect(container.getByText(/Year only · Unconfirmed, not an episode schedule/)).toBeVisible();
+    await expect(container.locator("time[datetime^='2027']")).toHaveCount(0);
+  };
+  await verifyPlan(details);
+  await expect(details.getByText(/Episode total unknown/)).toBeVisible();
+  await expect(details.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  await details.getByText("Ask about catalog facts", { exact: true }).click();
+  await details.getByLabel("Question about this title", { exact: true }).fill("فصل سوم داندادان کی پخش می‌شه؟");
+  await details.getByRole("button", { name: "Show evidence", exact: true }).click();
+  const evidence = details.getByRole("region", { name: "Catalog evidence", exact: true });
+  await expect(evidence.getByText("Upcoming schedule (unconfirmed)", { exact: true })).toBeVisible();
+  if (new Date().getUTCFullYear() <= 2027) await verifyPlan(evidence);
+  else await expect(evidence.getByText("Unknown", { exact: true })).toBeVisible();
+  await details.getByRole("button", { name: "Close catalog details", exact: true }).click();
   await search.fill("");
 }
