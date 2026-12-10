@@ -62,13 +62,9 @@ func TestPreviewRejectsInvalidPortsBeforeStarting(t *testing.T) {
 func TestLocalPreviewCanRetrySameRehearsalPathAfterDashboardPreparationFails(t *testing.T) {
 	t.Chdir(filepath.Join("..", ".."))
 	tools := t.TempDir()
-	for _, name := range []string{"postgres", "initdb", "npm", "node"} {
-		// A deliberately failed dependency install; no real PostgreSQL or npm
-		// operation is needed to exercise run's first-start staging order.
-		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\nexit 42\n"), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
+	// Deliberately fail dependency installation after successful version probes.
+	stubPreviewVersions(t, tools, "v22.15.0")
+	stubPreviewTool(t, tools, "npm", "exit 42")
 	t.Setenv("PATH", tools)
 	apiPort, dashboardPort := unusedPreviewPorts(t)
 	statePath := filepath.Join(t.TempDir(), "preview")
