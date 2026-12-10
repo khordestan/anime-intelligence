@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/khordestan/anime-intelligence/internal/platform/catalogsync"
 	"github.com/khordestan/anime-intelligence/internal/platform/postgres"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
@@ -375,10 +377,6 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 		t.Fatal("stock restart or rejected cross-owner read changed the original notification")
 	}
 
-	if os.Getenv("STOCK_BETA_BROWSER") == "1" {
-		checkStockBetaDashboard(ctx, t, root, apiAddr, owners)
-	}
-
 	var events, inApp, outbound int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM domain_events),
 	    (SELECT count(*) FROM notifications),
@@ -386,14 +384,130 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 	    + (SELECT count(*) FROM catalog_fetch_jobs)`).Scan(&events, &inApp, &outbound); err != nil || events != 1 || inApp != 1 || outbound != 0 {
 		t.Fatal("fictional rehearsal must produce exactly one event and one in-app notice, with zero outbound jobs")
 	}
+	var stopCorrected func()
+	defer func() {
+		if stopCorrected != nil {
+			stopCorrected()
+		}
+	}()
+	correct := func() time.Time {
+		// Read status belongs to the original owner's existing history row.
+		call("PATCH", "/notifications/"+retained[0].ID+"/read", owners[0].Token, nil, 204, nil)
+		read := notices(owners[0])
+		if len(read) != 1 || read[0].ReadAt == nil || read[0].Retracted {
+			t.Fatal("the already-read original must still exist before review")
+		}
+
+		revised := now.Add(-time.Minute)
+		corrected := previewRelease(revised, true)
+		corrected.ObservedAt = time.Now().UTC().Truncate(time.Microsecond)
+		imported, err := catalogsync.Import(ctx, admin, corrected, corrected.ObservedAt)
+		if err != nil || imported.ScheduleRevisions != 1 || imported.ReleaseEvents != 0 {
+			t.Fatalf("the revised fixture must add one revision, not another release: %+v %v", imported, err)
+		}
+		recordStockReleaseRetraction(ctx, t, admin, randomKey(), sample2, now, revised)
+		if _, err := catalogsync.Import(ctx, admin, corrected, corrected.ObservedAt); !errors.Is(err, catalogsync.ErrStale) {
+			t.Fatal("the same reviewed correction observation was not rejected as stale")
+		}
+		corrected.ObservedAt = time.Now().UTC().Truncate(time.Microsecond)
+		imported, err = catalogsync.Import(ctx, admin, corrected, corrected.ObservedAt)
+		if err != nil || imported.ReleaseEvents != 0 {
+			t.Fatal("a fresh observation of the corrected release created another event")
+		}
+
+		stopThird()
+		client.CloseIdleConnections()
+		stopCorrected = start()
+		after := notices(owners[0])
+		if len(after) != 1 || after[0].ID != read[0].ID || !after[0].Retracted ||
+			after[0].ReadAt == nil || !after[0].ReadAt.Equal(*read[0].ReadAt) ||
+			after[0].Body != read[0].Body || after[0].AnimeID != sample2 ||
+			after[0].Provider != demoProvider || after[0].RevisedReleaseAt == nil ||
+			!after[0].RevisedReleaseAt.Equal(revised) {
+			t.Fatal("after restart, the reviewed correction did not preserve the exact owner's history")
+		}
+		if len(notices(owners[1])) != 0 {
+			t.Fatal("the season-only owner received someone else's corrected history")
+		}
+		call("PATCH", "/notifications/"+after[0].ID+"/read", owners[1].Token, nil, 404, nil)
+		if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM domain_events WHERE event_type='EPISODE_RELEASED'),
+		    (SELECT count(*) FROM domain_events WHERE event_type='EPISODE_RELEASE_RETRACTED'),
+		    (SELECT count(*) FROM notifications), (SELECT count(*) FROM release_email_jobs)
+		    + (SELECT count(*) FROM release_push_subscriptions) + (SELECT count(*) FROM catalog_fetch_jobs)`).
+			Scan(&events, &unexpected, &inApp, &outbound); err != nil || events != 1 || unexpected != 1 || inApp != 1 || outbound != 0 {
+			t.Fatal("review must leave one original event, one retraction and one in-app history row, without outbound jobs")
+		}
+		t.Log("stock API: reviewed correction preserves the private read history and emits no new notice")
+		return revised
+	}
+	if os.Getenv("STOCK_BETA_BROWSER") == "1" {
+		checkStockBetaDashboard(ctx, t, root, apiAddr, owners, correct)
+	} else {
+		correct()
+	}
 	if len(mail.Messages()) != len(owners) {
 		t.Fatal("rehearsal delivered mail other than the two synthetic identity proofs")
 	}
 }
 
+// Use the deployable reviewer role, not the database owner, for candidate
+// discovery and the digest-bound review on the disposable database.
+func recordStockReleaseRetraction(ctx context.Context, t *testing.T, admin *pgx.Conn, password, animeID string, published, revised time.Time) {
+	t.Helper()
+	grants, err := os.ReadFile(filepath.Join("deployments", "catalog-merge-reviewer-role.sql"))
+	if err != nil {
+		t.Fatal("could not load reviewer grants")
+	}
+	if _, err := admin.Exec(ctx, string(grants)); err != nil {
+		t.Fatal("could not provision the restricted release reviewer")
+	}
+	if _, err := admin.Exec(ctx, "ALTER ROLE anime_catalog_merge_reviewer PASSWORD '"+password+"'"); err != nil {
+		t.Fatal("could not set the disposable reviewer password")
+	}
+	config := admin.Config().Copy()
+	config.User, config.Password = "anime_catalog_merge_reviewer", password
+	reviewer, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		t.Fatal("could not connect with the disposable reviewer role")
+	}
+	defer reviewer.Close(context.Background())
+	var eventID, revisionID, provider, track string
+	var first, second time.Time
+	var number int
+	var pending bool
+	if err := reviewer.QueryRow(ctx, `SELECT event_id::text,revision_id::text,provider,
+		episode_number,release_track,published_at,revised_release_at,pending_delivery
+		FROM public.list_episode_release_retraction_candidates($1,NULL)`, animeID).
+		Scan(&eventID, &revisionID, &provider, &number, &track, &first, &second, &pending); err != nil ||
+		provider != demoProvider || number != 1 || track != "SUB" || !first.Equal(published) || !second.Equal(revised) || pending {
+		t.Fatalf("restricted review did not return the exact contradictory synthetic episode: %v", err)
+	}
+	const reference = "https://example.test/stock-rehearsal/review"
+	review := func(expected string, apply bool) (string, *string, error) {
+		var digest string
+		var id *string
+		err := reviewer.QueryRow(ctx, `SELECT review_digest,retraction_id::text
+			FROM public.review_episode_release_retraction($1,$2,$3,$4,$5)`,
+			eventID, revisionID, reference, expected, apply).Scan(&digest, &id)
+		return digest, id, err
+	}
+	digest, id, err := review("", false)
+	if err != nil || len(digest) != 64 || id != nil {
+		t.Fatalf("restricted review preview did not return an unapplied digest: %v", err)
+	}
+	_, id, err = review(digest, true)
+	if err != nil || id == nil {
+		t.Fatalf("restricted digest-bound correction could not be recorded: %v", err)
+	}
+	_, duplicate, err := review(digest, true)
+	if err != nil || duplicate == nil || *duplicate != *id {
+		t.Fatal("review replay did not return the prior correction")
+	}
+}
+
 // The dashboard is built from staged inputs in a private temporary directory;
 // it cannot pick up a .env file or the signed-in state of another browser.
-func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr string, owners []stockBetaOwner) {
+func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr string, owners []stockBetaOwner, correct func() time.Time) {
 	t.Helper()
 	loopback, err := net.Listen("tcp4", "127.0.0.1:3000")
 	if err != nil {
@@ -422,49 +536,56 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	if err := waitHTTP(ctx, "http://127.0.0.1:3000/", done); err != nil {
 		t.Fatal("the stock dashboard did not reach loopback readiness")
 	}
-	type browserOwner struct {
-		Email, Password                string
-		Episodes, Rating, SeasonRating int
-		ExpectsRelease                 bool
-	}
-	input := struct {
-		APIAddress string
-		Owners     []browserOwner
-	}{APIAddress: apiAddr}
-	for i, o := range owners {
-		input.Owners = append(input.Owners, browserOwner{
-			Email: o.Email, Password: o.Password, Episodes: len(o.Numbers),
-			Rating: o.Rating, SeasonRating: o.SeasonRating, ExpectsRelease: i == 0,
-		})
-	}
-	data, err := json.Marshal(input)
-	if err != nil {
-		t.Fatal("could not prepare isolated dashboard fixture")
-	}
-	node := exec.CommandContext(ctx, "node", filepath.Join("web", "acceptance", "stock-beta.mjs"))
-	node.Env = cleanEnv(root, apiAddr)
-	// Give Playwright only explicitly selected browser paths. The executable
-	// uses a clean temporary profile; no user Chrome state is accessible.
-	for _, key := range []string{"PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"} {
-		if value := os.Getenv(key); value != "" {
-			node.Env = append(node.Env, key+"="+value)
+	run := func(revised string) {
+		type browserOwner struct {
+			Email, Password                string
+			Episodes, Rating, SeasonRating int
+			ExpectsRelease                 bool
+		}
+		input := struct {
+			APIAddress       string
+			Owners           []browserOwner
+			RevisedReleaseAt string
+		}{APIAddress: apiAddr, RevisedReleaseAt: revised}
+		for i, o := range owners {
+			input.Owners = append(input.Owners, browserOwner{
+				Email: o.Email, Password: o.Password, Episodes: len(o.Numbers),
+				Rating: o.Rating, SeasonRating: o.SeasonRating, ExpectsRelease: i == 0,
+			})
+		}
+		data, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal("could not prepare isolated dashboard fixture")
+		}
+		node := exec.CommandContext(ctx, "node", filepath.Join("web", "acceptance", "stock-beta.mjs"))
+		node.Env = cleanEnv(root, apiAddr)
+		// Give Playwright only explicitly selected browser paths. The executable
+		// uses a clean temporary profile; no user Chrome state is accessible.
+		for _, key := range []string{"PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"} {
+			if value := os.Getenv(key); value != "" {
+				node.Env = append(node.Env, key+"="+value)
+			}
+		}
+		node.Stdin = bytes.NewReader(data)
+		// Assertion details, screenshots and browser credentials are not persisted.
+		output, err := node.Output()
+		report := strings.TrimSpace(string(output))
+		if err != nil {
+			switch report {
+			case "Stock beta browser failed: sign-in", "Stock beta browser failed: private library",
+				"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts",
+				"Stock beta browser failed: reviewed correction", "Stock beta browser failed: reviewed correction timestamp",
+				"Stock beta browser failed: reviewed correction read status":
+				t.Fatal(report)
+			default:
+				t.Fatal("isolated Chromium did not complete verification")
+			}
+		}
+		if report != "Stock beta browser verified" {
+			t.Fatal("isolated Chromium did not report completed checks")
 		}
 	}
-	node.Stdin = bytes.NewReader(data)
-	// Assertion details, screenshots and browser credentials are not persisted.
-	output, err := node.Output()
-	report := strings.TrimSpace(string(output))
-	if err != nil {
-		switch report {
-		case "Stock beta browser failed: sign-in", "Stock beta browser failed: private library",
-			"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts":
-			t.Fatal(report)
-		default:
-			t.Fatal("isolated Chromium did not complete verification")
-		}
-	}
-	if report != "Stock beta browser verified" {
-		t.Fatal("isolated Chromium did not report completed checks")
-	}
-	t.Log("stock dashboard: both owners' progress and ratings, attributed dates and isolated fictional alerts")
+	run("")
+	run(correct().Format(time.RFC3339Nano))
+	t.Log("stock dashboard: both owners' progress and ratings, attributed dates and isolated fictional alerts before and after reviewed correction")
 }
