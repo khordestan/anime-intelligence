@@ -58,7 +58,15 @@ Run the synthetic smoke fixture with `go run ./cmd/evaluate-catalog-selector < c
 
 A separate [13-question named-title probe](../cmd/evaluate-catalog-selector/testdata/publisher-release-intents.json), written before this selector change, covers requested future dates, recorded historical dates, title years and totals, and unsupported availability, count and spoiler questions. It uses no question logs. Correct topic matches increased from 8/13 to 13/13, and all four existing bundled replay fixtures returned the same reports. This targeted probe is not a representative accuracy estimate and invokes no model.
 
-The restricted PostgreSQL API regression uses the independently reviewed [Dorohedoro](evidence/preview-dorohedoro/README.md) and [classic TV](evidence/preview-tv/README.md) fixtures. English and Persian questions about the announced third season now ask for schedule evidence, not the catalog year; no date is returned without a schedule. An episode-only question about Season 2 episode 6 returns just the cited publisher day. A DUB-scoped question about episode 11 does not return the untracked calendar day or imply availability. The catalog total for original Naruto remains 220. The selected title and structured episode/track controls still define scope; merely naming a title, episode or track in question text does not retarget the request.
+The restricted PostgreSQL API regression uses the independently reviewed [Dorohedoro](evidence/preview-dorohedoro/README.md) and [classic TV](evidence/preview-tv/README.md) fixtures. English and Persian questions about the announced third season now ask for schedule evidence, not the catalog year; no date is returned without a schedule. An episode-only question about Season 2 episode 6 returns just the cited publisher day. A DUB-scoped question about episode 11 does not return the untracked calendar day or imply availability. The catalog total for original Naruto remains 220. The selected title and structured episode/track controls still define scope;
+the question never retargets the request. For release evidence, recognized
+English or Persian season numbers and common season ordinals can only
+withhold an answer: the selected edition must have that exact recorded season
+number. Ambiguous season lists and a missing recorded season number leave release
+evidence unknown. Open the correct season's catalog entry rather than changing
+only the question. This is a limited wording guard, not title recognition,
+part/cour inference, or a search. Direct-topic requests and questions without
+recognized season wording retain their existing scope.
 
 A separate [12-question track-count probe](../cmd/evaluate-catalog-selector/testdata/track-episode-totals.json)
 distinguishes a selected season's known catalog total from how many episodes
@@ -70,6 +78,31 @@ the selected episode and track controls still define scope. The small
 handwritten English/Persian probe improved from 3/12 to 12/12 exact topic
 matches, not a representative accuracy result. This does not change model
 selection, add availability data or contact a provider.
+
+### Verify actual bilingual evidence, not just selected topics
+
+The [frozen offline analyst judgments](evidence/private-beta-offline-cohort/analyst-judgments.json)
+check the anonymous HTTP response from a fresh restricted PostgreSQL preview:
+exact selected edition, supported count, primary day/month/style citations,
+correct abstention and no timed evidence. The cases include Kaiju broadcast
+days versus DUB and wrong season, Frieren schedule and wrong-season cases,
+and opposite progression evidence for Solo Leveling and Shangri-La Frontier.
+An unsupported track count must not display the season total; an unknown
+answer to a supported question must not silently swap episodes or seasons.
+
+```sh
+LOCAL_PREVIEW_INTEGRATION=1 go test -race -count=1 -v ./cmd/local-preview \
+  -run '^TestFreshPreviewPrivateBetaAnalystEvidence$'
+```
+
+At the review date, the frozen gate passed 11 of 16 cases against the base.
+Five answers wrongly substituted a selected season's evidence for conflicting
+or ambiguous season wording. The current gate checks 16 of 16, including
+eight unknowns for supported fields and one unmatched track-count question.
+The month-only plan is expected to leave upcoming evidence after its month
+passes. This is a targeted sample with synthetic questions and public review
+citations, not a representative score, a test of a live model, or a release
+source approval.
 
 ## Model-assisted field selection
 

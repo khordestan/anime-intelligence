@@ -234,7 +234,9 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	}
 	// Question wording can withhold an answer but never infer or override typed scope.
 	needsReleaseScope := false
+	var requestedReleaseSeason int32
 	if request.Question != nil {
+		requestedReleaseSeason = releaseQuestionSeason(*request.Question)
 		q := normalizeAnalysisQuestion(*request.Question, true)
 		needsReleaseScope = hasReleaseQuestionCue(q) && (releaseQuestionNeedsTrackSelection(q, scope.Track) ||
 			releaseQuestionNeedsEpisodeSelection(*request.Question, scope.EpisodeNumber))
@@ -246,8 +248,9 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	items := make([]catalogAnalysisTitle, 0, len(detailsList))
 	for _, details := range detailsList {
 		item := catalogAnalysisTitle{AnimeID: details.Anime.ID, Title: details.Anime.Title}
+		seasonConflict := requestedReleaseSeason != 0 && (requestedReleaseSeason < 0 || details.SeasonNumber != requestedReleaseSeason)
 		for _, field := range fields {
-			if needsReleaseScope && (field == "confirmedReleases" || field == "upcomingSchedule") {
+			if (needsReleaseScope || seasonConflict) && isReleaseEvidenceField(field) {
 				item.Evidence = append(item.Evidence, catalogAnalysisFact{Field: field, Values: []string{}})
 				continue
 			}
@@ -278,6 +281,10 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 		Comparisons    []catalogComparison     `json:"comparisons,omitempty"`
 		SharedEvidence []catalogSharedEvidence `json:"sharedEvidence,omitempty"`
 	}{Engine: engine, Model: model, TopicMatched: matched, Items: items, Comparisons: compareAnalysisFacts(items), SharedEvidence: sharedAnalysisEvidence(items)})
+}
+
+func isReleaseEvidenceField(field string) bool {
+	return field == "confirmedReleases" || field == "upcomingSchedule" || field == finalEpisodeDateField
 }
 
 // compareAnalysisFacts reports the first title's value minus the second's.

@@ -1,0 +1,115 @@
+package catalog
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/khordestan/anime-intelligence/internal/platform/store"
+)
+
+func TestReleaseQuestionSeason(t *testing.T) {
+	for _, tc := range []struct {
+		question string
+		want     int32
+	}{
+		{"When did episode 11 air?", 0},
+		{"When did Kaiju No. 8 air?", 0},
+		{"When does the next season premiere?", 0},
+		{"When did episode 6 of season 2 air?", 2},
+		{"When did episode 6 of season #2 air?", 2},
+		{"When did the second season premiere?", 2},
+		{"قسمت ۶ فصل دوم کی پخش شد؟", 2},
+		{"قسمت ۶ فصل ۲ کی پخش شد؟", 2},
+		{"قسمت ٦ فصل ٢ كي پخش شد؟", 2},
+		{"فصل یکم کی پخش شد؟", 1},
+		{"فصل اول و دوم کی پخش شدند؟", -1},
+		{"When did the first and second seasons air?", -1},
+		{"When did seasons 1–2 air?", -1},
+		{"When did seasons 1 or 2 air?", -1},
+		{"When did season 2.5 premiere?", -1},
+		{"When did season 1 and season 2 air?", -1},
+		{"When did season -1 air?", -1},
+		{"When did season 0 air?", -1},
+		{"When did season 2147483648 air?", -1},
+		{"When did season 2x premiere?", -1},
+		{"When did episode 1 air, not season 2?", -1},
+		{"قسمت ۱ کی پخش شد، نه فصل دوم؟", -1},
+		{"When did episode 1 air in the second season?", 2},
+	} {
+		if got := releaseQuestionSeason(tc.question); got != tc.want {
+			t.Errorf("%q: got %d, want %d", tc.question, got, tc.want)
+		}
+	}
+}
+
+type seasonAnalysisCatalog struct{ trackAnalysisCatalog }
+
+func (c seasonAnalysisCatalog) CatalogDetails(ctx context.Context, id string) (store.CatalogDetails, bool, error) {
+	out, found, err := c.trackAnalysisCatalog.CatalogDetails(ctx, id)
+	switch id {
+	case "10000000-0000-4000-8000-000000000001":
+		out.SeasonNumber = 1
+	case "10000000-0000-4000-8000-000000000002":
+		out.SeasonNumber = 2
+	}
+	return out, found, err
+}
+
+func TestAnalyzeSeasonGuardPerEdition(t *testing.T) {
+	handler := NewHandler(seasonAnalysisCatalog{})
+	for _, tc := range []struct {
+		name, question string
+		assisted       bool
+		want           []int
+	}{
+		{"unqualified", "When did episode 1 air?", false, []int{1, 1, 1}},
+		{"matching edition only", "When did episode 1 of the second season air?", false, []int{0, 1, 0}},
+		{"assisted projection", "When did episode 1 of season 2 air?", true, []int{0, 1, 0}},
+		{"negated", "When did episode 1 air, not season 2?", false, []int{0, 0, 0}},
+		{"direct evidence", "", false, []int{1, 1, 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for i, first := range []string{"10000000-0000-4000-8000-000000000001", "10000000-0000-4000-8000-000000000003"} {
+				// Requests accept at most two editions; exercise both a known
+				// mismatch and unknown season alongside the known match.
+				body := map[string]any{
+					"animeIds":     []string{first, "10000000-0000-4000-8000-000000000002"},
+					"releaseScope": map[string]int{"episodeNumber": 1},
+				}
+				if tc.question != "" {
+					body["question"] = tc.question
+				} else {
+					body["topics"] = []string{"confirmedReleases"}
+				}
+				raw, _ := json.Marshal(body)
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodPost, "/api/v1/analysis/catalog", bytes.NewReader(raw))
+				if tc.assisted {
+					handler.AnalyzeWithSelector(w, req, func(context.Context, string, []string) ([]string, string, error) {
+						return []string{"confirmedReleases"}, "synthetic-selector", nil
+					})
+				} else {
+					handler.Analyze(w, req)
+				}
+				var got struct{ Items []catalogAnalysisTitle }
+				if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Items) != 2 {
+					t.Fatalf("unexpected analysis response: %s", w.Body)
+				}
+				for j, item := range got.Items {
+					want := tc.want[1]
+					if j == 0 {
+						want = tc.want[i*2]
+					}
+					if len(item.Evidence) != 1 || item.Evidence[0].Field != "confirmedReleases" ||
+						len(item.Evidence[0].ConfirmedEpisodeDates) != want || (len(item.Evidence[0].EpisodeFacts) > 0) != (want > 0) {
+						t.Fatalf("edition %s has incorrect release scope: %+v", item.AnimeID, item.Evidence)
+					}
+				}
+			}
+		})
+	}
+}
