@@ -28,6 +28,7 @@ func Prometheus(status Status) (string, error) {
 		{"release_evidence_prediction_rows", "Latest episode and track records with a schedule but no timed confirmation.", int64(status.ReleaseEvidence.PredictionRows)},
 		{"release_evidence_primary_calendar_titles", "Selected primary observations with historical calendar-only episode evidence.", int64(status.ReleaseEvidence.PrimaryCalendarTitles)},
 		{"release_evidence_primary_calendar_dates", "Historical calendar-only episode dates in selected primary observations.", int64(status.ReleaseEvidence.PrimaryCalendarDates)},
+		{"release_evidence_primary_year_plans", "Selected primary observations with a recorded year-precision premiere plan.", int64(status.ReleaseEvidence.PrimaryYearPlans)},
 		{"release_evidence_primary_month_plans", "Selected primary observations with a recorded month-precision premiere plan.", int64(status.ReleaseEvidence.PrimaryMonthPlans)},
 		{"release_evidence_primary_day_plans", "Selected primary observations with a recorded day-precision premiere plan.", int64(status.ReleaseEvidence.PrimaryDayPlans)},
 		{"metadata_episode_totals", "Selected observations with a numeric episode total.", int64(status.Coverage.EpisodeTotals)},

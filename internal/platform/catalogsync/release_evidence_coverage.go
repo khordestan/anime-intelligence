@@ -12,6 +12,7 @@ type ReleaseEvidenceCoverage struct {
 	PredictionRows        int `json:"predictionRows"`
 	PrimaryCalendarTitles int `json:"primaryCalendarTitles"`
 	PrimaryCalendarDates  int `json:"primaryCalendarDates"`
+	PrimaryYearPlans      int `json:"primaryYearPlans"`
 	PrimaryMonthPlans     int `json:"primaryMonthPlans"`
 	PrimaryDayPlans       int `json:"primaryDayPlans"`
 }
@@ -20,8 +21,9 @@ func (c ReleaseEvidenceCoverage) valid(observedTitles, unconfirmedRows int) bool
 	return c.PredictionRows >= 0 && c.PredictionRows <= unconfirmedRows &&
 		c.PrimaryCalendarTitles >= 0 && c.PrimaryCalendarTitles <= observedTitles &&
 		c.PrimaryCalendarDates >= c.PrimaryCalendarTitles &&
-		c.PrimaryMonthPlans >= 0 && c.PrimaryMonthPlans <= observedTitles &&
-		c.PrimaryDayPlans >= 0 && c.PrimaryDayPlans <= observedTitles-c.PrimaryMonthPlans
+		c.PrimaryYearPlans >= 0 && c.PrimaryYearPlans <= observedTitles &&
+		c.PrimaryMonthPlans >= 0 && c.PrimaryMonthPlans <= observedTitles-c.PrimaryYearPlans &&
+		c.PrimaryDayPlans >= 0 && c.PrimaryDayPlans <= observedTitles-c.PrimaryYearPlans-c.PrimaryMonthPlans
 }
 
 func inspectReleaseEvidence(ctx context.Context, tx pgx.Tx, out *Status) error {
@@ -46,7 +48,7 @@ func inspectReleaseEvidence(ctx context.Context, tx pgx.Tx, out *Status) error {
 	           length(payload->'premierePlan'->>'period') AS precision
 	    FROM primary_facts
 	  ) SELECT count(*) FILTER (WHERE days>0), COALESCE(sum(days),0),
-	           count(*) FILTER (WHERE precision=7), count(*) FILTER (WHERE precision=10)
+	           count(*) FILTER (WHERE precision=4), count(*) FILTER (WHERE precision=7), count(*) FILTER (WHERE precision=10)
 	    FROM fields`).
-		Scan(&coverage.PrimaryCalendarTitles, &coverage.PrimaryCalendarDates, &coverage.PrimaryMonthPlans, &coverage.PrimaryDayPlans)
+		Scan(&coverage.PrimaryCalendarTitles, &coverage.PrimaryCalendarDates, &coverage.PrimaryYearPlans, &coverage.PrimaryMonthPlans, &coverage.PrimaryDayPlans)
 }

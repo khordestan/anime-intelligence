@@ -246,3 +246,13 @@ The eight additional known totals include the one-part Ryusui special;
 Terraforming has no reviewed format, so it remains outside that denominator.
 Science Future's sourced finale adds one date: **69 historical day rows
 across 16 editions**, three recorded premiere plans and zero timed confirmations.
+
+The [Dandadan review](evidence/preview-dandadan/README.md) adds two complete
+12-episode seasons and a third with only its published 2027 plan. The
+fresh preview now has **119 editions (117 real, two fictional)** and
+**96 of 102** real episode-format editions with known totals. Genre and
+reviewed style counts remain **52 of 117** and **24 of 117**. The four
+title-level plans now span year, month and day precision; 69 historical
+day rows across 16 editions and zero timed confirmations are unchanged.
+The operator's aggregate records year-only plans separately from month
+plans, day plans, predictions and timed confirmations.

@@ -8,7 +8,7 @@ import (
 )
 
 // Plan preserves exactly the precision announced by a publisher. Period is
-// either a calendar month (YYYY-MM) or a civil day (YYYY-MM-DD).
+// a calendar year (YYYY), a calendar month (YYYY-MM), or a civil day (YYYY-MM-DD).
 type Plan struct {
 	Period    string `json:"period"`
 	Reference string `json:"reference"`
@@ -18,10 +18,20 @@ func (p *Plan) calendarPeriod() (time.Time, string, bool) {
 	if p == nil {
 		return time.Time{}, "", false
 	}
-	const month = "2006-01"
-	layout := time.DateOnly
-	if len(p.Period) == len(month) {
+	const (
+		year  = "2006"
+		month = "2006-01"
+	)
+	var layout string
+	switch len(p.Period) {
+	case len(year):
+		layout = year
+	case len(month):
 		layout = month
+	case len(time.DateOnly):
+		layout = time.DateOnly
+	default:
+		return time.Time{}, "", false
 	}
 	value, err := time.Parse(layout, p.Period)
 	return value, layout, err == nil && value.Year() >= 1900 && value.Format(layout) == p.Period
@@ -34,8 +44,8 @@ func (p *Plan) ValidFor(status string, year int) bool {
 	return ok && status == "ANNOUNCED" && (year == 0 || value.Year() == year) && publicref.Valid(p.Reference)
 }
 
-// NotPassed compares civil-date labels at the evidence precision. A month
-// remains upcoming until it ends, without treating its first day as exact.
+// NotPassed compares civil-date labels at the evidence precision. A year or
+// month remains upcoming until it ends without inventing a day.
 func (p *Plan) NotPassed(asOf time.Time) bool {
 	_, layout, ok := p.calendarPeriod()
 	return ok && p.Period >= asOf.UTC().Format(layout)

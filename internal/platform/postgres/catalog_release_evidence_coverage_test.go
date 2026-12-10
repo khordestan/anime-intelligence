@@ -62,6 +62,8 @@ func TestCatalogReleaseEvidenceSeparatesCalendarPlansPredictionsAndConfirmations
 			PremierePlan: &premiere.Plan{Period: now.AddDate(0, 2, 0).Format("2006-01"), Reference: citation}},
 		{ExternalID: "day", Title: "Day plan fixture", MediaType: "TV", Status: "ANNOUNCED",
 			PremierePlan: &premiere.Plan{Period: day(14), Reference: citation}},
+		{ExternalID: "year", Title: "Year plan fixture", MediaType: "TV", Status: "ANNOUNCED",
+			PremierePlan: &premiere.Plan{Period: now.AddDate(2, 0, 0).Format("2006"), Reference: citation}},
 		{ExternalID: "timed", Title: "Timed fixture", MediaType: "TV", Status: "RELEASING",
 			Episodes: []feed.Episode{
 				{Number: 1, Track: "SUB", ReleasedAt: &released},
@@ -73,13 +75,13 @@ func TestCatalogReleaseEvidenceSeparatesCalendarPlansPredictionsAndConfirmations
 	}
 	s.ObservedAt = now.Add(time.Minute)
 	nextPlan := planned.Add(time.Minute)
-	s.Titles = []feed.Title{s.Titles[3]}
+	s.Titles = []feed.Title{s.Titles[4]}
 	s.Titles[0].Episodes = []feed.Episode{{Number: 2, Track: "SUB", ScheduledAt: &nextPlan}}
 	if _, err := catalogsync.Import(ctx, owner, s, s.ObservedAt); err != nil {
 		t.Fatalf("prediction revision failed: %v", err)
 	}
 	status, err := catalogsync.Inspect(ctx, reader, s.ObservedAt, time.Hour)
-	want := catalogsync.ReleaseEvidenceCoverage{PredictionRows: 1, PrimaryCalendarTitles: 1, PrimaryCalendarDates: 2, PrimaryMonthPlans: 1, PrimaryDayPlans: 1}
+	want := catalogsync.ReleaseEvidenceCoverage{PredictionRows: 1, PrimaryCalendarTitles: 1, PrimaryCalendarDates: 2, PrimaryYearPlans: 1, PrimaryMonthPlans: 1, PrimaryDayPlans: 1}
 	if err != nil || status.EpisodeSchedules != 2 || status.ConfirmedEpisodes != 1 || status.ReleaseEvidence != want {
 		t.Fatalf("incorrect independent release evidence counts: %+v %v", status, err)
 	}
@@ -90,6 +92,7 @@ func TestCatalogReleaseEvidenceSeparatesCalendarPlansPredictionsAndConfirmations
 	}
 	text, err := catalogsync.Prometheus(status)
 	if err != nil || !strings.Contains(text, "anime_catalog_release_evidence_primary_calendar_dates 2\n") ||
+		!strings.Contains(text, "anime_catalog_release_evidence_primary_year_plans 1\n") ||
 		!strings.Contains(text, "anime_catalog_confirmed_episodes 1\n") || strings.Contains(text, provider) ||
 		strings.Contains(text, citation) {
 		t.Fatal("Prometheus evidence renderer did not preserve the aggregate boundary")
