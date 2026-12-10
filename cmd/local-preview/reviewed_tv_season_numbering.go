@@ -43,17 +43,26 @@ func reviewedTVNumberingSnapshot(now time.Time) feed.Snapshot {
 	return s
 }
 
-// Only fresh previews receive the individually attributed terrestrial dates.
-// The existing retained numbering refresh deliberately remains metadata-only.
-func seedReviewedTVNumbering(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	s, err := withPreviewBetaGenres(reviewedTVNumberingSnapshot(now))
-	if err != nil {
-		return err
-	}
+func reviewedTVNumberingBroadcastSnapshot(now time.Time) feed.Snapshot {
+	s := reviewedTVNumberingSnapshot(now)
 	for i := range s.Titles {
 		if s.Titles[i].ExternalID == "kaiju-no-8-2025-tv" {
 			s.Titles[i].ConfirmedEpisodeDates = reviewedKaijuSecondSeasonDays()
 		}
+	}
+	return s
+}
+
+func reviewedTVNumberingFreshSnapshot(now time.Time) (feed.Snapshot, error) {
+	return withPreviewBetaGenres(reviewedTVNumberingBroadcastSnapshot(now))
+}
+
+// Only fresh previews receive the individually attributed terrestrial dates
+// and reviewed genres. A new retained numbering import remains metadata-only.
+func seedReviewedTVNumbering(ctx context.Context, admin *pgx.Conn, now time.Time) error {
+	s, err := reviewedTVNumberingFreshSnapshot(now)
+	if err != nil {
+		return err
 	}
 	err = pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		for _, title := range s.Titles {

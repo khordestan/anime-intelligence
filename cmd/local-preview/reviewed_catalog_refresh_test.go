@@ -92,6 +92,11 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if added, err := addPreviewFilms(ctx, admin, now); !added || err != nil {
 		t.Fatalf("old film install failed: %v", err)
 	}
+	// The catalog must recognize the earlier complete unlabelled Demon
+	// Slayer pack rather than replacing it with the newer genre review.
+	if err := seedNewPreviewSnapshot(ctx, admin, demonSlayerSnapshot(now), now, demonSlayerName, demonSlayerReview, 0); err != nil {
+		t.Fatal(err)
+	}
 	accounts := []string{previewEmail, secondEmail}
 	secrets := []string{state.keys.First, state.keys.Second}
 	owner := func(db *postgres.DB, i int) *postgres.Repository {
@@ -149,14 +154,15 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 0 || !errors.Is(err, errPreviewRefresh) {
 		t.Fatalf("late conflict did not refuse the full batch: %d %v", added, err)
 	}
-	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, demonSlayerProvider, reviewedTVNumberingProvider} {
+	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider} {
 		exist(p, 0)
 	}
 	exist(previewFilmProvider, 10)
+	exist(demonSlayerProvider, 6)
 	if _, err := admin.Exec(ctx, "DELETE FROM anime WHERE canonical_title=$1", conflict); err != nil {
 		t.Fatal(err)
 	}
-	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 17 || err != nil {
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 11 || err != nil {
 		t.Fatalf("refresh missing packs: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(2*time.Minute)); added != 0 || err != nil {
@@ -192,6 +198,9 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &d) != nil || d.Provider != tc.provider || d.Anime.MediaType != tc.format ||
 			d.Anime.EpisodeCount != tc.total || len(d.ConfirmedEpisodeDates) != tc.dates || len(d.Episodes) != 0 {
 			t.Fatalf("unexpected restricted catalog result: %s (%d)", tc.key, w.Code)
+		}
+		if tc.provider == demonSlayerProvider && len(d.Genres) > 0 {
+			t.Fatal("refresh rewrote an already installed earlier Demon Slayer observation")
 		}
 	}
 	for i := range accounts {
@@ -247,4 +256,73 @@ func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
 		len(details.ConfirmedEpisodeDates) != 0 || len(details.Episodes) != 0 || len(details.Genres) != 0 {
 		t.Fatal("retained refresh changed the metadata-only season numbering pack")
 	}
+}
+
+// A retained rehearsal created on a newer build already has the reviewed
+// packs. The additive flag must accept them without a catalog rewrite.
+func TestReviewedCatalogRefreshAcceptsExistingFreshEvidence(t *testing.T) {
+	if os.Getenv("LOCAL_PREVIEW_INTEGRATION") != "1" {
+		t.Skip("set LOCAL_PREVIEW_INTEGRATION=1 with disposable PostgreSQL 17 tools")
+	}
+	t.Chdir("../..")
+	ctx := context.Background()
+	parent := t.TempDir()
+	path := filepath.Join(parent, "state")
+	state, err := openRehearsalState(parent, path, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.close()
+	admin, curator, db, stop, err := startDatabase(ctx, parent, cleanEnv(parent, "127.0.0.1:8080"), state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	defer admin.Close(ctx)
+	defer curator.Close(ctx)
+	defer db.Close()
+	now := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
+	if err := seedPreviewCatalog(ctx, admin, curator, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.finish(); err != nil {
+		t.Fatal(err)
+	}
+	catalogVersions := func() string {
+		t.Helper()
+		var versions string
+		if err := admin.QueryRow(ctx, `SELECT string_agg(record,',' ORDER BY record) FROM (
+		    SELECT source_id::text || ':' || anime_id::text || ':' || xmin::text AS record FROM catalog_metadata
+		    UNION ALL SELECT source_id::text || ':' || observed_at::text || ':' || xmin::text FROM catalog_sync_state
+		) versions`).Scan(&versions); err != nil || versions == "" {
+			t.Fatal("could not read exact catalog observation versions", err)
+		}
+		return versions
+	}
+	before := catalogVersions()
+	if added, err := addPreviewBroadcastCatalog(ctx, admin, now.Add(15*time.Second)); added != 0 || err != nil {
+		t.Fatalf("complete fresh broadcast editions should be recognized without writes: %d %v", added, err)
+	}
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(30*time.Second)); added != 0 || err != nil {
+		t.Fatalf("complete fresh catalog evidence should be recognized without writes: %d %v", added, err)
+	}
+	if catalogVersions() != before {
+		t.Fatal("exact observed catalog or source sync versions changed")
+	}
+	// Replacing one reviewed genre observation with its older sparse shape
+	// must not turn a mixed source into a complete historical revision.
+	if _, err := admin.Exec(ctx, `UPDATE catalog_metadata m SET payload=m.payload-'genres'
+	    FROM data_sources d, anime_external_ids x
+	    WHERE m.source_id=d.id AND d.provider_key=$1 AND x.provider=d.provider_key
+	      AND x.external_id='mugen-train-tv' AND x.anime_id=m.anime_id`, demonSlayerProvider); err != nil {
+		t.Fatal(err)
+	}
+	mixed := catalogVersions()
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(45*time.Second)); added != 0 || !errors.Is(err, errPreviewRefresh) {
+		t.Fatalf("mixed retained catalog should be refused: %d %v", added, err)
+	}
+	if catalogVersions() != mixed {
+		t.Fatal("refusing a mixed pack changed existing observation versions")
+	}
+	t.Log("fresh retained pack refresh recognizes exact reviewed variants and is read-only")
 }

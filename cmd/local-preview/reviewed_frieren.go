@@ -58,8 +58,12 @@ func frierenPreviewSnapshot(now time.Time) feed.Snapshot {
 	return snapshot
 }
 
+func frierenFreshSnapshot(now time.Time) (feed.Snapshot, error) {
+	return withPreviewBetaGenres(frierenPreviewSnapshot(now))
+}
+
 func seedPreviewFrieren(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	s, err := withPreviewBetaGenres(frierenPreviewSnapshot(now))
+	s, err := frierenFreshSnapshot(now)
 	if err != nil {
 		return err
 	}

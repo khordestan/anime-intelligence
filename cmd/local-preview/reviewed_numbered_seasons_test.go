@@ -109,13 +109,20 @@ func TestFreshPreviewReviewedNumberedSeasons(t *testing.T) {
 			d := details(id)
 			if d.Provider != numberedSeasonsProvider || d.SeasonNumber != int32(j+2) || d.Anime.ID != id ||
 				d.Anime.MediaType != "TV" || d.Anime.Status != want.status || d.Anime.ReleaseYear != want.year || d.Anime.EpisodeCount != want.total ||
-				d.Anime.EpisodeCountKnown != (want.total > 0) || len(d.Episodes) > 0 || len(d.Genres) > 0 || len(d.CuratedFeatures) > 0 {
+				d.Anime.EpisodeCountKnown != (want.total > 0) || len(d.Episodes) > 0 || len(d.CuratedFeatures) > 0 {
 				t.Fatalf("wrong exact scope for %s", want.key)
 			}
 			if !slices.ContainsFunc(graph.Edges, func(e store.ContinuityEdge) bool {
 				return e.FromID == prev && e.ToID == id && slices.Equal(e.Providers, []string{numberedSeasonsProvider})
 			}) {
 				t.Fatalf("incorrect predecessor for %s", want.key)
+			}
+			wantGenres := map[string][]string{
+				"wistoria-s2": {"Action", "Fantasy"},
+				"mashle-s2":   {"Action", "Comedy", "Fantasy"},
+			}[want.key]
+			if !slices.Equal(d.Genres, wantGenres) {
+				t.Fatalf("wrong or inherited genres for %s", want.key)
 			}
 			if want.key == "wistoria-s2" {
 				dates := d.ConfirmedEpisodeDates

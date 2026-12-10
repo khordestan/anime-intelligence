@@ -229,3 +229,11 @@ historical calendar days across 15 editions**, three recorded
 premiere plans and zero timed confirmations. Wistoria's cumulative
 episode 24 is Season 2 Episode 12, and the planned Mashle premiere
 month creates no schedule or release evidence.
+
+The reviewed [Demon Slayer arc and film genres](evidence/preview-demon-slayer/README.md#reviewed-genres)
+and [Wistoria and Mashle second-season genres](evidence/preview-numbered-seasons/README.md#later-genre-review-for-the-two-finished-second-seasons)
+raise fresh genre presence to **52 of 105** real editions. The same 107
+total records, 86 of 91 known episode totals, 24 published style editions,
+68 historical days, three plans and zero timed confirmations remain.
+The Mugen Train film and TV cut match the same genre but different format
+filters. Announced seasons and other unreviewed works do not inherit labels.

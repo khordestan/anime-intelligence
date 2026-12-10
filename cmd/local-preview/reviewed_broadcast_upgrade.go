@@ -34,7 +34,7 @@ func addPreviewBroadcastCatalog(ctx context.Context, admin *pgx.Conn, now time.T
 func refreshPreviewCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) (int, error) {
 	batches := append(reviewedBroadcastBatches(now),
 		reviewedPreviewBatch{previewFilmSnapshot(now), previewFilmName, previewFilmReview, 0},
-		reviewedPreviewBatch{demonSlayerSnapshot(now), demonSlayerName, demonSlayerReview, 0},
+		reviewedPreviewBatch{demonSlayerGenreSnapshot(now), demonSlayerName, demonSlayerReview, 0},
 		reviewedPreviewBatch{reviewedTVNumberingSnapshot(now), reviewedTVNumberingName, reviewedTVNumberingReference, 0})
 	return applyReviewedPreviewBatches(ctx, admin, now, batches, errPreviewRefresh)
 }
@@ -73,17 +73,20 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 				if !present {
 					return err
 				}
-				// Validate an intact earlier revision without rewriting it.
-				var previous reviewedPreviewBatch
-				switch b.snapshot.Provider {
-				case blackCloverProvider:
-					previous = reviewedPreviewBatch{blackCloverOriginalBundle(now), blackCloverName, blackCloverReview, 2}
-				case frierenPreviewProvider:
-					previous = reviewedPreviewBatch{frierenOriginalSnapshot(now), frierenPreviewName, frierenPreviewReview, 15}
-				default:
-					return err
+				// Recognize whole previously published and richer fresh
+				// packs, never a partial or mixed-edition reconstruction.
+				alternates, variantErr := reviewedPreviewAlternateBatches(b, now)
+				if variantErr != nil {
+					return variantErr
 				}
-				if err := checkReviewedPreviewBatch(ctx, tx, previous); err != nil {
+				matched := false
+				for _, alternate := range alternates {
+					if checkReviewedPreviewBatch(ctx, tx, alternate) == nil {
+						matched = true
+						break
+					}
+				}
+				if !matched {
 					return err
 				}
 			}
@@ -94,6 +97,35 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 		return 0, mismatch
 	}
 	return added, nil
+}
+
+// A retained rehearsal may have received a sparse additive pack or a
+// more complete fresh seed. Missing packs retain their explicit scope;
+// existing catalog records are never normalized to a different variant.
+func reviewedPreviewAlternateBatches(b reviewedPreviewBatch, now time.Time) ([]reviewedPreviewBatch, error) {
+	with := func(s feed.Snapshot, dates int) reviewedPreviewBatch {
+		return reviewedPreviewBatch{s, b.name, b.review, dates}
+	}
+	switch b.snapshot.Provider {
+	case blackCloverProvider:
+		return []reviewedPreviewBatch{with(blackCloverOriginalBundle(now), 2)}, nil
+	case frierenPreviewProvider:
+		fresh, err := frierenFreshSnapshot(now)
+		if err != nil {
+			return nil, err
+		}
+		return []reviewedPreviewBatch{with(frierenOriginalSnapshot(now), 15), with(fresh, 15)}, nil
+	case demonSlayerProvider:
+		return []reviewedPreviewBatch{with(demonSlayerSnapshot(now), 0)}, nil
+	case reviewedTVNumberingProvider:
+		fresh, err := reviewedTVNumberingFreshSnapshot(now)
+		if err != nil {
+			return nil, err
+		}
+		return []reviewedPreviewBatch{with(reviewedTVNumberingBroadcastSnapshot(now), 11), with(fresh, 11)}, nil
+	default:
+		return nil, nil
+	}
 }
 
 func checkNewReviewedIdentity(ctx context.Context, tx pgx.Tx, provider string, title feed.Title) error {
