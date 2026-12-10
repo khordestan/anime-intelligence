@@ -316,13 +316,33 @@ async function verifyRecentFranchises(page) {
   const sequel = (from, to) => panel(from).getByRole("button", { name: "View sequel: " + to }).click();
   const close = name => panel(name).getByRole("button", { name: "Close catalog details", exact: true }).click();
 
+  async function askForCount(name, question, expected) {
+    const details = panel(name);
+    if (!await details.getByLabel("Question about this title", { exact: true }).isVisible()) {
+      await details.getByText("Ask about catalog facts", { exact: true }).click();
+    }
+    await details.getByLabel("Question about this title", { exact: true }).fill(question);
+    await details.getByRole("button", { name: "Show evidence", exact: true }).click();
+    const evidence = details.getByRole("region", { name: "Catalog evidence", exact: true });
+    await expect(evidence.getByText("Episode count", { exact: true })).toBeVisible();
+    if (expected !== null) {
+      await expect(evidence.getByText(String(expected), { exact: true })).toBeVisible();
+    } else {
+      await expect(evidence.getByText("Unknown for this selection. Choose the exact season or part.", { exact: true })).toBeVisible();
+      await expect(evidence.getByText(/^(24|25)$/)).toHaveCount(0);
+    }
+  }
+
   await search.fill("Fire Force");
   await open("Fire Force");
   await expect(panel("Fire Force").getByText(/2019 · 24 episodes/)).toBeVisible();
+  await askForCount("Fire Force", "فصل سوم چند قسمته؟", null);
   await sequel("Fire Force", "Fire Force Season 2");
   await expect(panel("Fire Force Season 2").getByText(/2020 · 24 episodes/)).toBeVisible();
   await sequel("Fire Force Season 2", "Fire Force Season 3");
   await expect(panel("Fire Force Season 3").getByText(/2025 · 25 episodes/)).toBeVisible();
+  await askForCount("Fire Force Season 3", "فصل سوم چند قسمته؟", 25);
+  await askForCount("Fire Force Season 3", "How many episodes are in season 3 part 2?", null);
   await expect(panel("Fire Force Season 3").getByText("No episode schedule is available.", { exact: true })).toBeVisible();
   await close("Fire Force Season 3");
 

@@ -20,6 +20,7 @@ import (
 type catalogAnalysisFact struct {
 	Field                    string                              `json:"field"`
 	Values                   []string                            `json:"values"`
+	EditionScopeMismatch     bool                                `json:"editionScopeMismatch,omitempty"`
 	EpisodeCountContext      string                              `json:"episodeCountContext,omitempty"`
 	Provider                 string                              `json:"provider,omitempty"`
 	ObservedAt               *time.Time                          `json:"observedAt,omitempty"`
@@ -234,9 +235,9 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	}
 	// Question wording can withhold an answer but never infer or override typed scope.
 	needsReleaseScope := false
-	var requestedReleaseSeason int32
+	var editionScope analysisEditionScope
 	if request.Question != nil {
-		requestedReleaseSeason = releaseQuestionSeason(*request.Question)
+		editionScope = analysisQuestionEdition(*request.Question)
 		q := normalizeAnalysisQuestion(*request.Question, true)
 		needsReleaseScope = hasReleaseQuestionCue(q) && (releaseQuestionNeedsTrackSelection(q, scope.Track) ||
 			releaseQuestionNeedsEpisodeSelection(*request.Question, scope.EpisodeNumber))
@@ -248,9 +249,13 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	items := make([]catalogAnalysisTitle, 0, len(detailsList))
 	for _, details := range detailsList {
 		item := catalogAnalysisTitle{AnimeID: details.Anime.ID, Title: details.Anime.Title}
-		seasonConflict := requestedReleaseSeason != 0 && (requestedReleaseSeason < 0 || details.SeasonNumber != requestedReleaseSeason)
+		editionConflict := editionScope.conflicts(details)
 		for _, field := range fields {
-			if (needsReleaseScope || seasonConflict) && isReleaseEvidenceField(field) {
+			if editionConflict && (isReleaseEvidenceField(field) || field == "episodeCount" || field == "releaseYear") {
+				item.Evidence = append(item.Evidence, catalogAnalysisFact{Field: field, Values: []string{}, EditionScopeMismatch: true})
+				continue
+			}
+			if needsReleaseScope && isReleaseEvidenceField(field) {
 				item.Evidence = append(item.Evidence, catalogAnalysisFact{Field: field, Values: []string{}})
 				continue
 			}
