@@ -341,6 +341,17 @@ async function verifyEdgerunnersBatchDates(page) {
     const details = catalog.getByRole("region", { name: "Catalog details " + title, exact: true });
     await expect(details.getByText(/ONA.*10 episodes/)).toBeVisible();
     await expect(details.getByText("Genres: Action, Sci-Fi", { exact: true })).toBeVisible();
+    await details.getByText("Ask about catalog facts", { exact: true }).click();
+    await details.getByLabel("Question about this title", { exact: true }).fill("سال انتشار Cyberpunk: Edgerunners ۲ چیه؟");
+    await details.getByRole("button", { name: "Show evidence", exact: true }).click();
+    const evidence = details.getByRole("region", { name: "Catalog evidence", exact: true });
+    await expect(evidence.getByText("Release year", { exact: true })).toBeVisible();
+    if (title === original) {
+      await expect(evidence.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
+      await expect(evidence.getByText("2022", { exact: true })).toHaveCount(0);
+    } else {
+      await expect(evidence.getByText("2026", { exact: true })).toBeVisible();
+    }
     const dates = details.getByRole("region", { name: "Confirmed episode dates", exact: true });
     await expect(dates.getByRole("listitem")).toHaveCount(10);
     for (const episode of [1, 10]) {
