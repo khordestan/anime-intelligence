@@ -19,6 +19,12 @@ Materialization occurs on authenticated polling; it is not background mail, push
 
 Verified accounts can open Manage release alerts, subscribe library titles, select a release track, stop alerts and mark notices read. The visible dashboard polls every minute while viewing the latest page, including while the panel is collapsed. Collapsed polls request notification state only and show the unread total beside the panel button. Opening the panel refreshes the current subscriptions page and inbox. Subscriptions use pages of up to 50. Newest follows and Older follows navigate the subscriptions without polling the inbox. With multiple pages, choose a library title to read and manage its current subscription even when it falls outside the displayed page. The panel has a manual refresh button. Older notifications opens one history page at a time; automatic refresh pauses there until Back to latest alerts is selected. Failed page requests preserve the current page and can be retried. Marking a historical notice read preserves the page. It resets on account changes and rejects stale results. Local mode and unverified accounts do not expose the panel. Credentials and notices are never stored in browser storage.
 
+The inbox and subscriptions remain usable if only the other request fails.
+The dashboard does not show an empty inbox on a failed read or assume that a
+title is unfollowed when subscriptions could not be loaded. **Retry release
+subscriptions** only reloads those settings. Saving a follow does not check
+another inbox batch, and marking an alert read does not reload subscriptions.
+
 After importing a watch list, **Open release alert settings** in **My Library** opens and focuses the same panel. Use **Release settings** on a specific library entry to jump straight to that title, even when its existing follow is on a different settings page. Importing a watch list or opening either shortcut does not create or change a follow. Choose the title, track and season scope, then select **Follow releases** to opt in.
 
 ## Remaining work

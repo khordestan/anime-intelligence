@@ -59,6 +59,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     if (settingsVisit > 0) heading.current?.focus();
   }, [settingsVisit]);
   const [follows, setFollows] = useState<Follow[]>([]);
+  const [followRead, setFollowRead] = useState<"pending" | "ready" | "failed">("pending");
   const [followCursor, setFollowCursor] = useState("");
   const followPageCursor = useRef("");
   const [nextFollowCursor, setNextFollowCursor] = useState("");
@@ -71,6 +72,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   const kindFilter = useRef<NoticeKind>("");
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [noticeRead, setNoticeRead] = useState<"pending" | "ready" | "failed">("pending");
   const [cursor, setCursor] = useState("");
   const [nextCursor, setNextCursor] = useState("");
   const [catchingUp, setCatchingUp] = useState(false);
@@ -87,30 +89,46 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     alive.current = true;
     return () => { alive.current = false; revision.current++; };
   }, []);
-  const read = useCallback(async (current: number, pageCursor = "", onlyUnread = unreadFilter.current, kind = kindFilter.current) => {
+  const readFollows = useCallback(async (current: number) => {
+    try {
+      const [page, selected] = await Promise.all([
+        client.request<FollowPage>(followPath(followPageCursor.current)),
+        followForTitle(client, selectedTitleID.current),
+      ]);
+      if (!alive.current || current !== revision.current) return;
+      setFollows(page.items);
+      setNextFollowCursor(page.nextCursor ?? "");
+      setSelectedFollow(selected);
+      setFollowRead("ready");
+    } catch (error) {
+      if (alive.current && current === revision.current) setFollowRead("failed");
+      throw error;
+    }
+  }, [client]);
+  const readNotices = useCallback(async (current: number, pageCursor: string, onlyUnread: boolean, kind: NoticeKind) => {
     const params = new URLSearchParams();
     if (pageCursor) params.set("cursor", pageCursor);
     if (onlyUnread) params.set("unreadOnly", "true");
     if (kind) params.set("kind", kind);
     const query = params.toString();
-    const [f, n, selected] = await Promise.all([
-      client.request<FollowPage>(followPath(followPageCursor.current)),
-      client.request<{ items: Notice[]; unreadCount?: number; nextCursor?: string; materialization?: { created: number; hasMore: boolean; oldestPendingAt?: string } }>("/notifications" + (query ? "?" + query : "")),
-      followForTitle(client, selectedTitleID.current),
-    ]);
-    if (!alive.current || current !== revision.current) return;
-    unreadFilter.current = onlyUnread;
-    kindFilter.current = kind;
-    setNoticeKind(kind);
-    setUnreadOnly(onlyUnread);
-    setFollows(f.items);
-    setNextFollowCursor(f.nextCursor ?? "");
-    setSelectedFollow(selected);
-    setNotices(n.items);
-    setUnreadCount(n.unreadCount ?? null);
-    setCursor(pageCursor); setNextCursor(n.nextCursor ?? "");
-    setCatchingUp(!pageCursor && n.materialization?.hasMore === true);
-    setOldestPendingAt(n.materialization?.oldestPendingAt);
+    try {
+      const page = await client.request<{ items: Notice[]; unreadCount?: number; nextCursor?: string; materialization?: { created: number; hasMore: boolean; oldestPendingAt?: string } }>("/notifications" + (query ? "?" + query : ""));
+      if (!alive.current || current !== revision.current) return;
+      unreadFilter.current = onlyUnread;
+      kindFilter.current = kind;
+      setNoticeKind(kind);
+      setUnreadOnly(onlyUnread);
+      setNotices(page.items);
+      setUnreadCount(page.unreadCount ?? null);
+      setCursor(pageCursor);
+      setNextCursor(page.nextCursor ?? "");
+      setCatchingUp(!pageCursor && page.materialization?.hasMore === true);
+      setOldestPendingAt(page.materialization?.oldestPendingAt);
+      setNoticeRead("ready");
+    } catch (error) {
+      if (alive.current && current === revision.current) setNoticeRead("failed");
+      throw error;
+    }
   }, [client]);
   const refresh = useCallback(async (pageCursor = "", onlyUnread = unreadFilter.current, kind = kindFilter.current) => {
     if (inFlight.current) return;
@@ -119,11 +137,17 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     setBusy(true);
     setMessage("");
     try {
-      await read(current, pageCursor, onlyUnread, kind);
-    } catch (error) {
+      const results = await Promise.allSettled([
+        readFollows(current),
+        readNotices(current, pageCursor, onlyUnread, kind),
+      ]);
       if (alive.current && current === revision.current) {
-        setMessage("Could not refresh release alerts. Try again.");
-        onError(error);
+        const failures = results.flatMap(result => result.status === "rejected" ? [result.reason] : []);
+        // A successful half still renders. If both fail, handle account
+        // invalidation before a generic transport failure from the other half.
+        const accountFailure = failures.find(error => error instanceof ApiError &&
+          (error.status === 401 || error.code === "email_verification_required"));
+        if (failures.length) onError(accountFailure ?? failures[0]);
       }
     } finally {
       if (alive.current && current === revision.current) {
@@ -131,7 +155,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         setBusy(false);
       }
     }
-  }, [client, read, onError]);
+  }, [readFollows, readNotices, onError]);
   useEffect(() => {
     const opening = open && !wasOpen.current;
     wasOpen.current = open;
@@ -173,14 +197,16 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       document.removeEventListener("visibilitychange", fetchSummary);
     };
   }, [client, open]);
-  const changeFollowView = useCallback(async (next: { cursor: string } | { animeId: string }, focusVisit?: number) => {
+  const changeFollowView = useCallback(async (next: { cursor: string } | { animeId: string } | { retry: true }, focusVisit?: number) => {
     if (inFlight.current) return;
     inFlight.current = true;
     const current = ++revision.current;
     setBusy(true);
     setMessage("");
     try {
-      if ("cursor" in next) {
+      if ("retry" in next) {
+        await readFollows(current);
+      } else if ("cursor" in next) {
         const page = await client.request<FollowPage>(followPath(next.cursor));
         if (!alive.current || current !== revision.current) return;
         followPageCursor.current = next.cursor;
@@ -197,7 +223,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       }
     } catch (error) {
       if (alive.current && current === revision.current && (focusVisit === undefined || focusVisit === visit.current)) {
-        setMessage("Could not load release subscriptions. Try again.");
+        if (!("retry" in next)) setMessage("Could not load release subscriptions. Try again.");
         onError(error);
       }
     } finally {
@@ -206,15 +232,15 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         setBusy(false);
       }
     }
-  }, [client, onError]);
+  }, [client, readFollows, onError]);
   useEffect(() => {
     // Look up an exact follow even when it is on another page. Queue
     // behind refresh/save so a shortcut cannot interrupt an in-flight write.
-    if (!open || busy || inFlight.current || !pendingTitle.current) return;
+    if (!open || busy || followRead !== "ready" || inFlight.current || !pendingTitle.current) return;
     const target = pendingTitle.current;
     pendingTitle.current = null;
     void changeFollowView({ animeId: target.animeId }, target.visit);
-  }, [open, busy, settingsVisit, changeFollowView]);
+  }, [open, busy, followRead, settingsVisit, changeFollowView]);
   useEffect(() => {
     if (!open || busy || pendingFocus.current !== visit.current) return;
     pendingFocus.current = null;
@@ -246,7 +272,11 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
           setSelectedFollow(null);
         }
       }
-      await read(current, cursor);
+      if (followDraftID === undefined) {
+        await readNotices(current, cursor, unreadFilter.current, kindFilter.current);
+      } else {
+        await readFollows(current);
+      }
       if (alive.current && current === revision.current && followDraftID) {
         setFollowDrafts(drafts => {
           const next = { ...drafts };
@@ -273,6 +303,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       }
     }
   }
+  const showFollowRows = followRead === "ready";
   const pagedFollows = Boolean(followCursor || nextFollowCursor);
   const displayedFollows = new Map(follows.map(item => [item.animeId, item]));
   if (selectedFollow) displayedFollows.set(selectedFollow.animeId, selectedFollow);
@@ -306,7 +337,12 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         <ReleaseEmailSettings client={client} />
         <ReleasePushSettings client={client} />
         <h3 className="mt-5 font-medium">Followed releases</h3>
-        {pagedFollows && library.length > 0 && (
+        {followRead === "failed" && <>
+          <p role="status" className="mt-2 text-sm text-slate-400">Could not load release subscriptions. Try again.</p>
+          <button type="button" disabled={busy} onClick={() => void changeFollowView({ retry: true })}
+            className="mt-2 text-sm underline disabled:opacity-50">Retry release subscriptions</button>
+        </>}
+        {showFollowRows && pagedFollows && library.length > 0 && (
           <label className="mt-2 block text-sm">
             Release settings for a library title
             <select value={selectedID} disabled={busy} onChange={event => void changeFollowView({ animeId: event.target.value })}
@@ -316,8 +352,8 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
             </select>
           </label>
         )}
-        {titles.size === 0 && <p className="mt-2 text-sm text-slate-400">{pagedFollows ? "No followed releases on this page." : "Add an anime to your library to follow its releases."}</p>}
-        <ul className="mt-3 space-y-3">
+        {showFollowRows && titles.size === 0 && <p className="mt-2 text-sm text-slate-400">{pagedFollows ? "No followed releases on this page." : "Add an anime to your library to follow its releases."}</p>}
+        {showFollowRows && <ul className="mt-3 space-y-3">
           {Array.from(titles, ([id, title]) => {
             const follow = displayedFollows.get(id);
             const draft = followDrafts[id];
@@ -357,8 +393,8 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
                 }, id, follow.scope ?? "ANIME")} />}
             </li>;
           })}
-        </ul>
-        {(followCursor || nextFollowCursor) && (
+        </ul>}
+        {showFollowRows && (followCursor || nextFollowCursor) && (
           <div className="mt-3 flex flex-wrap gap-3 text-sm">
             {followCursor && <button type="button" disabled={busy} onClick={() => void changeFollowView({ cursor: "" })}
               className="underline disabled:opacity-50">Newest follows</button>}
@@ -367,6 +403,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
           </div>
         )}
         <h3 className="mt-5 font-medium">{cursor ? "Notification history" : "Recent notifications"}</h3>
+        {noticeRead === "failed" && <p role="status" className="mt-2 text-sm text-slate-400">Could not refresh release alerts. Try again.</p>}
         {unreadCount !== null && <p className="mt-2 text-sm text-slate-400">Unread alerts: {unreadCount}</p>}
         {(unreadCount === null ? notices.length > 0 : unreadCount > 0) && (
           <button type="button" disabled={busy} onClick={() => void mutate("/notifications/read-all", "PATCH")}
@@ -388,7 +425,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
             <option value="schedule">Schedule notices</option>
           </select>
         </label>
-        {!busy && notices.length === 0 && (
+        {!busy && noticeRead === "ready" && notices.length === 0 && (
           <p className="mt-2 text-sm text-slate-400">{noticeKind ? "No matching release notifications." : unreadOnly ? "No unread release alerts." : "No release notifications yet."}</p>
         )}
         <ul className="mt-3 space-y-3" aria-label="Release notifications">
