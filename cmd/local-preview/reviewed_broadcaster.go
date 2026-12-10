@@ -11,6 +11,7 @@ import (
 )
 
 const broadcasterProvider = "offline-preview-reviewed-broadcaster"
+const broadcasterName = "Offline preview: reviewed broadcaster editions"
 const broadcasterReview = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-broadcaster/README.md"
 const championRoadReference = "https://www.ntv.co.jp/ippo_championroad/"
 
@@ -35,15 +36,18 @@ var broadcasterEditions = []broadcasterEdition{
 	{"nana-original-tv", "Nana", "TV", "", 2006, 47, 0, []string{"Drama", "Music"}},
 	{"ouran-original-tv", "Ouran High School Host Club", "TV", "", 2006, 26, 0, []string{"Comedy"}},
 	{"parasyte-original-tv", "Parasyte -the maxim-", "TV", "", 2014, 24, 0, []string{"Horror", "Sci-Fi"}},
+}
+
+var broadcasterDramaEditions = []broadcasterEdition{
 	{"clannad-original-tv", "Clannad", "TV", "", 2007, 22, 1, []string{"Drama", "Romance"}},
 	{"clannad-after-story-tv", "Clannad: After Story", "TV", "clannad-original-tv", 2008, 22, 2, []string{"Drama", "Romance"}},
 	{"your-lie-in-april-tv", "Your Lie in April", "TV", "", 2014, 22, 0, []string{"Drama", "Music"}},
 	{"violet-evergarden-original-tv", "Violet Evergarden", "TV", "", 2018, 13, 0, []string{"Drama"}},
 }
 
-func broadcasterSnapshot(now time.Time) feed.Snapshot {
+func broadcasterSnapshot(now time.Time, editions []broadcasterEdition) feed.Snapshot {
 	s := feed.Snapshot{Version: 1, Provider: broadcasterProvider, ObservedAt: now}
-	for _, edition := range broadcasterEditions {
+	for _, edition := range editions {
 		total := edition.total
 		title := feed.Title{
 			ExternalID: edition.key, Title: edition.title, MediaType: edition.format,
@@ -63,8 +67,14 @@ func broadcasterSnapshot(now time.Time) feed.Snapshot {
 	return s
 }
 
+func fullBroadcasterSnapshot(now time.Time) feed.Snapshot {
+	s := broadcasterSnapshot(now, broadcasterEditions)
+	s.Titles = append(s.Titles, broadcasterSnapshot(now, broadcasterDramaEditions).Titles...)
+	return s
+}
+
 func seedReviewedBroadcaster(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	s := broadcasterSnapshot(now)
+	s := fullBroadcasterSnapshot(now)
 	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		// In a fresh preview a colliding title means the reviewed cohort no
 		// longer has clean identities. Refuse rather than binding by name.
@@ -79,7 +89,7 @@ func seedReviewedBroadcaster(ctx context.Context, admin *pgx.Conn, now time.Time
 				return errors.New("reviewed broadcaster title collides")
 			}
 		}
-		return installNewPreviewSnapshot(ctx, tx, s, now, "Offline preview: reviewed broadcaster editions", broadcasterReview, 1)
+		return installNewPreviewSnapshot(ctx, tx, s, now, broadcasterName, broadcasterReview, 1)
 	})
 	if err != nil {
 		return errors.New("could not load the reviewed broadcaster editions")

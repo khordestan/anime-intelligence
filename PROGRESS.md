@@ -71,6 +71,11 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   Sci-Fi finds the original Code Geass without borrowing labels from R2.
   [Narrative review](docs/evidence/preview-narrative-styles/README.md)
 
+- **Opt-in broadcaster pack for retained rehearsals.** An existing synthetic
+  rehearsal can add the full pack or just the four missing drama editions
+  from an exact earlier pack without creating a new rehearsal or losing
+  progress. Conflicting or partial data fails closed. [Local preview](README.md#disposable-postgresql-preview)
+
 - **Reviewed TV drama editions.** Fresh previews keep both Clannad seasons
   separately trackable at 22 regular episodes each. Your Lie in April has
   22 regular episodes and Violet Evergarden 13, excluding separately

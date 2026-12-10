@@ -157,7 +157,7 @@ func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreview
    AND (a.id=$3 OR ($11 AND a.id::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]'
      AND NOT EXISTS (SELECT 1 FROM anime WHERE id=$3)
      AND NOT EXISTS (SELECT 1 FROM anime_redirects WHERE retired_id=$3)))
-   AND a.canonical_title=$4 AND a.native_title=$5 AND a.media_type=$12 AND a.status=$6
+   AND a.canonical_title=$4 AND COALESCE(a.native_title,'')=$5 AND a.media_type=$12 AND a.status=$6
    AND a.release_year=$7 AND a.episode_count IS NOT DISTINCT FROM $8
    AND a.synopsis IS NOT DISTINCT FROM NULLIF($9,'')
    AND b.payload=$10::jsonb AND m.payload=$10::jsonb`,
