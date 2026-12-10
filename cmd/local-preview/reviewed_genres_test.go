@@ -162,6 +162,10 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		"Nana":                                              {"Drama", "Music"},
 		"Ouran High School Host Club":                       {"Comedy"},
 		"Parasyte -the maxim-":                              {"Horror", "Sci-Fi"},
+		"Clannad":                                           {"Drama", "Romance"},
+		"Clannad: After Story":                              {"Drama", "Romance"},
+		"Your Lie in April":                                 {"Drama", "Music"},
+		"Violet Evergarden":                                 {"Drama"},
 	}
 	titles := map[string]store.CatalogDetails{}
 	// The original editorial review covers TV installments; the film cohort

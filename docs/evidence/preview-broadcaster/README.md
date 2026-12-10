@@ -1,4 +1,4 @@
-# Nine reviewed broadcaster editions for fresh local previews
+# Reviewed broadcaster editions for fresh local previews
 
 Manually checked against the public broadcaster and publisher pages below.
 The preview keeps edition names, dates or years when cited, bounded episode
@@ -18,10 +18,18 @@ This offline sample does not grant source or streaming rights.
 | Ouran High School Host Club | 2006 | 26 | [Broadcaster catalogue](https://www.ntv.co.jp/english/pc/2011/02/ouran-high-school-host-club.html) and [Japanese broadcast edition](https://www.ntv.co.jp/host/). |
 | Parasyte -the maxim- | 2014 | 24 | [Broadcaster catalogue](https://www.ntv.co.jp/english/pc/2014/07/parasyte--the-maxim-.html) and [broadcaster retrospective](https://www.ntv.co.jp/english/pressrelease/20150707.html). |
 
+| Clannad, original TV | 2007 | 22 | [TBS programme record](https://www.tbs.co.jp/tbs-ch/item/a0461/) lists 22 ending at its finale; the [original story index](https://www.tbs.co.jp/clannad/clannad1/03story/story.html) lists a separate extra. Not the theatrical adaptation. |
+| Clannad: After Story | 2008 | 22 | [TBS's second-season programme](https://www.tbs.co.jp/tbs-ch/item/a0464/) identifies 22 regular episodes. The [original story index](https://www.tbs.co.jp/clannad/03story/story.html) lists the separate extra and recap after the regular finale. The alternate-world bonus is not included. |
+| Your Lie in April, original TV | 2014 | 22 | [Producer's edition](https://www.kimiuso.jp/package/) separates 22 regular episodes from the comic-bundled original animation; [official music materials](https://www.kimiuso.jp/music/soundtrack.html) identify the original 2014 Fuji TV run. |
+| Violet Evergarden, original series | 2018 | 13 | [Kyoto Animation work record](https://www.kyotoanimation.co.jp/en/works/violet/) and [official release breakdown](https://tv.violet-evergarden.jp/bddvd/) separate episodes 1–13 from the extra episode. Not a movie, an extra or a later adaptation. |
+
 The four Ippo works can be found and tracked independently. Only the TV
 special has a cited historical calendar day. There are no episode timestamps,
 schedules, tracks or broadcasts promised by the app. No notices are created.
 Older retained rehearsals are not modified.
+The two Clannad works also keep separate 22-episode progress and have one
+reviewed prequel link from After Story to the original. No extras, film,
+aired-at values or schedules were inferred for the four drama editions.
 
 ## Reviewed genre filters
 
@@ -50,3 +58,11 @@ scored recommendation evidence.
 
 Berserk's original television entry remains unreviewed for genres in this
 pass. No styles or demographic labels are inferred from any genre.
+
+The four drama entries have individually reviewed positive genre labels.
+The original TBS programme presents Clannad as relationship-focused drama,
+and the distinct After Story programme centers the principal couple and
+family life. Both carry Drama and Romance. The official Your Lie in April
+producer materials establish music performance and personal conflict, for
+Drama and Music. Kyoto Animation's series premise for Violet Evergarden
+supports Drama; no Romance label was extrapolated from related works.

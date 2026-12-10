@@ -35,6 +35,10 @@ var broadcasterEditions = []broadcasterEdition{
 	{"nana-original-tv", "Nana", "TV", "", 2006, 47, 0, []string{"Drama", "Music"}},
 	{"ouran-original-tv", "Ouran High School Host Club", "TV", "", 2006, 26, 0, []string{"Comedy"}},
 	{"parasyte-original-tv", "Parasyte -the maxim-", "TV", "", 2014, 24, 0, []string{"Horror", "Sci-Fi"}},
+	{"clannad-original-tv", "Clannad", "TV", "", 2007, 22, 1, []string{"Drama", "Romance"}},
+	{"clannad-after-story-tv", "Clannad: After Story", "TV", "clannad-original-tv", 2008, 22, 2, []string{"Drama", "Romance"}},
+	{"your-lie-in-april-tv", "Your Lie in April", "TV", "", 2014, 22, 0, []string{"Drama", "Music"}},
+	{"violet-evergarden-original-tv", "Violet Evergarden", "TV", "", 2018, 13, 0, []string{"Drama"}},
 }
 
 func broadcasterSnapshot(now time.Time) feed.Snapshot {

@@ -105,7 +105,21 @@ try {
   await apply.click();
   await expect(details("Delicious in Dungeon")).toBeVisible();
   await expect(details("Frieren: Beyond Journey's End")).toHaveCount(0);
-  console.log("Verified genre suggestions, Comedy/Sci-Fi contrast, Sports by TV or Special format, combined genre/style, three exact new citations, and unchanged dungeon scope.");
+  await genre.fill("Romance");
+  await style.fill("");
+  await format.selectOption("TV");
+  await apply.click();
+  await expect(details("Clannad")).toBeVisible();
+  await details("Clannad: After Story").click();
+  const after = page.getByRole("region", { name: "Catalog details Clannad: After Story", exact: true });
+  await expect(after.getByText("Season 2", { exact: true })).toBeVisible();
+  await expect(after.getByText(/22 episodes$/)).toBeVisible();
+  await expect(after.getByText("Genres: Drama, Romance", { exact: true })).toBeVisible();
+  await after.getByRole("button", { name: /^View prequel: Clannad · TV/ }).click();
+  const original = page.getByRole("region", { name: "Catalog details Clannad", exact: true });
+  await expect(original.getByText("Season 1", { exact: true })).toBeVisible();
+  await expect(original.getByText(/22 episodes$/)).toBeVisible();
+  console.log("Verified genre suggestions, Comedy/Sci-Fi contrast, Sports by TV or Special format, combined genre/style, exact style citations, unchanged dungeon scope and distinct 22-episode Clannad editions.");
 } finally {
   await browser.close();
 }
