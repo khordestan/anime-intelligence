@@ -37,11 +37,11 @@ API probes: `/healthz` checks process liveness; `/readyz` checks live runtime de
 
 ## Run locally
 
-Use Go 1.26 and Node.js 22 with npm. PostgreSQL 17 and its client tools are needed for database-backed development and integration tests.
+Use Go 1.26.12 or newer and Node.js 22 with npm. The Go version in `go.mod` sets the patched minimum used by CI. See the [Go 1.26.12 security release](https://go.dev/doc/devel/release#go1.26.12). PostgreSQL 17 and its client tools are needed for database-backed development and integration tests.
 
 ### Disposable PostgreSQL preview
 
-To try the tracker, reviewed style filters and a simulated in-app release alert without configuring a database or mail service, run this from a checkout with Go 1.26, Node.js 22 or newer, npm and PostgreSQL 17's `postgres` and `initdb` on PATH:
+To try the tracker, reviewed style filters and a simulated in-app release alert without configuring a database or mail service, run this from a checkout with Go 1.26.12 or newer, Node.js 22 or newer, npm and PostgreSQL 17's `postgres` and `initdb` on PATH:
 
 ```sh
 go run ./cmd/local-preview -check
@@ -55,7 +55,7 @@ download Go modules on its first run. A normal preview also checks these
 tools before installing the dashboard.
 
 On macOS with Apple Silicon, put Homebrew's PostgreSQL 17 tools on your PATH
-before starting the preview. With Go 1.26 and Node.js 22 installed, run:
+before starting the preview. With Go 1.26.12 or newer and Node.js 22 installed, run:
 
 ```sh
 brew install postgresql@17
