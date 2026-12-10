@@ -1,0 +1,22 @@
+{
+  "announcedEditionsNotComparable": 3,
+  "archiveSHA256": "329af44cd6ae30650d5302a15a96cacc812ae55b3a3b63686066e37e054b8129",
+  "archiveVersion": "1.2.22",
+  "cohortExactEditions": 10,
+  "finishedTVEditionsInScope": 6,
+  "historicalControlsMatched": 3,
+  "inScopeEditionsNewerThanLatestArchiveYear": 6,
+  "labelCandidatesByFamily": {
+    "dorohedoro": 0,
+    "eighty-six": 0,
+    "frieren": 0,
+    "kaiju": 0,
+    "shangri-la": 0,
+    "solo-leveling": 0
+  },
+  "latestFullPublicationYear": 2019,
+  "latestFullStartYear": 2017,
+  "otherFormatsNotComparable": 1,
+  "regularSeriesCollections": 6176,
+  "subjectFamiliesWithLabelCandidates": 0
+}
