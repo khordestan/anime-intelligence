@@ -199,6 +199,11 @@ Brotherhood records as alternatives, not sequels.
 It also adds the two [Cyberpunk: Edgerunners online installments](docs/evidence/preview-edgerunners/README.md)
 with separate ten-episode totals and publisher-cited historical days, not
 episode schedules or current availability.
+The [fantasy franchise pack](docs/evidence/preview-fantasy-franchises/README.md)
+links the existing Overlord TV entry to three more seasons and adds three
+separate films. It also adds both The Eminence in Shadow TV seasons and the
+Lost Echoes film. Its May 2027 Japanese
+theatrical plan has no confirmed day and is not an episode release.
 It accepts a complete, exact previously installed or richer fresh
 pack without reimporting or rewriting it. A new Demon Slayer pack includes
 [reviewed genres](docs/evidence/preview-demon-slayer/README.md#reviewed-genres);

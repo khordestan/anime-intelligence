@@ -32,6 +32,8 @@ type Review = Citation & {
 const jujutsu = "offline-preview-reviewed-jujutsu-kaisen";
 const dandadan = "offline-preview-reviewed-dandadan";
 const adaptations = "offline-preview-reviewed-alternate-adaptations";
+const overlord = "offline-preview-reviewed-overlord";
+const eminence = "offline-preview-reviewed-eminence-in-shadow";
 
 // Fixed links from the bounded reviews in docs/evidence. The exact stable
 // preview UUID, provider mapping and visible fact must agree. These are count
@@ -72,6 +74,30 @@ const reviewed = new Map<string, Review>([
   ["10000000-0000-4000-8000-000000000004", {
     title: "Fullmetal Alchemist: Brotherhood", year: 2009, total: 64, provider: adaptations, key: "fullmetal-2009", starter: true,
     label: "Aniplex’s Fullmetal Alchemist: Brotherhood finale listing", href: "https://www.aniplex.co.jp/lineup/hagarenfa/products/detail/?id=2238",
+  }],
+  ["10000000-0000-4000-8000-000000000008", {
+    title: "Overlord", year: 2015, total: 13, provider: overlord, key: "season-1", starter: true,
+    label: "Official Overlord Season 1 archive", href: "https://overlord-anime.com/_season1/story.html",
+  }],
+  ["709536da-0b6e-83e0-b0b5-e53e5681fc0b", {
+    title: "Overlord II", year: 2018, total: 13, season: 2, provider: overlord, key: "season-2",
+    label: "Official Overlord Season 2 complete run", href: "https://overlord-anime.com/_season2/news/7.html",
+  }],
+  ["3c8a15b3-c13d-8498-a01b-fa733027708e", {
+    title: "Overlord III", year: 2018, total: 13, season: 3, provider: overlord, key: "season-3",
+    label: "Official Overlord Season 3 archive", href: "https://overlord-anime.com/_season2/story/",
+  }],
+  ["5bdc4173-4195-83f2-b416-c4ff0d9a802d", {
+    title: "Overlord IV", year: 2022, total: 13, season: 4, provider: overlord, key: "season-4",
+    label: "Official Overlord Season 4 episode listing", href: "https://overlord-anime.com/_season4/products/",
+  }],
+  ["e6402c93-1055-8452-95b9-d75f138365de", {
+    title: "The Eminence in Shadow", year: 2022, total: 20, season: 1, provider: eminence, key: "season-1",
+    label: "Official The Eminence in Shadow Season 1 archive", href: "https://shadow-garden.jp/1st/story/",
+  }],
+  ["8bcc05bc-6052-8b07-9fbe-35adba74de55", {
+    title: "The Eminence in Shadow Season 2", year: 2023, total: 12, season: 2, provider: eminence, key: "season-2",
+    label: "Official The Eminence in Shadow Season 2 archive", href: "https://shadow-garden.jp/2nd/story/",
   }],
 ]);
 

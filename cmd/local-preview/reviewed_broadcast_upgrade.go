@@ -38,6 +38,7 @@ func refreshPreviewCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) 
 		reviewedPreviewBatch{reviewedTVNumberingSnapshot(now), reviewedTVNumberingName, reviewedTVNumberingReference, 0})
 	batches = append(batches, reviewedRecentFranchiseBatches(now)...)
 	batches = append(batches, reviewedDandadanBatch(now), reviewedJujutsuKaisenBatch(now), reviewedAlternateAdaptationsBatch(now), reviewedEdgerunnersBatch(now))
+	batches = append(batches, reviewedFantasyBatches(now)...)
 	return applyReviewedPreviewBatches(ctx, admin, now, batches, errPreviewRefresh)
 }
 
@@ -52,12 +53,15 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 		}
 		for _, b := range batches {
 			var anchors []reviewedBatchAnchor
-			if b.snapshot.Provider == alternateAdaptationProvider {
-				var err error
-				anchors, err = reviewedAlternateAdaptationAnchors(ctx, tx)
-				if err != nil {
-					return err
-				}
+			var anchorErr error
+			switch b.snapshot.Provider {
+			case alternateAdaptationProvider:
+				anchors, anchorErr = reviewedAlternateAdaptationAnchors(ctx, tx)
+			case overlordPreviewProvider:
+				anchors, anchorErr = reviewedOverlordAnchors(ctx, tx)
+			}
+			if anchorErr != nil {
+				return anchorErr
 			}
 			var present, mapped bool
 			err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_sources WHERE provider_key=$1),

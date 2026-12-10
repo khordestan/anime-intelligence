@@ -36,14 +36,19 @@ func seedReviewedAlternateAdaptations(ctx context.Context, admin *pgx.Conn, now 
 // Retain the canonical IDs installed by the starter migration. These anchors
 // get an edition-verified relation only; their own metadata stays untouched.
 func reviewedAlternateAdaptationAnchors(ctx context.Context, tx pgx.Tx) ([]reviewedBatchAnchor, error) {
-	seeds := []struct {
-		reviewedBatchAnchor
-		title, native string
-		year, total   int
-	}{
+	return verifiedReviewedStarterAnchors(ctx, tx, []reviewedStarterEdition{
 		{reviewedBatchAnchor{"hunter-2011", "10000000-0000-4000-8000-000000000005"}, "Hunter x Hunter (2011)", "HUNTER×HUNTER", 2011, 148},
 		{reviewedBatchAnchor{"fullmetal-2009", "10000000-0000-4000-8000-000000000004"}, "Fullmetal Alchemist: Brotherhood", "鋼の錬金術師 FULLMETAL ALCHEMIST", 2009, 64},
-	}
+	}, errPreviewAlternateAdaptations)
+}
+
+type reviewedStarterEdition struct {
+	reviewedBatchAnchor
+	title, native string
+	year, total   int
+}
+
+func verifiedReviewedStarterAnchors(ctx context.Context, tx pgx.Tx, seeds []reviewedStarterEdition, mismatch error) ([]reviewedBatchAnchor, error) {
 	anchors := make([]reviewedBatchAnchor, 0, len(seeds))
 	for _, seed := range seeds {
 		var exact bool
@@ -53,7 +58,7 @@ func reviewedAlternateAdaptationAnchors(ctx context.Context, tx pgx.Tx) ([]revie
 			AND NOT EXISTS (SELECT 1 FROM anime_redirects WHERE retired_id=a.id))`,
 			seed.id, seed.title, seed.native, seed.year, seed.total).Scan(&exact)
 		if err != nil || !exact {
-			return nil, errPreviewAlternateAdaptations
+			return nil, mismatch
 		}
 		anchors = append(anchors, seed.reviewedBatchAnchor)
 	}

@@ -64,6 +64,7 @@ func TestFreshPreviewPremierePlansAreNotEpisodeEvidence(t *testing.T) {
 		{doroProvider, "season-3", "", "", "When does Dorohedoro Season 3 come out?"},
 		{numberedSeasonsProvider, "mashle-s3", "2027-01", mashleSeasonNews, "When will the third season of Mashle premiere?"},
 		{dandadanPreviewProvider, "season-3", "2027", dandadanPremiereSource, "فصل سوم داندادان کی پخش می‌شه؟"},
+		{eminencePreviewProvider, "lost-echoes", "2027-05", lostEchoesPremiereSource, "When will The Eminence in Shadow: Lost Echoes premiere?"},
 	} {
 		id := previewTitleID(c.provider, c.key).String()
 		var d struct {
