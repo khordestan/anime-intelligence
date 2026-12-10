@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium, expect } from "@playwright/test";
 
-const { APIAddress, Owners, RevisedReleaseAt } = JSON.parse(readFileSync(0, "utf8"));
+const { APIAddress, Owners, RevisedReleaseAt, VerifyAccountLifecycle } = JSON.parse(readFileSync(0, "utf8"));
 const dashboard = "http://127.0.0.1:3000";
 assert.match(APIAddress, /^127\.0\.0\.1:[1-9][0-9]{0,4}$/);
 assert.equal(Owners.length, 2);
@@ -82,6 +82,45 @@ try {
         }
       } else {
         await expect(alerts.getByText("No release notifications yet.", { exact: true })).toBeVisible();
+      }
+      if (VerifyAccountLifecycle) {
+        const account = page.getByRole("region", { name: "Account data", exact: true });
+        phase = "private account export";
+        const pending = page.waitForEvent("download");
+        await account.getByRole("button", { name: "Download account export", exact: true }).click();
+        const download = await pending;
+        try {
+          assert.equal(download.suggestedFilename(), "anime-intelligence-account.json");
+          const raw = readFileSync(await download.path(), "utf8");
+          const data = JSON.parse(raw);
+          assert.equal(data.schemaVersion, 1);
+          assert.equal(data.user.email, owner.Email);
+          assert.ok(!raw.includes(owner.Password));
+          const other = Owners.find(candidate => candidate.Email !== owner.Email);
+          assert.ok(other && !raw.includes(other.Email) && !raw.includes(other.Password));
+          const note = data.data.tracker.find(row => row.notes === "Synthetic private stock-rehearsal note for " + owner.Email);
+          assert.ok(note);
+          assert.equal(note.user_id, data.user.id);
+          const progress = data.data.progress.find(row => row.anime_id === note.anime_id);
+          assert.deepEqual(progress.watched_episode_numbers, owner.Numbers);
+          assert.equal(data.data.notifications.length, owner.ExpectsRelease ? 1 : 0);
+        } finally {
+          await download.delete();
+        }
+        if (owner.ExpectsRelease) {
+          phase = "synthetic account deletion";
+          await account.getByRole("button", { name: "Delete account", exact: true }).click();
+          const erase = account.getByRole("button", { name: "Permanently delete my account", exact: true });
+          await expect(erase).toBeDisabled();
+          await account.getByLabel("Deletion password", { exact: true }).fill(owner.Password);
+          await account.getByLabel("I understand that deleting my account is permanent.", { exact: true }).check();
+          const response = page.waitForResponse(r => r.url() === api + "/api/v1/auth/account" && r.request().method() === "DELETE");
+          await erase.click();
+          assert.equal((await response).status(), 204);
+          await expect(page.getByText("Account deleted. All sessions have been signed out.", { exact: true })).toBeVisible();
+          await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+          await expect(account).toHaveCount(0);
+        }
       }
     } finally {
       await context.close();
