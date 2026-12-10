@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "provider": "madb-offline-review",
+  "observedAt": "2026-12-10T04:42:16Z",
+  "titles": [
+    {
+      "externalId": "C11508",
+      "title": "CLANNAD",
+      "mediaType": "UNKNOWN",
+      "status": "UNKNOWN",
+      "releaseYear": 2007
+    },
+    {
+      "externalId": "C11850",
+      "title": "CLANNAD ～AFTER STORY～",
+      "mediaType": "UNKNOWN",
+      "status": "UNKNOWN",
+      "releaseYear": 2008
+    },
+    {
+      "externalId": "C10836",
+      "title": "MONSTER",
+      "mediaType": "UNKNOWN",
+      "status": "UNKNOWN",
+      "releaseYear": 2004
+    },
+    {
+      "externalId": "C10588",
+      "title": "はじめの一歩THE FIGHTING!～ Champion Road ～",
+      "mediaType": "UNKNOWN",
+      "status": "UNKNOWN",
+      "releaseYear": 2003
+    }
+  ]
+}
