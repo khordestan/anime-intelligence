@@ -4,14 +4,7 @@ package catalog
 // track-qualified release questions can require it, but never set it. Without
 // a matching selection, general dates, plans and other tracks are not answers
 // to the requested dub/subtitle question.
-func releaseQuestionNeedsTrackSelection(question, selected string) bool {
-	q := normalizeAnalysisQuestion(question, true)
-	if !hasPersianPhrase(q,
-		"air", "aired", "airs", "airing", "airdate", "release", "released", "releases", "releasing",
-		"premiere", "premiered", "premieres", "schedule", "scheduled", "come out", "came out",
-		"پخش", "انتشار", "منتشر") {
-		return false
-	}
+func releaseQuestionNeedsTrackSelection(q, selected string) bool {
 	dub := hasPersianPhrase(q, "dub", "dubs", "dubbed", "دوبله")
 	sub := hasPersianPhrase(q, "sub", "subs", "subbed", "subtitled", "subtitle", "subtitles", "زیرنویس", "زیر نویس")
 	if !dub && !sub {
@@ -24,4 +17,11 @@ func releaseQuestionNeedsTrackSelection(question, selected string) bool {
 		return true
 	}
 	return (dub && selected != "DUB") || (sub && selected != "SUB")
+}
+
+func hasReleaseQuestionCue(normalized string) bool {
+	return hasPersianPhrase(normalized,
+		"air", "aired", "airs", "airing", "airdate", "release", "released", "releases", "releasing",
+		"premiere", "premiered", "premieres", "schedule", "scheduled", "come out", "came out",
+		"پخش", "انتشار", "منتشر")
 }

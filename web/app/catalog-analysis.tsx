@@ -202,7 +202,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
             if (releaseDetails.current) releaseDetails.current.open = true;
             episodeInput.current?.focus();
           }}>Use episode {suggestedEpisode} for release evidence</button>
-          <p>Question text doesn’t set the episode filter.</p>
+          <p>Select this episode to see its release evidence.</p>
         </div>}
         {suggestedTrack !== undefined && <div className="space-y-1">
           <button type="button" disabled={busy || searchBusy} className="underline disabled:opacity-50" onClick={() => {
