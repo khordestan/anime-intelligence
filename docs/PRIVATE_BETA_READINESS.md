@@ -81,6 +81,12 @@ editions and on six preselected calendar-day fields. The three announced
 editions and the online edition were not evaluated there. The result
 corroborates that slice, not broad accuracy or a confirmed-release feed.
 
+A [separate historical alternate-TV check](evidence/madb-1.2.22-alternate-tv/README.md)
+could corroborate a regular episode total for just one of four frozen
+publisher-reviewed editions. The archive had one conflicting total, one
+omitted total, and one unresolved collection identity. Keep the manual TV
+totals and do not use the archive to backfill missing totals automatically.
+
 The [offline analyst evidence gate](CATALOG_ANALYST.md#verify-actual-bilingual-evidence-not-just-selected-topics)
 complements topic selection by checking exact values, citations and unknowns
 against the restricted PostgreSQL preview. Its 16 frozen questions are
