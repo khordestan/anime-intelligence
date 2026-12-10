@@ -24,6 +24,9 @@ var (
 		`^\s*(?:` + seasonScopeSeparator + `)\s*#?\s*(?:[0-9]|(?:` +
 			englishSeasonOrdinals + `|` + persianSeasonOrdinals + `|` + englishSeasonCardinals + `)(?:$|[^\pL\pN]))`)
 	negatedEditionPrefix = regexp.MustCompile(`(?:^|[^\pL\pN])(?:not|except|excluding|without|نه|بجز|به جز)\s*(?:the\s*)?$`)
+	filmEditionPhrase    = regexp.MustCompile(` (?:movies?|films?|فیلم(?: سینمایی)?|نسخه سینمایی) `)
+	specialEditionPhrase = regexp.MustCompile(` (?:(?:tv|television) specials?|special episodes?|(?:قسمت|اپیزود) ویژه) `)
+	negatedMediaPrefix   = regexp.MustCompile(` (?:not|except|excluding|without|نه|بجز|به جز)(?: the| a| an)?$`)
 )
 
 type editionNumberRegex struct {
@@ -91,20 +94,45 @@ func (patterns editionNumberRegex) number(text string) int32 {
 }
 
 type analysisEditionScope struct {
-	season, part int32
-	cour         bool
+	season, part  int32
+	cour          bool
+	mediaType     string
+	mediaConflict bool
 }
 
 func analysisQuestionEdition(question string) analysisEditionScope {
 	text := normalizeNumberedAnalysisQuestion(question)
+	mediaType, mediaConflict := analysisQuestionEditionMedia(question)
 	return analysisEditionScope{
-		season: seasonNumberPatterns.number(text),
-		part:   partNumberPatterns.number(text),
-		cour:   courNumberPatterns.number(text) != 0 || collectiveCours.MatchString(text),
+		season:    seasonNumberPatterns.number(text),
+		part:      partNumberPatterns.number(text),
+		cour:      courNumberPatterns.number(text) != 0 || collectiveCours.MatchString(text),
+		mediaType: mediaType, mediaConflict: mediaConflict,
+	}
+}
+
+// Only clear film and special phrases constrain the question. This is a
+// veto, not title identification or resolution of media comparisons.
+func analysisQuestionEditionMedia(question string) (mediaType string, ambiguous bool) {
+	text := normalizeAnalysisQuestion(question, true)
+	film := filmEditionPhrase.FindStringIndex(text)
+	special := specialEditionPhrase.FindStringIndex(text)
+	switch {
+	case film != nil && special != nil:
+		return "", true
+	case film != nil:
+		return "MOVIE", negatedMediaPrefix.MatchString(text[:film[0]])
+	case special != nil:
+		return "SPECIAL", negatedMediaPrefix.MatchString(text[:special[0]])
+	default:
+		return "", false
 	}
 }
 
 func (scope analysisEditionScope) conflicts(details store.CatalogDetails) bool {
+	if scope.mediaConflict || scope.mediaType != "" && details.Anime.MediaType != scope.mediaType {
+		return true
+	}
 	// A broadcast cour is not a recorded catalog part.
 	if scope.cour || scope.season < 0 || scope.part < 0 {
 		return true
