@@ -59,7 +59,9 @@ func TestFreshPreviewReviewsOnlyExactContinuationStyles(t *testing.T) {
 		{"solo-leveling-s2", "Solo Leveling", "power.leveling_outside_game", "power.leveling_in_game", 2},
 		{"shangri-la-frontier-s2", "Shangri-La Frontier", "power.leveling_in_game", "power.leveling_outside_game", 2},
 		{"shangri-la-frontier-s3", "Shangri-La Frontier", "", "power.leveling_in_game", 3},
-		{"bofuri-s2", "BOFURI", "", "power.leveling_in_game", 2},
+		{"bofuri-s2", "BOFURI", "power.leveling_in_game", "power.leveling_outside_game", 2},
+		{"shield-hero-s2", "Rising of the Shield Hero", "power.leveling_outside_game", "power.leveling_in_game", 2},
+		{"shield-hero-s3", "Rising of the Shield Hero", "", "power.leveling_outside_game", 3},
 	} {
 		id := previewTitleID("offline-preview-progression-continuations", tc.key).String()
 		var d store.CatalogDetails
@@ -70,6 +72,10 @@ func TestFreshPreviewReviewsOnlyExactContinuationStyles(t *testing.T) {
 		var keys []string
 		for _, f := range d.CuratedFeatures {
 			keys = append(keys, f.Key)
+			if tc.key == "bofuri-s2" && f.PublicReference != "https://bofuri.jp/story/episode.html" ||
+				tc.key == "shield-hero-s2" && f.PublicReference != "https://shieldhero-anime.jp/2nd/" {
+				t.Errorf("%s: wrong exact public style source %q", tc.key, f.PublicReference)
+			}
 		}
 		slices.Sort(keys)
 		var want []string

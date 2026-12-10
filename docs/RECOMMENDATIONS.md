@@ -188,6 +188,12 @@ difference is a mismatch between the viewer intent and the filter definition,
 not a reason to attach a tag the source does not establish.
 
 
+The [continuation progression probe](evidence/progression-continuation-retrieval/README.md)
+scores actual filtered results for two exact intents. Two newly sourced
+season-two cases become eligible, but the reviewed in-game numerator at
+five does not improve. Keep first-page ordering, eligible coverage and
+representative quality separate.
+
 ## Discovery
 
 GET /api/v1/recommendations/discovery returns untracked, unhidden titles for the verified caller. It works before any preferences or ratings are available. Titles are ordered by the number of distinct positive features supported by their latest eligible curated observations, with canonical ID as a stable tie-breaker. Evidence counts describe catalog coverage. The endpoint defaults to 20 titles and accepts limits from 1 to 50. Hiding or restoring a title affects its eligibility in both Personal Match and Discovery.

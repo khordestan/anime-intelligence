@@ -10,6 +10,8 @@ The signed-out catalog analyst can distinguish an observed leveling mechanic fro
 | Shangri-La Frontier, season 1 | Existing season-one evidence supports in-game leveling. [First-season review](../progression/PREVIEW.md). |
 | Shangri-La Frontier, season 2 | The production's cumulative episode 30 (season 2 episode 5) explicitly describes expected experience and levels in the game. The mechanic matters even though the expected gain is held back in that scene. The licensed episode confirms the season and the in-game encounter, but its short synopsis does not independently describe the experience rule. [Official episode guide](https://anime.shangrilafrontier.com/1st2nd/story/ep30/), [licensed episode](https://www.crunchyroll.com/watch/GPWU8N12Q/the-impetus-of-hunger-the-persistence-of-thirst). |
 | Solo Leveling, season 2 | In production episode 16 (season 2 episode 4), Jinwoo needs higher levels to clear a dungeon. This is his ability as a hunter in the story world, not a game avatar. [Aniplex season-two story guide](https://www.aniplex.co.jp/lineup/sololeveling-2/story/), [licensed season-two recap](https://www.crunchyroll.com/pl/news/guides/2025/4/15/solo-leveling-season-2-anime-recap). |
+| BOFURI, season 2 | The [separate season-two guide](https://bofuri.jp/story/episode.html) ties deliberate leveling and new skills to quests inside the online game. |
+| The Rising of the Shield Hero, season 2 | The [separate season-two guide](https://shieldhero-anime.jp/2nd/) describes a level reset and the characters' deliberate effort to regain levels in a lived otherworld. This isn't a game session. |
 | Shangri-La Frontier, season 3 | The announced installment remains unjudged for leveling. Earlier season evidence is not copied. [Continuation scope](../preview-progression-continuations/README.md). |
 
 ## Reproduce
@@ -29,3 +31,6 @@ not its already-tracked original. The other sequel is a judged near miss for
 that intent; the announced Shangri-La Frontier season remains unjudged and does
 not inherit an earlier review. This checks exact retrieval and style filters on
 a selected cohort, not broad ranking quality or user satisfaction.
+
+The [real Discovery progression probe](../progression-continuation-retrieval/README.md)
+separates first-page retrieval from whole-result eligibility.
