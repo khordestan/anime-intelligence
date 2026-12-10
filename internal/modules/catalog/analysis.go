@@ -232,6 +232,8 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 		}
 		engine, model = "model-selected-catalog-facts-v1", selectedModel
 	}
+	// Question wording can withhold an answer but never infer or override typed scope.
+	needsTrackSelection := request.Question != nil && releaseQuestionNeedsTrackSelection(*request.Question, scope.Track)
 	asOf := time.Now().UTC()
 	continuity, hasContinuity := h.data.(store.ContinuityCatalog)
 	evidenceCtx, cancelEvidence := context.WithTimeout(r.Context(), 3*time.Second)
@@ -240,6 +242,10 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	for _, details := range detailsList {
 		item := catalogAnalysisTitle{AnimeID: details.Anime.ID, Title: details.Anime.Title}
 		for _, field := range fields {
+			if needsTrackSelection && (field == "confirmedReleases" || field == "upcomingSchedule") {
+				item.Evidence = append(item.Evidence, catalogAnalysisFact{Field: field, Values: []string{}})
+				continue
+			}
 			fact := projectAnalysisFact(details, field, asOf, scope)
 			if field == "curatedFeatures" && len(requested) != 0 {
 				scopeCuratedFact(&fact, requested)
