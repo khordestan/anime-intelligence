@@ -1066,6 +1066,11 @@ export default function Home() {
                     </select>
                   </label>
                 )}
+                {mode === "postgres" && session?.user.emailVerified && (
+                  <button type="button" aria-label={"Open release settings for " + e.title}
+                    onClick={() => releaseAlerts.current?.openSettings(e.animeId)}
+                    className="mt-2 text-xs text-violet-200 underline">Release settings</button>
+                )}
                 <CatalogDetails key={`catalog:${session?.user.id ?? "public"}:${e.animeId}`} client={client} id={e.animeId} title={e.title} onError={handleError} assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified} />
                 {mode === "postgres" && session?.user.emailVerified && !isStatusOnlyFilm(e) && (
                   <EpisodeEditor key={`episodes:${session.user.id}:${e.id}`} client={client} id={e.id} title={e.title} disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />

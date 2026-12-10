@@ -28,7 +28,7 @@ async function followForTitle(client: ApiClient, id: string, signal?: AbortSigna
   }
 }
 
-export type ReleaseAlertsHandle = { openSettings: () => void };
+export type ReleaseAlertsHandle = { openSettings: (animeId?: string) => void };
 
 export default function ReleaseAlerts({ client, library, onError, ref }: {
   client: ApiClient;
@@ -38,11 +38,18 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
 }) {
   const [open, setOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const selectedRow = useRef<HTMLLIElement>(null);
+  const visit = useRef(0);
+  const pendingTitle = useRef<{ animeId: string; visit: number } | null>(null);
+  const pendingFocus = useRef<number | null>(null);
   const [settingsVisit, setSettingsVisit] = useState(0);
   useImperativeHandle(ref, () => ({
-    openSettings() {
+    openSettings(animeId) {
+      const currentVisit = ++visit.current;
+      pendingTitle.current = animeId ? { animeId, visit: currentVisit } : null;
+      pendingFocus.current = null;
       setOpen(true);
-      setSettingsVisit(visit => visit + 1);
+      setSettingsVisit(currentVisit);
     },
   }), []);
   useEffect(() => {
@@ -133,7 +140,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     }, 60_000);
     return () => clearInterval(timer);
   }, [open, refresh, cursor]);
-  async function changeFollowView(next: { cursor: string } | { animeId: string }) {
+  const changeFollowView = useCallback(async (next: { cursor: string } | { animeId: string }, focusVisit?: number) => {
     if (inFlight.current) return;
     inFlight.current = true;
     const current = ++revision.current;
@@ -149,13 +156,14 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         setNextFollowCursor(page.nextCursor ?? "");
       } else {
         const follow = await followForTitle(client, next.animeId);
-        if (!alive.current || current !== revision.current) return;
+        if (!alive.current || current !== revision.current || (focusVisit !== undefined && focusVisit !== visit.current)) return;
         selectedTitleID.current = next.animeId;
         setSelectedID(next.animeId);
         setSelectedFollow(follow);
+        if (focusVisit !== undefined) pendingFocus.current = focusVisit;
       }
     } catch (error) {
-      if (alive.current && current === revision.current) {
+      if (alive.current && current === revision.current && (focusVisit === undefined || focusVisit === visit.current)) {
         setMessage("Could not load release subscriptions. Try again.");
         onError(error);
       }
@@ -165,7 +173,21 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         setBusy(false);
       }
     }
-  }
+  }, [client, onError]);
+  useEffect(() => {
+    // Look up an exact follow even when it is on another page. Queue
+    // behind refresh/save so a shortcut cannot interrupt an in-flight write.
+    if (!open || busy || inFlight.current || !pendingTitle.current) return;
+    const target = pendingTitle.current;
+    pendingTitle.current = null;
+    void changeFollowView({ animeId: target.animeId }, target.visit);
+  }, [open, busy, settingsVisit, changeFollowView]);
+  useEffect(() => {
+    if (!open || busy || pendingFocus.current !== visit.current) return;
+    pendingFocus.current = null;
+    // Do not steal focus if the viewer moved elsewhere while loading.
+    if (document.activeElement === heading.current) selectedRow.current?.focus();
+  }, [open, busy, selectedID]);
   async function mutate(path: string, method: string, body?: object, followDraftID?: string, correctedFollow?: "ANIME" | "FRANCHISE") {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -228,7 +250,14 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   for (const follow of displayedFollows.values()) titles.set(follow.animeId, follow.title);
   return (
     <section aria-label="Release alerts" className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
-      <button aria-expanded={open} aria-controls="release-alert-panel" onClick={() => setOpen(!open)}
+      <button aria-expanded={open} aria-controls="release-alert-panel" onClick={() => {
+        if (open) {
+          visit.current++;
+          pendingTitle.current = null;
+          pendingFocus.current = null;
+        }
+        setOpen(!open);
+      }}
         className="text-sm text-violet-200 underline">
         {open ? "Hide release alerts" : "Manage release alerts"}
       </button>
@@ -259,7 +288,8 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
           {Array.from(titles, ([id, title]) => {
             const follow = displayedFollows.get(id);
             const draft = followDrafts[id];
-            return <li key={id} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/5 p-3">
+            return <li key={id} ref={selectedID === id ? selectedRow : undefined} tabIndex={selectedID === id ? -1 : undefined}
+              className="flex flex-wrap items-center gap-3 rounded-xl bg-white/5 p-3">
               <span className="grow text-sm">{title}</span>
               <select aria-label={"Release scope " + title} value={draft?.scope ?? follow?.scope ?? "ANIME"} disabled={busy}
                 onChange={e => setFollowDrafts(current => ({ ...current, [id]: { ...current[id], scope: e.target.value } }))}
