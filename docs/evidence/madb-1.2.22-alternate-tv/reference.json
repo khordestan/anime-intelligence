@@ -1,0 +1,10 @@
+{
+  "baseCommit": "66dd2fad98cc0837c134c6edbf047f36b04c060f",
+  "archiveVersion": "1.2.22",
+  "cohort": [
+    {"edition": "hunter-1999", "year": 1999, "episodeCount": 62, "labels": ["HUNTER×HUNTER", "ハンター×ハンター"], "evidence": "https://www.nippon-animation.co.jp/work/1803/"},
+    {"edition": "hunter-2011", "year": 2011, "episodeCount": 148, "labels": ["HUNTER×HUNTER", "ハンター×ハンター"], "evidence": "https://www.ntv.co.jp/english/pc/2011/08/hunter-x-hunter.html"},
+    {"edition": "fullmetal-2003", "year": 2003, "episodeCount": 51, "labels": ["鋼の錬金術師"], "evidence": "https://online.aniplex.co.jp/itemTqLEXigu.html"},
+    {"edition": "fullmetal-2009", "year": 2009, "episodeCount": 64, "labels": ["鋼の錬金術師 FULLMETAL ALCHEMIST", "鋼の錬金術師"], "evidence": "https://www.aniplex.co.jp/lineup/hagarenfa/products/detail/?id=2238"}
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "archiveVersion": "1.2.22",
+  "archiveSHA256": "329af44cd6ae30650d5302a15a96cacc812ae55b3a3b63686066e37e054b8129",
+  "referenceSHA256": "d5eace50edc943dded23c03941d4cf7e7b8444a933da4b609d899a9b78a7f2a9",
+  "comparedBaseCommit": "66dd2fad98cc0837c134c6edbf047f36b04c060f",
+  "findings": [
+    {
+      "edition": "hunter-1999",
+      "year": 1999,
+      "expectedRegularTotal": 62,
+      "exactCandidates": [
+        {
+          "collectionId": "C9849",
+          "label": "ハンター×ハンター"
+        }
+      ],
+      "qualifiedUnscored": [],
+      "outcome": "agrees",
+      "archiveDeclaredTotal": 62
+    },
+    {
+      "edition": "hunter-2011",
+      "year": 2011,
+      "expectedRegularTotal": 148,
+      "exactCandidates": [],
+      "qualifiedUnscored": [
+        {
+          "collectionId": "C13191",
+          "label": "HUNTER × HUNTER[新]"
+        },
+        {
+          "collectionId": "C15369",
+          "label": "HUNTER × HUNTER[新]"
+        }
+      ],
+      "outcome": "no-exact-candidate"
+    },
+    {
+      "edition": "fullmetal-2003",
+      "year": 2003,
+      "expectedRegularTotal": 51,
+      "exactCandidates": [
+        {
+          "collectionId": "C10657",
+          "label": "鋼の錬金術師"
+        }
+      ],
+      "qualifiedUnscored": [],
+      "outcome": "missing-declaration"
+    },
+    {
+      "edition": "fullmetal-2009",
+      "year": 2009,
+      "expectedRegularTotal": 64,
+      "exactCandidates": [
+        {
+          "collectionId": "C12025",
+          "label": "鋼の錬金術師 FULLMETAL ALCHEMIST"
+        }
+      ],
+      "qualifiedUnscored": [],
+      "outcome": "conflicts",
+      "archiveDeclaredTotal": 65
+    }
+  ]
+}
