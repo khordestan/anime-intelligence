@@ -146,7 +146,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 	defer os.RemoveAll(dir)
 	env := cleanEnv(dir, apiAddr)
 	fmt.Fprintln(output, "Preparing the local dashboard (installs the pinned npm dependencies)…")
-	web, err := prepareDashboard(ctx, dir, env, npmOpts)
+	web, err := prepareDashboard(ctx, dir, previewDashboardEnv(env, stateDir != ""), npmOpts)
 	if err != nil {
 		return err
 	}

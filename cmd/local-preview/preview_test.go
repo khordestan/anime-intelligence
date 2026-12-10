@@ -35,7 +35,7 @@ func TestPreviewReleaseOnlyConfirmsFictionalLocalEpisode(t *testing.T) {
 }
 
 func TestPreviewChildEnvironmentDoesNotCarryServiceConfiguration(t *testing.T) {
-	keys := []string{"DATABASE_URL", "PGHOST", "PGSERVICEFILE", "MAIL_SMTP_ADDR", "RELEASE_SMTP_ADDR", "CATALOG_SYNC_IDS", "GLOBAL_ESSENTIALS_FILE", "ANALYST_OPENAI_API_KEY"}
+	keys := []string{"DATABASE_URL", "PGHOST", "PGSERVICEFILE", "MAIL_SMTP_ADDR", "RELEASE_SMTP_ADDR", "CATALOG_SYNC_IDS", "GLOBAL_ESSENTIALS_FILE", "ANALYST_OPENAI_API_KEY", "NEXT_PUBLIC_ANIME_PREVIEW_DATA"}
 	for _, key := range keys {
 		t.Setenv(key, "must-not-use")
 	}
@@ -47,6 +47,19 @@ func TestPreviewChildEnvironmentDoesNotCarryServiceConfiguration(t *testing.T) {
 	}
 	if !slices.Contains(env, "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18080/api/v1") {
 		t.Fatal("preview API must be on loopback")
+	}
+}
+
+func TestPreviewDashboardEnvOnlyMarksPreviewBuilds(t *testing.T) {
+	base := cleanEnv(t.TempDir(), "127.0.0.1:18080")
+	for retained, mode := range map[bool]string{false: "disposable", true: "retained"} {
+		want := append(slices.Clone(base), "NEXT_PUBLIC_ANIME_PREVIEW_DATA="+mode)
+		if got := previewDashboardEnv(base, retained); !slices.Equal(got, want) {
+			t.Fatalf("unexpected isolated build environment for %s", mode)
+		}
+	}
+	if slices.ContainsFunc(base, func(v string) bool { return strings.HasPrefix(v, "NEXT_PUBLIC_ANIME_PREVIEW_DATA=") }) {
+		t.Fatal("preview-only marker escaped the dashboard build")
 	}
 }
 

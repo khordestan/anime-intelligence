@@ -30,6 +30,8 @@ import { unsubscribeBrowserPush } from "../lib/release-push";
 
 const API =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
+const previewData = process.env.NEXT_PUBLIC_ANIME_PREVIEW_DATA;
+const isPreview = previewData === "retained" || previewData === "disposable";
 type Anime = {
   id: string;
   title: string;
@@ -541,6 +543,19 @@ export default function Home() {
           )}
         </div>
       </header>
+      {isPreview && (
+        <aside aria-labelledby="preview-data-heading" className="mt-5 rounded-xl border border-amber-300/30 bg-amber-300/5 p-4 text-sm text-amber-100">
+          <h2 id="preview-data-heading" className="font-semibold">
+            {previewData === "retained" ? "Retained local rehearsal" : "Disposable local preview"}
+          </h2>
+          <p className="mt-1">
+            Use test data and the sign-in details provided by the preview command. Release alerts are simulated; no live alerts are sent.
+          </p>
+          <p className="mt-1">
+            {previewData === "retained" ? "Test progress is kept when you stop and restart this rehearsal." : "Test progress is deleted when you stop this preview."}
+          </p>
+        </aside>
+      )}
       {notice && (
         <p
           role="status"
@@ -602,19 +617,21 @@ export default function Home() {
                   : "Sign in"}
             </button>
           </form>
-          <button
-            disabled={authBusy}
-            onClick={() => {
-              setRegister(!register);
-              setPassword("");
-              setError("");
-            }}
-            className="mt-3 text-sm text-violet-300 underline"
-          >
-            {register
-              ? "Already have an account? Sign in"
-              : "Create an account"}
-          </button>
+          {!isPreview && (
+            <button
+              disabled={authBusy}
+              onClick={() => {
+                setRegister(!register);
+                setPassword("");
+                setError("");
+              }}
+              className="mt-3 text-sm text-violet-300 underline"
+            >
+              {register
+                ? "Already have an account? Sign in"
+                : "Create an account"}
+            </button>
+          )}
         </section>
       )}
       {session && (

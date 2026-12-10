@@ -43,6 +43,16 @@ func cleanEnv(dir, apiAddr string) []string {
 	return env
 }
 
+// This display-only marker belongs only to a dashboard built by the preview
+// command, not the stock browser/API rehearsal or any runtime capability.
+func previewDashboardEnv(env []string, retained bool) []string {
+	mode := "disposable"
+	if retained {
+		mode = "retained"
+	}
+	return append(slices.Clone(env), "NEXT_PUBLIC_ANIME_PREVIEW_DATA="+mode)
+}
+
 func prepareDashboard(ctx context.Context, dir string, env []string, options npmInstall) (string, error) {
 	web := filepath.Join(dir, "web")
 	if err := os.Mkdir(web, 0700); err != nil {
