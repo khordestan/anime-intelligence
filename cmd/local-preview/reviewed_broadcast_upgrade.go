@@ -37,7 +37,7 @@ func refreshPreviewCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) 
 		reviewedPreviewBatch{demonSlayerGenreSnapshot(now), demonSlayerName, demonSlayerReview, 0},
 		reviewedPreviewBatch{reviewedTVNumberingSnapshot(now), reviewedTVNumberingName, reviewedTVNumberingReference, 0})
 	batches = append(batches, reviewedRecentFranchiseBatches(now)...)
-	batches = append(batches, reviewedDandadanBatch(now), reviewedJujutsuKaisenBatch(now), reviewedAlternateAdaptationsBatch(now))
+	batches = append(batches, reviewedDandadanBatch(now), reviewedJujutsuKaisenBatch(now), reviewedAlternateAdaptationsBatch(now), reviewedEdgerunnersBatch(now))
 	return applyReviewedPreviewBatches(ctx, admin, now, batches, errPreviewRefresh)
 }
 

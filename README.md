@@ -196,6 +196,9 @@ Jujutsu Kaisen Season 4 is listed separately, with no known year or schedule.
 The refresh also adds [two earlier TV adaptations](docs/evidence/preview-alternate-adaptations/README.md)
 and links them to the existing Hunter × Hunter (2011) and Fullmetal Alchemist:
 Brotherhood records as alternatives, not sequels.
+It also adds the two [Cyberpunk: Edgerunners online installments](docs/evidence/preview-edgerunners/README.md)
+with separate ten-episode totals and publisher-cited historical days, not
+episode schedules or current availability.
 It accepts a complete, exact previously installed or richer fresh
 pack without reimporting or rewriting it. A new Demon Slayer pack includes
 [reviewed genres](docs/evidence/preview-demon-slayer/README.md#reviewed-genres);

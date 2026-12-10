@@ -47,6 +47,8 @@ try {
         await verifyNumberedSeasons(page);
         phase = "reviewed genre edition filtering";
         await verifyGenreEditionFiltering(page);
+        phase = "reviewed Edgerunners batch dates";
+        await verifyEdgerunnersBatchDates(page);
         phase = "reviewed Fire Force and Dr. Stone";
         await verifyRecentFranchises(page);
         phase = "year-only Dandadan plan";
@@ -322,6 +324,38 @@ async function verifyGenreEditionFiltering(page) {
   await genre.fill("");
   await format.selectOption("");
   await apply.click();
+  await search.fill("");
+}
+
+async function verifyEdgerunnersBatchDates(page) {
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const search = catalog.getByPlaceholder("Search starter catalog…");
+  const original = "Cyberpunk: Edgerunners";
+  const followup = "Cyberpunk: Edgerunners 2";
+  await search.fill("Cyberpunk: Edgerunners");
+  await catalog.getByRole("button", { name: "View catalog details " + original, exact: true }).click();
+  for (const [title, day, reference] of [
+    [original, "2022-09-13", "https://www.cdprojekt.com/en/wp-content/uploads-en/2023/03/management-board-report-on-cd-projekt-group-activities-in-2022-1.pdf#page=30"],
+    [followup, "2026-10-20", "https://press.cdprojektred.com/en/news/1876/edgerunners-2-update-announced-for-cyberpunk-2077"],
+  ]) {
+    const details = catalog.getByRole("region", { name: "Catalog details " + title, exact: true });
+    await expect(details.getByText(/ONA.*10 episodes/)).toBeVisible();
+    await expect(details.getByText("Genres: Action, Sci-Fi", { exact: true })).toBeVisible();
+    const dates = details.getByRole("region", { name: "Confirmed episode dates", exact: true });
+    await expect(dates.getByRole("listitem")).toHaveCount(10);
+    for (const episode of [1, 10]) {
+      const row = dates.getByRole("listitem").filter({ hasText: new RegExp(`^Episode ${episode} ·`) });
+      await expect(row.getByText(day, { exact: true })).toBeVisible();
+      await expect(row).toContainText("Time and track unknown");
+      await expect(row.getByRole("link", { name: "Release source", exact: true })).toHaveAttribute("href", reference);
+    }
+    await expect(details.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+    if (title === original) {
+      await details.getByRole("button", { name: /^View sequel: Cyberpunk: Edgerunners 2/ }).click();
+    } else {
+      await details.getByRole("button", { name: "Close catalog details", exact: true }).click();
+    }
+  }
   await search.fill("");
 }
 

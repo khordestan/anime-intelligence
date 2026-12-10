@@ -167,14 +167,14 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	}
 	// A pre-existing canonical title clashes with the final pack.
 	// Even the already-staged Fire Force pack must roll back.
-	const conflict = "Fullmetal Alchemist (2003)"
+	const conflict = "Cyberpunk: Edgerunners 2"
 	if _, err := admin.Exec(ctx, "INSERT INTO anime(canonical_title) VALUES($1)", conflict); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 0 || !errors.Is(err, errPreviewRefresh) {
 		t.Fatalf("late conflict did not refuse the full batch: %d %v", added, err)
 	}
-	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider, jujutsuKaisenPreviewProvider, alternateAdaptationProvider} {
+	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider, jujutsuKaisenPreviewProvider, alternateAdaptationProvider, edgerunnersPreviewProvider} {
 		exist(p, 0)
 	}
 	exist(previewFilmProvider, 10)
@@ -182,7 +182,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if _, err := admin.Exec(ctx, "DELETE FROM anime WHERE canonical_title=$1", conflict); err != nil {
 		t.Fatal(err)
 	}
-	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 30 || err != nil {
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 32 || err != nil {
 		t.Fatalf("refresh missing packs: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(2*time.Minute)); added != 0 || err != nil {
@@ -198,6 +198,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	exist(dandadanPreviewProvider, 3)
 	exist(jujutsuKaisenPreviewProvider, 5)
 	exist(alternateAdaptationProvider, 4)
+	exist(edgerunnersPreviewProvider, 2)
 	var appliedAnchorVersion string
 	if err := admin.QueryRow(ctx, "SELECT xmin::text FROM anime WHERE id=$1", hunter2011).Scan(&appliedAnchorVersion); err != nil || appliedAnchorVersion != anchorVersion {
 		t.Fatal("the starter row was rewritten during retained refresh")
@@ -214,6 +215,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 		{frierenPreviewProvider, "frieren-s2", "TV", 10, 10}, {blackCloverProvider, "original-tv-2017", "TV", 170, 1},
 		{previewFilmProvider, "chihiro", "MOVIE", 0, 0},
 		{alternateAdaptationProvider, "hunter-1999", "TV", 62, 0},
+		{edgerunnersPreviewProvider, "original-2022", "ONA", 10, 10}, {edgerunnersPreviewProvider, "followup-2026", "ONA", 10, 10},
 		{jujutsuKaisenPreviewProvider, "season-3", "TV", 12, 0}, {jujutsuKaisenPreviewProvider, "film-0", "MOVIE", 0, 0}, {demonSlayerProvider, "mugen-train-tv", "TV", 7, 0}, {demonSlayerProvider, "mugen-train-film", "MOVIE", 0, 0},
 		{reviewedTVNumberingProvider, "classroom-2017-tv", "TV", 12, 0},
 		{reviewedTVNumberingProvider, "classroom-2022-tv", "TV", 13, 0},
@@ -275,8 +277,8 @@ func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
 	defer curator.Close(ctx)
 	defer db.Close()
 	now := time.Now().UTC()
-	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 46 || err != nil {
-		t.Fatalf("expected 46 exact added records: %d %v", added, err)
+	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 48 || err != nil {
+		t.Fatalf("expected 48 exact added records: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Second)); added != 0 || err != nil {
 		t.Fatalf("refresh replay: %d %v", added, err)

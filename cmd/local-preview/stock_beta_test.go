@@ -110,6 +110,9 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 	if err := seedReviewedAlternateAdaptations(ctx, admin, reviewedAt); err != nil {
 		t.Fatal("seed the exact reviewed offline alternate adaptations:", err)
 	}
+	if err := seedReviewedEdgerunners(ctx, admin, reviewedAt); err != nil {
+		t.Fatal("seed the two reviewed offline Edgerunners installments:", err)
+	}
 	if err := seedDoroRehearsal(ctx, admin, reviewedAt); err != nil {
 		t.Fatal("seed the strictly reviewed, offline Dorohedoro sample:", err)
 	}
@@ -620,7 +623,7 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 			switch report {
 			case "Stock beta browser failed: sign-in", "Stock beta browser failed: private library",
 				"Stock beta browser failed: reviewed DanMachi continuity", "Stock beta browser failed: reviewed numbered seasons",
-				"Stock beta browser failed: exact library release settings", "Stock beta browser failed: reviewed genre edition filtering",
+				"Stock beta browser failed: exact library release settings", "Stock beta browser failed: reviewed genre edition filtering", "Stock beta browser failed: reviewed Edgerunners batch dates",
 				"Stock beta browser failed: collapsed unread summary", "Stock beta browser failed: reviewed Fire Force and Dr. Stone", "Stock beta browser failed: year-only Dandadan plan",
 				"Stock beta browser failed: exact Jujutsu Kaisen season and film editions", "Stock beta browser failed: separate alternate adaptations",
 				"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts",
@@ -639,5 +642,5 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	run("", false)
 	revised := correct().Format(time.RFC3339Nano)
 	lifecycle(func() { run(revised, true) })
-	t.Log("stock dashboard: separate progress, attributed dates, immediate collapsed unread totals for both owners, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc; bilingual film question shows 2020 on the film and withholds 2021 on the TV arc; linked Fire Force and Dr. Stone seasons, the separate Ryusui special and undated Terraforming verified; bilingual edition scope withholds wrong season and part answers; Dandadan 12/12 and cited 2027 year-only plan without an episode schedule; Jujutsu Kaisen 24/23/12, distinct undated Season 4 and the separate 2021 film; Hunter 62/148 and Fullmetal 51/64 are alternatives, not sequels; nine reviewed exact TV episode-total citations, no count citation for films or unknown totals")
+	t.Log("stock dashboard: separate progress, attributed dates, immediate collapsed unread totals for both owners, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc; bilingual film question shows 2020 on the film and withholds 2021 on the TV arc; both Edgerunners installments show ten cited historical days with no time, track, or schedule; linked Fire Force and Dr. Stone seasons, the separate Ryusui special and undated Terraforming verified; bilingual edition scope withholds wrong season and part answers; Dandadan 12/12 and cited 2027 year-only plan without an episode schedule; Jujutsu Kaisen 24/23/12, distinct undated Season 4 and the separate 2021 film; Hunter 62/148 and Fullmetal 51/64 are alternatives, not sequels; nine reviewed exact TV episode-total citations, no count citation for films or unknown totals")
 }
