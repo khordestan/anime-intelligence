@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "recordedOn": "2026-12-10",
+  "editions": [
+    {
+      "id": "bb73c19f-0b71-8762-83b1-a3d59fddf51c",
+      "title": "Dorohedoro",
+      "mediaType": "TV",
+      "status": "FINISHED",
+      "year": 2020,
+      "season": 1,
+      "regularEpisodes": 12,
+      "review": "docs/evidence/preview-dorohedoro/README.md",
+      "historicalDayRows": 0
+    },
+    {
+      "id": "4fa88146-aab6-8122-ae84-427bdb2c35f9",
+      "title": "Dorohedoro Season 2",
+      "mediaType": "ONA",
+      "status": "FINISHED",
+      "year": 2026,
+      "season": 2,
+      "regularEpisodes": 11,
+      "review": "docs/evidence/preview-dorohedoro/README.md",
+      "historicalDayRows": 11,
+      "selectedHistoricalDays": {
+        "1": "2026-04-01",
+        "2": "2026-04-01",
+        "3": "2026-04-01",
+        "11": "2026-05-27"
+      },
+      "prequelId": "bb73c19f-0b71-8762-83b1-a3d59fddf51c"
+    },
+    {
+      "id": "82a2ed06-3752-8632-b714-213cb0debf94",
+      "title": "Dorohedoro Season 3",
+      "mediaType": "UNKNOWN",
+      "status": "ANNOUNCED",
+      "year": 0,
+      "season": 3,
+      "regularEpisodes": null,
+      "review": "docs/evidence/preview-dorohedoro/README.md",
+      "historicalDayRows": 0,
+      "prequelId": "4fa88146-aab6-8122-ae84-427bdb2c35f9"
+    },
+    {
+      "id": "58b58ab0-7398-8992-882a-45b483517288",
+      "title": "86 Eighty-Six",
+      "mediaType": "TV",
+      "status": "FINISHED",
+      "year": 2021,
+      "season": 0,
+      "regularEpisodes": 23,
+      "review": "docs/evidence/preview-tv-season-numbering/README.md",
+      "historicalDayRows": 0
+    },
+    {
+      "id": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "title": "Kaiju No. 8 Season 2",
+      "mediaType": "TV",
+      "status": "FINISHED",
+      "year": 2025,
+      "season": 2,
+      "regularEpisodes": 11,
+      "review": "docs/evidence/preview-tv-season-numbering/README.md",
+      "historicalDayRows": 0,
+      "prequelId": "e060240e-82ad-83be-9af1-2b2bf0cb8ce2"
+    },
+    {
+      "id": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "title": "Frieren: Beyond Journey's End Season 2",
+      "mediaType": "TV",
+      "status": "FINISHED",
+      "year": 2026,
+      "season": 2,
+      "regularEpisodes": 10,
+      "review": "docs/evidence/preview-frieren/README.md",
+      "historicalDayRows": 10,
+      "selectedHistoricalDays": {
+        "1": "2026-01-16",
+        "5": "2026-02-13",
+        "6": "2026-02-27",
+        "10": "2026-03-27"
+      },
+      "prequelId": "b8e93a0d-d947-8a7e-9c58-a2952c0f87d5"
+    },
+    {
+      "id": "750cce62-710f-8d24-9f0b-36cfc4a2e4b6",
+      "title": "Frieren: Beyond Journey's End Season 3",
+      "mediaType": "TV",
+      "status": "ANNOUNCED",
+      "year": 2027,
+      "season": 3,
+      "regularEpisodes": null,
+      "review": "docs/evidence/preview-frieren/README.md",
+      "historicalDayRows": 0,
+      "prequelId": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "premierePlan": {
+        "period": "2027-10",
+        "reference": "https://frieren-anime.jp/news/5417/"
+      }
+    },
+    {
+      "id": "b63cb7d0-8ec4-8e9f-9011-d641a0dadb06",
+      "title": "Solo Leveling Season 2: Arise from the Shadow",
+      "mediaType": "TV",
+      "status": "FINISHED",
+      "year": 2025,
+      "season": 2,
+      "regularEpisodes": 13,
+      "review": "docs/evidence/preview-progression-continuations/README.md",
+      "historicalDayRows": 0,
+      "reviewedStyles": [
+        "power.leveling_outside_game",
+        "power.leveling_system"
+      ]
+    },
+    {
+      "id": "410351eb-3f58-8bc5-826c-9e471969addf",
+      "title": "Shangri-La Frontier Season 2",
+      "mediaType": "TV",
+      "status": "FINISHED",
+      "year": 2024,
+      "season": 2,
+      "regularEpisodes": 25,
+      "review": "docs/evidence/preview-progression-continuations/README.md",
+      "historicalDayRows": 2,
+      "selectedHistoricalDays": {
+        "24": "2025-03-23",
+        "25": "2025-03-30"
+      },
+      "reviewedStyles": [
+        "power.leveling_in_game",
+        "power.leveling_system"
+      ]
+    },
+    {
+      "id": "12e9dd22-de52-85eb-97b2-b202181e5d51",
+      "title": "Shangri-La Frontier Season 3",
+      "mediaType": "TV",
+      "status": "ANNOUNCED",
+      "year": 2027,
+      "season": 3,
+      "regularEpisodes": null,
+      "review": "docs/evidence/preview-progression-continuations/README.md",
+      "historicalDayRows": 0,
+      "prequelId": "410351eb-3f58-8bc5-826c-9e471969addf",
+      "premierePlan": {
+        "period": "2027-01-10",
+        "reference": "https://anime.shangrilafrontier.com/onair/"
+      },
+      "reviewedStyles": []
+    }
+  ]
+}

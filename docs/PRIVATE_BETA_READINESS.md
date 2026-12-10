@@ -65,6 +65,12 @@ live alerts. Where-to-watch and the Iran pilot remain deferred.
 
 ## Reproduce the offline starting point
 
+The [frozen ten-edition offline cohort](evidence/private-beta-offline-cohort/README.md)
+checks the restricted PostgreSQL details route against existing reviewed
+observations. The sample covers split numbering, returning seasons, day and
+month plans, and explicit unknowns. It does not clear production source
+rights, independent accuracy or the real-account gate.
+
 Run these small probes from the checkout root. After Go dependencies are
 available, the commands need no database, provider access, accounts or model.
 
