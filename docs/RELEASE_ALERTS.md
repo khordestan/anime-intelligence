@@ -44,7 +44,7 @@ The latest-page query selects at most 101 distinct eligible events in occurrence
 
 hasMore describes eligibility at this poll's query snapshot, not an exact backlog count or a promise about later arrivals. created counts successful new inserts, not unread/returned notices. nextCursor continues to mean older already materialized history; it is independent of pending events. If another eligible event exists, `oldestPendingAt` is its occurrence time. It reflects the first event beyond the batch from that snapshot. History pages omit materialization and never drain the backlog. All status is owner scoped and verified-email protected.
 
-The dashboard displays a catch-up notice on the latest page when hasMore is true. Manual Refresh alerts or the existing one-minute polling continues with another bounded batch. It does not loop immediately or create a background delivery channel. Successful polls replace the status; failed refreshes preserve the previous page/status for retry. History hides the catch-up notice and account changes reset it.
+The dashboard displays a catch-up notice on the latest page when hasMore is true. Manual Refresh alerts or the existing one-minute polling continues with another bounded batch. It does not loop immediately or create a background delivery channel. Successful polls replace the status; failed refreshes preserve the previous page/status for retry. History hides the catch-up notice and account changes reset it. Returning from history checks one batch, then resumes the one-minute poll without an immediate second request.
 
 ## Marking all alerts read
 

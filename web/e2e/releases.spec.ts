@@ -236,6 +236,53 @@ test("release catch-up is separate from history and clears after the next checke
   await expect(pending).toHaveCount(0);
 });
 
+test("returning from release history checks one batch before the next poll", async ({ page }) => {
+  const api = await mockReleases(page, false, true);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true, get: () => document.documentElement?.dataset.visibility ?? "visible",
+    });
+  });
+  await page.goto("/");
+  await login(page, "release-history-return@example.test");
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  const latestCalls = () => api.calls.filter(call => call.path === "/notifications" && !call.query.includes("cursor=")).length;
+  const refresh = panel.getByRole("button", { name: "Refresh alerts", exact: true });
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+  expect(latestCalls()).toBe(1);
+
+  const older = panel.getByRole("button", { name: "Older notifications", exact: true });
+  await older.click();
+  await expect(panel.getByText("Could not refresh release alerts. Try again.", { exact: true })).toBeVisible();
+  await older.click();
+  await expect(panel.getByText("Older synthetic release", { exact: true })).toBeVisible();
+  await page.clock.runFor(61_000);
+  expect(latestCalls()).toBe(1);
+
+  await panel.getByRole("button", { name: "Back to latest alerts", exact: true }).click();
+  await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  await page.clock.runFor(1_000);
+  expect(latestCalls()).toBe(2);
+
+  await page.clock.fastForward(61_000);
+  await expect.poll(latestCalls).toBe(3);
+  await expect(refresh).toBeEnabled();
+
+  await page.evaluate(() => { document.documentElement.dataset.visibility = "hidden"; });
+  await page.clock.fastForward(61_000);
+  expect(latestCalls()).toBe(3);
+  await page.evaluate(() => { document.documentElement.dataset.visibility = "visible"; });
+  await page.clock.fastForward(61_000);
+  await expect.poll(latestCalls).toBe(4);
+
+  await panel.getByRole("button", { name: "Hide release alerts", exact: true }).click();
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  await expect.poll(latestCalls).toBe(5);
+});
+
 test("marking all release alerts read refreshes the current list", async ({ page }) => {
   const api = await mockReleases(page);
   await page.goto("/");

@@ -39,6 +39,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   ref?: Ref<ReleaseAlertsHandle>;
 }) {
   const [open, setOpen] = useState(false);
+  const wasOpen = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
   const visit = useRef(0);
@@ -132,8 +133,12 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     }
   }, [client, read, onError]);
   useEffect(() => {
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
     if (!open || cursor) return;
-    void refresh();
+    // Returning from history already checked the latest page. Resume only
+    // the timer so the same click cannot materialize another batch.
+    if (opening) void refresh();
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, alertRefreshInterval);
