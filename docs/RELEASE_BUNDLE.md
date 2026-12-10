@@ -59,16 +59,21 @@ Both owners complete the original season, but only the owner who follows the
 whole franchise receives the SUB debut of the sequel. The other owner
 follows just the original and cannot change the alert's read state. A
 replay and a newer observation of the same episode leave one notice with
-the same ID after another stock API restart. No release emails, push
-subscriptions or catalog jobs are produced. No host configuration or
-existing database is used; the disposable database and proof mailbox are
-removed at exit.
+the same ID after another stock API restart. It then imports a contradictory
+timestamp for that same fictional episode and track. The restricted reviewer
+lists the exact revision and previews, records and replays its digest-bound
+correction. After another API restart the original owner sees the same read
+history item marked retracted with the revised time, not a second notice; the
+other owner's inbox remains empty. No release emails, push subscriptions or
+catalog jobs are produced. No host configuration or existing database is
+used; the disposable database and proof mailbox are removed at exit.
 
 With the pinned web dependencies and Playwright's Chromium installed, set
 `STOCK_BETA_BROWSER=1` on the same command and keep loopback port 3000 free.
 The optional phase builds the stock dashboard and signs both owners in through
 separate clean browser contexts after the API restart. It checks each owner's
-own progress, ratings and inbox and verifies the exact Dorohedoro source link.
+own progress, ratings and inbox before and after the reviewed correction,
+and verifies the exact Dorohedoro source link.
 Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` or `PLAYWRIGHT_BROWSERS_PATH` to point
 to the installed browser, and optionally `STOCK_BETA_NPM_CACHE` for an
 existing private npm cache outside the checkout and temporary test data.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium, expect } from "@playwright/test";
 
-const { APIAddress, Owners } = JSON.parse(readFileSync(0, "utf8"));
+const { APIAddress, Owners, RevisedReleaseAt } = JSON.parse(readFileSync(0, "utf8"));
 const dashboard = "http://127.0.0.1:3000";
 assert.match(APIAddress, /^127\.0\.0\.1:[1-9][0-9]{0,4}$/);
 assert.equal(Owners.length, 2);
@@ -65,7 +65,21 @@ try {
       if (owner.ExpectsRelease) {
         await expect(notices).toContainText("New episode released");
         await expect(notices).toContainText("Local Preview: Sample Season 2 · Episode 1 (SUB)");
-        await expect(notices.getByRole("button", { name: "Mark as read", exact: true })).toBeVisible();
+        const markRead = notices.getByRole("button", { name: "Mark as read", exact: true });
+        if (RevisedReleaseAt) {
+          phase = "reviewed correction";
+          await expect(notices.getByText("Retracted", { exact: true })).toBeVisible();
+          await expect(notices.getByText("This release notice was withdrawn after a catalog review.", { exact: true })).toBeVisible();
+          phase = "reviewed correction timestamp";
+          const time = notices.locator("time");
+          await expect(time).toBeVisible();
+          assert.equal(Date.parse(await time.getAttribute("datetime")), Date.parse(RevisedReleaseAt));
+          phase = "reviewed correction read status";
+          await expect(markRead).toHaveCount(0);
+        } else {
+          await expect(notices.getByText("Retracted", { exact: true })).toHaveCount(0);
+          await expect(markRead).toBeVisible();
+        }
       } else {
         await expect(alerts.getByText("No release notifications yet.", { exact: true })).toBeVisible();
       }
