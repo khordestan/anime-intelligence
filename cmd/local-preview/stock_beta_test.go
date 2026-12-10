@@ -104,6 +104,9 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 	if err := seedReviewedDandadan(ctx, admin, reviewedAt); err != nil {
 		t.Fatal("seed the exact reviewed offline Dandadan editions:", err)
 	}
+	if err := seedReviewedJujutsuKaisen(ctx, admin, reviewedAt); err != nil {
+		t.Fatal("seed the exact reviewed offline Jujutsu Kaisen editions:", err)
+	}
 	if err := seedDoroRehearsal(ctx, admin, reviewedAt); err != nil {
 		t.Fatal("seed the strictly reviewed, offline Dorohedoro sample:", err)
 	}
@@ -616,6 +619,7 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 				"Stock beta browser failed: reviewed DanMachi continuity", "Stock beta browser failed: reviewed numbered seasons",
 				"Stock beta browser failed: exact library release settings", "Stock beta browser failed: reviewed genre edition filtering",
 				"Stock beta browser failed: collapsed unread summary", "Stock beta browser failed: reviewed Fire Force and Dr. Stone", "Stock beta browser failed: year-only Dandadan plan",
+				"Stock beta browser failed: exact Jujutsu Kaisen season and film editions",
 				"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts",
 				"Stock beta browser failed: reviewed correction", "Stock beta browser failed: reviewed correction timestamp",
 				"Stock beta browser failed: reviewed correction read status",
@@ -632,5 +636,5 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	run("", false)
 	revised := correct().Format(time.RFC3339Nano)
 	lifecycle(func() { run(revised, true) })
-	t.Log("stock dashboard: separate progress, attributed dates, immediate collapsed unread totals for both owners, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc; linked Fire Force and Dr. Stone seasons, the separate Ryusui special and undated Terraforming verified; bilingual edition scope withholds wrong season and part answers; Dandadan 12/12 and cited 2027 year-only plan without an episode schedule")
+	t.Log("stock dashboard: separate progress, attributed dates, immediate collapsed unread totals for both owners, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc; linked Fire Force and Dr. Stone seasons, the separate Ryusui special and undated Terraforming verified; bilingual edition scope withholds wrong season and part answers; Dandadan 12/12 and cited 2027 year-only plan without an episode schedule; Jujutsu Kaisen 24/23/12, distinct undated Season 4 and the separate 2021 film")
 }

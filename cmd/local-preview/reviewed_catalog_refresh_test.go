@@ -149,14 +149,14 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	}
 	// The alias of the last franchise clashes with its existing edition.
 	// Even the already-staged Fire Force pack must roll back.
-	const conflict = "Dr Stone Season 4"
+	const conflict = "Jujutsu Kaisen Season 4"
 	if _, err := admin.Exec(ctx, "INSERT INTO anime(canonical_title) VALUES($1)", conflict); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 0 || !errors.Is(err, errPreviewRefresh) {
 		t.Fatalf("late conflict did not refuse the full batch: %d %v", added, err)
 	}
-	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider} {
+	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider, jujutsuKaisenPreviewProvider} {
 		exist(p, 0)
 	}
 	exist(previewFilmProvider, 10)
@@ -164,7 +164,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if _, err := admin.Exec(ctx, "DELETE FROM anime WHERE canonical_title=$1", conflict); err != nil {
 		t.Fatal(err)
 	}
-	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 23 || err != nil {
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 28 || err != nil {
 		t.Fatalf("refresh missing packs: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(2*time.Minute)); added != 0 || err != nil {
@@ -178,6 +178,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	exist(fireForcePreviewProvider, 3)
 	exist(drStonePreviewProvider, 6)
 	exist(dandadanPreviewProvider, 3)
+	exist(jujutsuKaisenPreviewProvider, 5)
 	var oldFilmTime time.Time
 	if err := admin.QueryRow(ctx, `SELECT s.observed_at FROM catalog_sync_state s JOIN data_sources d ON d.id=s.source_id WHERE d.provider_key=$1`, previewFilmProvider).Scan(&oldFilmTime); err != nil || !oldFilmTime.Equal(now) {
 		t.Fatalf("already installed source was rewritten: %v", err)
@@ -188,7 +189,8 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 		total, dates          int
 	}{
 		{frierenPreviewProvider, "frieren-s2", "TV", 10, 10}, {blackCloverProvider, "original-tv-2017", "TV", 170, 1},
-		{previewFilmProvider, "chihiro", "MOVIE", 0, 0}, {demonSlayerProvider, "mugen-train-tv", "TV", 7, 0}, {demonSlayerProvider, "mugen-train-film", "MOVIE", 0, 0},
+		{previewFilmProvider, "chihiro", "MOVIE", 0, 0},
+		{jujutsuKaisenPreviewProvider, "season-3", "TV", 12, 0}, {jujutsuKaisenPreviewProvider, "film-0", "MOVIE", 0, 0}, {demonSlayerProvider, "mugen-train-tv", "TV", 7, 0}, {demonSlayerProvider, "mugen-train-film", "MOVIE", 0, 0},
 		{reviewedTVNumberingProvider, "classroom-2017-tv", "TV", 12, 0},
 		{reviewedTVNumberingProvider, "classroom-2022-tv", "TV", 13, 0},
 		{reviewedTVNumberingProvider, "classroom-2024-tv", "TV", 13, 0},
@@ -249,8 +251,8 @@ func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
 	defer curator.Close(ctx)
 	defer db.Close()
 	now := time.Now().UTC()
-	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 39 || err != nil {
-		t.Fatalf("expected 39 exact added records: %d %v", added, err)
+	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 44 || err != nil {
+		t.Fatalf("expected 44 exact added records: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Second)); added != 0 || err != nil {
 		t.Fatalf("refresh replay: %d %v", added, err)

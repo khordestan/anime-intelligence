@@ -53,7 +53,14 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   It keeps existing owners' history and doesn't add schedules or alerts. Fresh
   previews already include the films.
 
-- **Retained preview catalog refresh.** One explicit [local command](README.md#disposable-postgresql-preview) adds missing reviewed Frieren, Black Clover, Studio Ghibli and Demon Slayer packs in a single transaction. It keeps existing accounts and tracking, verifies complete packs without rewriting them, and refuses conflicting or incomplete ones. It does not activate a live source.
+- **Retained preview catalog refresh.** One explicit [local command](README.md#disposable-postgresql-preview) adds missing packs listed in the setup guide in a single transaction. It keeps existing accounts and tracking, verifies complete packs without rewriting them, and refuses conflicting or incomplete ones. It does not activate a live source.
+
+- **Preview Jujutsu Kaisen editions.** The [bounded review](docs/evidence/preview-jujutsu-kaisen/README.md)
+  links the 24-, 23- and 12-episode TV runs to the separately numbered, undated
+  fourth season. The 2021 film is a distinct title outside the regular TV
+  chain. Fresh preview coverage is 122 real editions, including 99 known totals
+  out of 106 episode-format editions. Neither the added records nor the
+  optional retained refresh creates schedules or enables a live source.
 
 - **Preview Demon Slayer.** Five [reviewed TV arcs](docs/evidence/preview-demon-slayer/README.md) keep their own episode totals. The seven-episode Mugen Train TV arc and its theatrical alternative have different IDs and separate tracking. No release evidence or live availability was added. The explicit local refresh also adds these records to an older synthetic rehearsal.
 

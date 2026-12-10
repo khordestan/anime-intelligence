@@ -51,6 +51,8 @@ try {
         await verifyRecentFranchises(page);
         phase = "year-only Dandadan plan";
         await verifyDandadanYearOnlyPlan(page);
+        phase = "exact Jujutsu Kaisen season and film editions";
+        await verifyJujutsuKaisenEditions(page);
       }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
@@ -368,6 +370,39 @@ async function verifyRecentFranchises(page) {
   await expect(panel(seasons[4]).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
   await expect(panel(seasons[4]).getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveCount(0);
   await close(seasons[4]);
+  await search.fill("");
+}
+
+async function verifyJujutsuKaisenEditions(page) {
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const search = catalog.getByPlaceholder("Search starter catalog…");
+  const title = "Jujutsu Kaisen";
+  const film = title + " 0";
+  const season = n => title + " Season " + n;
+  const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
+  const open = name => catalog.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+  const close = name => panel(name).getByRole("button", { name: "Close catalog details", exact: true }).click();
+  const sequel = (from, to) => panel(from).getByRole("button", { name: "View sequel: " + to }).click();
+  await search.fill(title);
+  await open(title);
+  await expect(panel(title).getByText(/2020 · 24 episodes/)).toBeVisible();
+  await panel(title).getByRole("button", { name: "View side story: " + film + " · MOVIE · FINISHED", exact: true }).click();
+  await expect(panel(film).getByText(/MOVIE.*2021/)).toBeVisible();
+  await expect(panel(film).getByText(/No episode total is recorded for this film/)).toBeVisible();
+  await close(film);
+  await open(title);
+  await sequel(title, season(2));
+  await expect(panel(season(2)).getByText(/2023 · 23 episodes/)).toBeVisible();
+  await sequel(season(2), season(3));
+  await expect(panel(season(3)).getByText(/2026 · 12 episodes/)).toBeVisible();
+  await expect(panel(season(3)).getByRole("button", { name: /View sequel: Jujutsu Kaisen Season 4.*ANNOUNCED/ })).toBeVisible();
+  await sequel(season(3), season(4));
+  const announced = panel(season(4));
+  await expect(announced.getByText("Season 4", { exact: true })).toBeVisible();
+  await expect(announced.getByText(/TV.*Episode total unknown/).first()).toBeVisible();
+  await expect(announced.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  await expect(announced.getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveCount(0);
+  await close(season(4));
   await search.fill("");
 }
 

@@ -256,3 +256,12 @@ title-level plans now span year, month and day precision; 69 historical
 day rows across 16 editions and zero timed confirmations are unchanged.
 The operator's aggregate records year-only plans separately from month
 plans, day plans, predictions and timed confirmations.
+
+The [Jujutsu Kaisen edition review](evidence/preview-jujutsu-kaisen/README.md)
+adds three completed seasons, a separately numbered Season 4 without a
+premiere, and the original theatrical prequel. The fresh preview has
+**124 editions (122 real, two fictional)**: **99 of 106** real episode-format
+editions have a known total, **52 of 122** have a genre, and **24 of 122**
+have a published reviewed style. The film is outside the episode denominator
+and the linked TV season chain. The four recorded premiere plans, 69
+historical days across 16 editions, and zero timed confirmations are unchanged.
