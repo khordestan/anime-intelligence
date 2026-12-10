@@ -58,7 +58,8 @@ jobs:
       fail-fast: false
       matrix:
         suite: [postgres, identity]
-    runs-on: ubuntu-latest
+    # Keep both real-API browser suites on the same Playwright OS as frontend.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       E2E_REAL_API: "1"
