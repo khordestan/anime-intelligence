@@ -10,7 +10,7 @@ import (
 )
 
 func TestAnalyzeDoesNotUseAnotherEpisodeForNumberedQuestion(t *testing.T) {
-	handler := NewHandler(trackAnalysisCatalog{})
+	handler := NewHandler(trackAnalysisCatalog{seasonNumber: 2})
 	for _, tc := range []struct {
 		name, question, field       string
 		number                      int

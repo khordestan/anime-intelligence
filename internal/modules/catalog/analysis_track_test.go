@@ -13,13 +13,17 @@ import (
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
-type trackAnalysisCatalog struct{ store.Repository }
+type trackAnalysisCatalog struct {
+	store.Repository
+	seasonNumber int32
+}
 
-func (trackAnalysisCatalog) CatalogDetails(_ context.Context, id string) (store.CatalogDetails, bool, error) {
+func (c trackAnalysisCatalog) CatalogDetails(_ context.Context, id string) (store.CatalogDetails, bool, error) {
 	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	return store.CatalogDetails{
 		Anime:                 store.Anime{ID: id, Title: "Synthetic installment", Status: "ANNOUNCED", ReleaseYear: 2090},
 		Genres:                []string{"Adventure"},
+		SeasonNumber:          c.seasonNumber,
 		ConfirmedEpisodeDates: []store.CatalogConfirmedEpisodeDate{{Number: 1, Date: "2020-01-01", Reference: "https://example.test/airing"}},
 		Episodes: []store.CatalogEpisode{
 			{Number: 1, Track: "SUB", ReleasedAt: &past, Provider: "sub-release"},

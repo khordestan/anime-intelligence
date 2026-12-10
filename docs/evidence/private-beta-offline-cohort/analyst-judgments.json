@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "recordedOn": "2026-12-10",
+  "cases": [
+    {
+      "id": "kaiju-total-fa",
+      "question": "این انیمه چند قسمته؟",
+      "animeId": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "kind": "value",
+      "field": "episodeCount",
+      "value": "11"
+    },
+    {
+      "id": "kaiju-dub-count-en",
+      "question": "How many episodes are dubbed?",
+      "animeId": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "kind": "unmatched",
+      "field": "episodeCount"
+    },
+    {
+      "id": "kaiju-final-day-fa",
+      "question": "قسمت ۱۱ کی پخش شد؟",
+      "animeId": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "kind": "day",
+      "releaseScope": {
+        "episodeNumber": 11
+      },
+      "field": "confirmedReleases",
+      "value": "2025-09-27",
+      "reference": "https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202509/28669_202509272315.html"
+    },
+    {
+      "id": "kaiju-dub-fa",
+      "question": "قسمت ۱۱ دوبله کی پخش شد؟",
+      "animeId": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "kind": "unknown",
+      "releaseScope": {
+        "episodeNumber": 11,
+        "track": "DUB"
+      },
+      "field": "confirmedReleases"
+    },
+    {
+      "id": "kaiju-wrong-episode-fa",
+      "question": "قسمت ۱۱ کی پخش شد؟",
+      "animeId": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "kind": "unknown",
+      "releaseScope": {
+        "episodeNumber": 1
+      },
+      "field": "confirmedReleases"
+    },
+    {
+      "id": "kaiju-wrong-selected-season-fa",
+      "question": "قسمت ۱۱ فصل اول کی پخش شد؟",
+      "animeId": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "kind": "unknown",
+      "releaseScope": {
+        "episodeNumber": 11
+      },
+      "field": "confirmedReleases"
+    },
+    {
+      "id": "kaiju-right-selected-season-fa",
+      "question": "قسمت ۱۱ فصل دوم کی پخش شد؟",
+      "animeId": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "kind": "day",
+      "releaseScope": {
+        "episodeNumber": 11
+      },
+      "field": "confirmedReleases",
+      "value": "2025-09-27",
+      "reference": "https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202509/28669_202509272315.html"
+    },
+    {
+      "id": "frieren-matching-en",
+      "question": "When did episode 6 of season 2 air?",
+      "animeId": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "kind": "day",
+      "releaseScope": {
+        "episodeNumber": 6
+      },
+      "field": "confirmedReleases",
+      "value": "2026-02-27",
+      "reference": "https://frieren-anime.jp/story/2nd/ep34/"
+    },
+    {
+      "id": "frieren-mismatch-en",
+      "question": "When did episode 6 of season 1 air?",
+      "animeId": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "kind": "unknown",
+      "releaseScope": {
+        "episodeNumber": 6
+      },
+      "field": "confirmedReleases"
+    },
+    {
+      "id": "frieren-range-en",
+      "question": "When did episode 6 of seasons 1–2 air?",
+      "animeId": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "kind": "unknown",
+      "releaseScope": {
+        "episodeNumber": 6
+      },
+      "field": "confirmedReleases"
+    },
+    {
+      "id": "frieren-batch-en",
+      "question": "When did episode 6 of season 1 and season 2 air?",
+      "animeId": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "kind": "unknown",
+      "releaseScope": {
+        "episodeNumber": 6
+      },
+      "field": "confirmedReleases"
+    },
+    {
+      "id": "frieren-plan-en",
+      "question": "When is the upcoming season 3 premiere?",
+      "animeId": "750cce62-710f-8d24-9f0b-36cfc4a2e4b6",
+      "kind": "plan",
+      "field": "upcomingSchedule",
+      "value": "2027-10",
+      "reference": "https://frieren-anime.jp/news/5417/"
+    },
+    {
+      "id": "frieren-wrong-plan-en",
+      "question": "When is the upcoming season 4 premiere?",
+      "animeId": "750cce62-710f-8d24-9f0b-36cfc4a2e4b6",
+      "kind": "unknown",
+      "field": "upcomingSchedule"
+    },
+    {
+      "id": "shangri-in-game-en",
+      "question": "Does this have in-game progression?",
+      "animeId": "410351eb-3f58-8bc5-826c-9e471969addf",
+      "kind": "style",
+      "field": "curatedFeatures",
+      "reference": "https://anime.shangrilafrontier.com/1st2nd/story/ep30/",
+      "featureKey": "power.leveling_in_game"
+    },
+    {
+      "id": "shangri-announced-unknown-fa",
+      "question": "لول‌آپش خارج از بازیه یا داخل بازی؟",
+      "animeId": "12e9dd22-de52-85eb-97b2-b202181e5d51",
+      "kind": "unknown",
+      "field": "curatedFeatures"
+    },
+    {
+      "id": "solo-outside-game-en",
+      "question": "Does this have leveling outside a game?",
+      "animeId": "b63cb7d0-8ec4-8e9f-9011-d641a0dadb06",
+      "kind": "style",
+      "field": "curatedFeatures",
+      "reference": "https://www.aniplex.co.jp/lineup/sololeveling-2/story/",
+      "featureKey": "power.leveling_outside_game"
+    }
+  ]
+}

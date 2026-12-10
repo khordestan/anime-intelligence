@@ -81,6 +81,11 @@ editions and on six preselected calendar-day fields. The three announced
 editions and the online edition were not evaluated there. The result
 corroborates that slice, not broad accuracy or a confirmed-release feed.
 
+The [offline analyst evidence gate](CATALOG_ANALYST.md#verify-actual-bilingual-evidence-not-just-selected-topics)
+complements topic selection by checking exact values, citations and unknowns
+against the restricted PostgreSQL preview. Its 16 frozen questions are
+targeted examples, not representative evidence for the intelligence gate.
+
 Run these small probes from the checkout root. After Go dependencies are
 available, the commands need no database, provider access, accounts or model.
 
