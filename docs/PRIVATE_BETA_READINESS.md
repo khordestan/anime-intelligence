@@ -74,7 +74,12 @@ rights, independent accuracy or the real-account gate.
 An [independent archive scope check](evidence/private-beta-offline-cohort/MADB_REGULAR_TV.md)
 found that the pinned MADB regular-series file predates all six finished TV
 editions in the cohort, despite the November 2026 package date. Keep the
-recent-edition accuracy and confirmed-release source gates open.
+recent-edition accuracy and confirmed-release source gates open. A separate
+[TVmaze listing comparison](evidence/private-beta-offline-cohort/TVMAZE_COMPARISON.md)
+agrees on first year and regular numbering/count for the six completed TV
+editions and on six preselected calendar-day fields. The three announced
+editions and the online edition were not evaluated there. The result
+corroborates that slice, not broad accuracy or a confirmed-release feed.
 
 Run these small probes from the checkout root. After Go dependencies are
 available, the commands need no database, provider access, accounts or model.
