@@ -63,7 +63,12 @@
       "season": 2,
       "regularEpisodes": 11,
       "review": "docs/evidence/preview-tv-season-numbering/README.md",
-      "historicalDayRows": 0,
+      "historicalDayRows": 11,
+      "selectedHistoricalDays": {
+        "1": "2025-07-19",
+        "4": "2025-08-09",
+        "11": "2025-09-27"
+      },
       "prequelId": "e060240e-82ad-83be-9af1-2b2bf0cb8ce2"
     },
     {
