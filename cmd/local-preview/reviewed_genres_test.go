@@ -48,6 +48,35 @@ func TestPreviewGenresRejectUnreviewedScope(t *testing.T) {
 	}
 }
 
+func TestClassicGenresRejectIncompleteOrConflictingEdition(t *testing.T) {
+	file, err := os.Open("../../" + classicBatchPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	snapshot, _, err := decodeClassicBatch(file, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := slices.IndexFunc(snapshot.Titles, func(r feed.Title) bool { return r.ExternalID == "hikaru-no-go-2001" })
+	if target < 0 {
+		t.Fatal("missing explicit Hikaru no Go review target")
+	}
+	wrongTotal := 74
+	for _, total := range []*int{nil, &wrongTotal} {
+		badSnapshot := snapshot
+		badSnapshot.Titles = slices.Clone(snapshot.Titles)
+		badSnapshot.Titles[target].EpisodeCount = total
+		if got, err := withPreviewGenres(badSnapshot); err == nil || len(got.Titles) != 0 {
+			t.Fatal("a missing or conflicting total must not partially apply reviews")
+		}
+	}
+	snapshot.Titles = slices.Delete(snapshot.Titles, target, target+1)
+	if got, err := withPreviewGenres(snapshot); err == nil || len(got.Titles) != 0 {
+		t.Fatal("a missing exact title must not partially apply reviews")
+	}
+}
+
 func TestFreshPreviewReviewedGenres(t *testing.T) {
 	if os.Getenv("LOCAL_PREVIEW_INTEGRATION") != "1" {
 		t.Skip("set LOCAL_PREVIEW_INTEGRATION=1 with disposable PostgreSQL 17 binaries on PATH")
@@ -109,9 +138,18 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		return nil
 	}
 	reviewed := map[string][]string{
-		"Wistoria: Wand and Sword":                          {"Action", "Fantasy"},
-		"Mashle: Magic and Muscles":                         {"Comedy", "Fantasy"},
-		"Little Witch Academia":                             {"Fantasy"},
+		"Naruto":                  {"Action", "Fantasy"},
+		"Bleach":                  {"Action", "Fantasy"},
+		"Cowboy Bebop":            {"Action", "Sci-Fi"},
+		"Sailor Moon":             {"Action", "Fantasy"},
+		"Neon Genesis Evangelion": {"Action", "Sci-Fi"},
+		"Naruto Shippuden":        {"Action", "Fantasy"},
+		"Code Geass: Lelouch of the Rebellion R2": {"Sci-Fi"},
+		"Yu Yu Hakusho":             {"Action", "Fantasy"},
+		"Hikaru no Go":              {"Drama", "Sports"},
+		"Wistoria: Wand and Sword":  {"Action", "Fantasy"},
+		"Mashle: Magic and Muscles": {"Comedy", "Fantasy"},
+		"Little Witch Academia":     {"Fantasy"},
 		"Is It Wrong to Try to Pick Up Girls in a Dungeon?": {"Adventure", "Fantasy"},
 		"Delicious in Dungeon":                              {"Comedy", "Fantasy"},
 		"Solo Leveling":                                     {"Action", "Fantasy"},
@@ -146,7 +184,8 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		titles       []string
 	}{
 		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mob Psycho 100", "Ouran High School Host Club"}},
-		{"Sci-Fi", "", []string{"Code Geass: Lelouch of the Rebellion", "Parasyte -the maxim-"}},
+		{"Sci-Fi", "", []string{"Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
+		{"Sports", "", []string{"Hajime no Ippo: Champion Road", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising", "Hajime no Ippo: The Fighting!", "Hikaru no Go"}},
 		{"Fantasy", "Leveling outside a game", []string{"Is It Wrong to Try to Pick Up Girls in a Dungeon?", "Solo Leveling"}},
 		{"Shonen", "", nil},
 	}

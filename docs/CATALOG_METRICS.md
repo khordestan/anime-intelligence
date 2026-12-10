@@ -140,3 +140,9 @@ found **22 of 83** real editions with at least one reviewed public style,
 up from 16, with genre coverage unchanged at 19. The test verifies
 visible editorial evidence, not the relevance or ordering of personalized
 recommendations.
+
+The [classic television genre batch](evidence/preview-genres/README.md#classic-television-batch)
+raised genre presence from **19 to 28 of 83** real editions. The same sweep
+still found 22 with a reviewed style, 67 of 70 with a known episode total, and
+zero timed confirmations. One genre is sufficient for presence; the test does
+not judge whether every applicable label is covered.
