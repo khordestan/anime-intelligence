@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26.x"
+          go-version-file: go.mod
           cache: true
       - run: go test ./...
       - run: go test -race ./...
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26.x"
+          go-version-file: go.mod
           cache: true
       - uses: actions/setup-node@v4
         with:
@@ -167,7 +167,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26.x"
+          go-version-file: go.mod
           cache: true
       - name: PostgreSQL runtime, authentication, isolation and migration tests
         env:
@@ -322,7 +322,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26.x"
+          go-version-file: go.mod
           cache: true
       - name: Exercise isolated logical restore, RLS, key recovery and offline fencing
         env:
@@ -339,7 +339,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26.x"
+          go-version-file: go.mod
           cache: true
       - name: Install checksum-pinned Prometheus LTS test tooling
         run: scripts/install-promtool.sh "$RUNNER_TEMP/anime-promtool"
