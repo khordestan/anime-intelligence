@@ -375,21 +375,35 @@ async function verifyRecentFranchises(page) {
   await search.fill("");
 }
 
+async function verifyEpisodeTotalSource(panel, href) {
+  const link = panel.getByRole("link", { name: /^Episode total source:/ });
+  if (href) {
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  } else {
+    await expect(link).toHaveCount(0);
+  }
+}
+
 async function verifyAlternateAdaptations(page) {
   const catalog = page.getByRole("region", { name: "Catalog", exact: true });
   const search = catalog.getByPlaceholder("Search starter catalog…");
   const open = name => catalog.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
   const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
-  for (const [query, first, second, firstFacts, secondFacts] of [
-    ["Hunter x Hunter", "Hunter × Hunter (1999)", "Hunter x Hunter (2011)", /1999 · 62 episodes/, /2011 · 148 episodes/],
-    ["Fullmetal Alchemist", "Fullmetal Alchemist (2003)", "Fullmetal Alchemist: Brotherhood", /2003 · 51 episodes/, /2009 · 64 episodes/],
+  for (const [query, first, second, firstFacts, secondFacts, firstSource, secondSource] of [
+    ["Hunter x Hunter", "Hunter × Hunter (1999)", "Hunter x Hunter (2011)", /1999 · 62 episodes/, /2011 · 148 episodes/,
+      "https://www.nippon-animation.co.jp/work/1803/", "https://www.ntv.co.jp/english/pc/2011/08/hunter-x-hunter.html"],
+    ["Fullmetal Alchemist", "Fullmetal Alchemist (2003)", "Fullmetal Alchemist: Brotherhood", /2003 · 51 episodes/, /2009 · 64 episodes/,
+      "https://online.aniplex.co.jp/itemTqLEXigu.html", "https://www.aniplex.co.jp/lineup/hagarenfa/products/detail/?id=2238"],
   ]) {
     await search.fill(query);
     await open(first);
     await expect(panel(first).getByText(firstFacts)).toBeVisible();
+    await verifyEpisodeTotalSource(panel(first), firstSource);
     await expect(panel(first).getByRole("button", { name: /View sequel:/ })).toHaveCount(0);
     await panel(first).getByRole("button", { name: "View alternative: " + second + " · TV · FINISHED", exact: true }).click();
     await expect(panel(second).getByText(secondFacts)).toBeVisible();
+    await verifyEpisodeTotalSource(panel(second), secondSource);
     await expect(panel(second).getByRole("button", { name: /View prequel:/ })).toHaveCount(0);
     await panel(second).getByRole("button", { name: "Close catalog details", exact: true }).click();
   }
@@ -409,20 +423,25 @@ async function verifyJujutsuKaisenEditions(page) {
   await search.fill(title);
   await open(title);
   await expect(panel(title).getByText(/2020 · 24 episodes/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(title), "https://jujutsukaisen.jp/episodes/index_1st.php");
   await panel(title).getByRole("button", { name: "View side story: " + film + " · MOVIE · FINISHED", exact: true }).click();
   await expect(panel(film).getByText(/MOVIE.*2021/)).toBeVisible();
   await expect(panel(film).getByText(/No episode total is recorded for this film/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(film));
   await close(film);
   await open(title);
   await sequel(title, season(2));
   await expect(panel(season(2)).getByText(/2023 · 23 episodes/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(season(2)), "https://jujutsukaisen.jp/episodes/index_2nd.php");
   await sequel(season(2), season(3));
   await expect(panel(season(3)).getByText(/2026 · 12 episodes/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(season(3)), "https://jujutsukaisen.jp/news/20260319_04.php");
   await expect(panel(season(3)).getByRole("button", { name: /View sequel: Jujutsu Kaisen Season 4.*ANNOUNCED/ })).toBeVisible();
   await sequel(season(3), season(4));
   const announced = panel(season(4));
   await expect(announced.getByText("Season 4", { exact: true })).toBeVisible();
   await expect(announced.getByText(/TV.*Episode total unknown/).first()).toBeVisible();
+  await verifyEpisodeTotalSource(announced);
   await expect(announced.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
   await expect(announced.getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveCount(0);
   await close(season(4));
@@ -440,8 +459,10 @@ async function verifyDandadanYearOnlyPlan(page) {
   await search.fill(first);
   await catalog.getByRole("button", { name: "View catalog details " + first, exact: true }).click();
   await expect(panel(first).getByText(/2024 · 12 episodes/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(first), "https://www.aniplex.co.jp/dandadan/1st.html");
   await sequel(first, second);
   await expect(panel(second).getByText(/2025 · 12 episodes/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(second), "https://www.aniplex.co.jp/dandadan/2nd.html");
   await sequel(second, third);
   const details = panel(third);
   const verifyPlan = async container => {
@@ -453,6 +474,7 @@ async function verifyDandadanYearOnlyPlan(page) {
   };
   await verifyPlan(details);
   await expect(details.getByText(/Episode total unknown/)).toBeVisible();
+  await verifyEpisodeTotalSource(details);
   await expect(details.getByText("No episode schedule is available.", { exact: true })).toBeVisible();
   await details.getByText("Ask about catalog facts", { exact: true }).click();
   await details.getByLabel("Question about this title", { exact: true }).fill("فصل سوم داندادان کی پخش می‌شه؟");

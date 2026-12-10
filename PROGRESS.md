@@ -62,6 +62,11 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   out of 106 episode-format editions. Neither the added records nor the
   optional retained refresh creates schedules or enables a live source.
 
+- **Publisher links for exact episode totals.** Catalog details link nine
+  reviewed finished TV editions to the evidence for the displayed count.
+  A different or overridden fact does not inherit the link. See
+  [catalog evidence scope](docs/CATALOG_METRICS.md#follow-a-reviewed-episode-total-to-its-publisher).
+
 - **Alternate TV adaptations.** [Hunter × Hunter and Fullmetal Alchemist](docs/evidence/preview-alternate-adaptations/README.md)
   keep two separate TV identities and exact totals apiece. An alternative link
   navigates between versions without importing the other edition's progress or
