@@ -161,6 +161,21 @@ an existing initialized synthetic rehearsal and cannot be combined with
 another catalog update. It does not activate a source or send alerts.
 
 
+To add [DanMachi's reviewed seasons and Sword Oratoria](docs/evidence/preview-danmachi/README.md)
+to an existing synthetic rehearsal that already contains the reviewed
+13-episode original, stop it and start the updated checkout with the same path:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-danmachi
+```
+
+This opt-in adds six records with the same IDs as a fresh preview. It keeps
+the original metadata and all existing accounts, progress, ratings, notes
+and follows. If the pack is already exact, a repeat does not change it.
+If the original cannot be verified or the pack conflicts or is partial,
+it refuses without changing the catalog. Use the flag on its own with an
+existing rehearsal, not on a new path. No schedules or notices are created.
+
 To bring an existing synthetic rehearsal up to date with the bundled review
 packs in one run, stop it and start the updated checkout with the same path:
 

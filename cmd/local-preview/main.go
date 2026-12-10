@@ -42,6 +42,7 @@ const (
 	broadcastPreviewUpgrade previewUpgrade = "add-reviewed-broadcast-catalog"
 	refreshPreviewUpgrade   previewUpgrade = "refresh-reviewed-catalog"
 	broadcasterUpgrade      previewUpgrade = "add-reviewed-broadcaster-editions"
+	danmachiUpgrade         previewUpgrade = "add-reviewed-danmachi"
 )
 
 func main() {
@@ -65,6 +66,7 @@ func main() {
 	addReviewedBroadcast := flag.Bool(string(broadcastPreviewUpgrade), false, "Add five reviewed Frieren and Black Clover installments to a retained synthetic rehearsal")
 	refreshReviewed := flag.Bool(string(refreshPreviewUpgrade), false, "Add missing bundled reviewed broadcast, film, and TV packs to an existing rehearsal")
 	addBroadcaster := flag.Bool(string(broadcasterUpgrade), false, "Add reviewed broadcaster editions to an existing synthetic rehearsal")
+	addDanmachi := flag.Bool(string(danmachiUpgrade), false, "Add reviewed DanMachi seasons and the side story to an existing synthetic rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	check := flag.Bool("check", false, "Check local tool prerequisites without starting a preview")
@@ -85,7 +87,8 @@ func main() {
 		fmt.Println("Local preview tool prerequisites passed. No preview was started.")
 		return
 	}
-	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed, *addTitanFinale, *addBroadcaster)
+	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed, *addTitanFinale, *addBroadcaster,
+		previewUpgradeFlag{*addDanmachi, danmachiUpgrade})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -96,12 +99,19 @@ func main() {
 	}
 }
 
-func selectedPreviewUpgrade(titan, continuations, films, broadcast, refresh, titanFinale, broadcaster bool) (previewUpgrade, error) {
+type previewUpgradeFlag struct {
+	set     bool
+	upgrade previewUpgrade
+}
+
+func selectedPreviewUpgrade(titan, continuations, films, broadcast, refresh, titanFinale, broadcaster bool, other ...previewUpgradeFlag) (previewUpgrade, error) {
 	selected := noPreviewUpgrade
-	for _, option := range []struct {
-		set     bool
-		upgrade previewUpgrade
-	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}, {broadcast, broadcastPreviewUpgrade}, {refresh, refreshPreviewUpgrade}, {titanFinale, titanFinalUpgrade}, {broadcaster, broadcasterUpgrade}} {
+	options := append([]previewUpgradeFlag{
+		{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade},
+		{broadcast, broadcastPreviewUpgrade}, {refresh, refreshPreviewUpgrade}, {titanFinale, titanFinalUpgrade},
+		{broadcaster, broadcasterUpgrade},
+	}, other...)
+	for _, option := range options {
 		if !option.set {
 			continue
 		}
@@ -153,7 +163,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 
 	// A temporary dashboard install or build failure must not create or
 	// lock the retained rehearsal. Touch it only once the dashboard is ready.
-	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade || upgrade == titanFinalUpgrade || upgrade == broadcasterUpgrade)
+	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade || upgrade == titanFinalUpgrade || upgrade == broadcasterUpgrade || upgrade == danmachiUpgrade)
 	if err != nil {
 		return err
 	}
@@ -233,6 +243,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			fmt.Fprintf(output, "Added %d reviewed broadcaster editions. Existing accounts, progress and follows were kept.\n", added)
 		} else {
 			fmt.Fprintln(output, "The reviewed broadcaster editions are already present; no catalog changes were made.")
+		}
+	} else if upgrade == danmachiUpgrade {
+		added, err := addPreviewDanmachi(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added {
+			fmt.Fprintln(output, "Added six reviewed DanMachi editions. Existing accounts, progress and follows were kept.")
+		} else {
+			fmt.Fprintln(output, "The six reviewed DanMachi editions are already present; no catalog changes were made.")
 		}
 	} else if upgrade == refreshPreviewUpgrade {
 		added, err := refreshPreviewCatalog(ctx, admin, time.Now().UTC())

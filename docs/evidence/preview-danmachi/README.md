@@ -21,4 +21,6 @@ complete classification or traits inherited across a franchise. This is
 a catalog edition review, not a recommendation ranking or style review.
 No source adapter, automatic collection, time or
 track claims, availability, OVA/film import, forecast, release event or
-alert follows from this sample. Prior retained rehearsals are not modified.
+alert follows from this sample. Retained rehearsals are unchanged unless
+the operator explicitly uses [the DanMachi catalog update](../../../README.md#disposable-postgresql-preview)
+on a compatible synthetic rehearsal.

@@ -63,7 +63,14 @@ func danmachiSnapshot(now time.Time) feed.Snapshot {
 }
 
 func seedPreviewDanmachi(ctx context.Context, admin *pgx.Conn, now time.Time) error {
+	_, err := addPreviewDanmachi(ctx, admin, now)
+	return err
+}
+
+func addPreviewDanmachi(ctx context.Context, admin *pgx.Conn, now time.Time) (bool, error) {
 	s := danmachiSnapshot(now)
+	pending := reviewedPreviewBatch{s, danmachiName, danmachiReview, 0}
+	added := false
 	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(742019684)"); err != nil {
 			return err
@@ -78,6 +85,19 @@ func seedPreviewDanmachi(ctx context.Context, admin *pgx.Conn, now time.Time) er
 		if err != nil || anchor != danmachiOriginalID {
 			return errPreviewDanmachi
 		}
+		exactAnchor := reviewedBatchAnchor{"season-1", anchor}
+		var present, mapped bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_sources WHERE provider_key=$1),
+		    EXISTS(SELECT 1 FROM anime_external_ids WHERE provider=$1)`,
+			s.Provider).Scan(&present, &mapped); err != nil {
+			return err
+		}
+		if present {
+			return checkReviewedPreviewBatch(ctx, tx, pending, exactAnchor)
+		}
+		if mapped {
+			return errPreviewDanmachi
+		}
 		for _, t := range s.Titles {
 			if err := checkNewReviewedIdentity(ctx, tx, s.Provider, t); err != nil {
 				return err
@@ -89,11 +109,17 @@ func seedPreviewDanmachi(ctx context.Context, admin *pgx.Conn, now time.Time) er
 			VALUES($1,$2,'season-1')`, anchor, s.Provider); err != nil {
 			return err
 		}
-		return installNewPreviewSnapshot(ctx, tx, s, now, danmachiName, danmachiReview, 0)
+		if err := installNewPreviewSnapshot(ctx, tx, s, now, danmachiName, danmachiReview, 0); err != nil {
+			return err
+		}
+		if err := checkReviewedPreviewBatch(ctx, tx, pending, exactAnchor); err != nil {
+			return err
+		}
+		added = true
+		return nil
 	})
 	if err != nil {
-		return errPreviewDanmachi
+		return false, errPreviewDanmachi
 	}
-
-	return nil
+	return added, nil
 }
