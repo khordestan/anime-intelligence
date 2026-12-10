@@ -197,6 +197,63 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 			t.Fatalf("the saved Clannad installment lost its distinct progress: %s", key)
 		}
 	}
+	// Independently pin the reviewed boundaries before reading candidate rows.
+	tv := []struct {
+		key, title, previous  string
+		year, total, progress int
+		season                int32
+	}{
+		{"classroom-2017-tv", "Classroom of the Elite", "", 2017, 12, 2, 1},
+		{"classroom-2022-tv", "Classroom of the Elite Season 2", "classroom-2017-tv", 2022, 13, 3, 2},
+		{"classroom-2024-tv", "Classroom of the Elite Season 3", "classroom-2022-tv", 2024, 13, 4, 3},
+		{"eighty-six-original-tv", "86 Eighty-Six", "", 2021, 23, 12, 0},
+		{"kaiju-no-8-2024-tv", "Kaiju No. 8", "", 2024, 12, 12, 1},
+		{"kaiju-no-8-2025-tv", "Kaiju No. 8 Season 2", "kaiju-no-8-2024-tv", 2025, 11, 11, 2},
+	}
+	tvID := func(key string) string { return previewTitleID("offline-preview-reviewed-tv-numbering", key).String() }
+	for query, n := range map[string]int{"Classroom of the Elite": 3, "86 Eighty-Six": 1, "Kaiju No. 8": 2} {
+		var results list
+		call("GET", "/anime?mediaType=TV&q="+url.QueryEscape(query), "", nil, 200, &results)
+		if len(results.Items) != n {
+			t.Fatalf("%s: wrong number of tracked editions, got %d", query, len(results.Items))
+		}
+	}
+	for _, w := range tv {
+		var d store.CatalogDetails
+		call("GET", "/anime/"+tvID(w.key)+"/details", "", nil, 200, &d)
+		a := d.Anime
+		if a.Title != w.title || a.Status != "FINISHED" || a.MediaType != "TV" || a.ReleaseYear != w.year ||
+			!a.EpisodeCountKnown || a.EpisodeCount != w.total || d.SeasonNumber != w.season ||
+			d.Provider != "offline-preview-reviewed-tv-numbering" || d.PartNumber != 0 ||
+			len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != 0 || d.PremierePlan != nil ||
+			len(d.Genres) != 0 || len(d.CuratedFeatures) != 0 {
+			t.Fatalf("unexpected exact edition, evidence or scope for %s", w.title)
+		}
+		if w.previous != "" && !slices.ContainsFunc(d.Relations, func(r store.CatalogRelation) bool {
+			return r.AnimeID == tvID(w.previous) && r.Type == "PREQUEL"
+		}) {
+			t.Fatalf("missing distinct prequel for %s", w.title)
+		}
+		var entry store.Entry
+		call("POST", "/tracker", login.Token, map[string]any{
+			"animeId": tvID(w.key), "watchStatus": "WATCHING", "episodesWatched": w.progress,
+		}, 201, &entry)
+		if entry.AnimeID != tvID(w.key) || entry.EpisodesWatched != w.progress || entry.TotalEpisodes != w.total {
+			t.Fatalf("edition-local progress and count disagree for %s", w.title)
+		}
+	}
+	call("GET", "/tracker", login.Token, nil, 200, &library)
+	if len(library.Items) != 12 {
+		t.Fatal("an installment overwrote existing or newly tracked progress")
+	}
+	for _, w := range tv {
+		if !slices.ContainsFunc(library.Items, func(entry store.Entry) bool {
+			return entry.AnimeID == tvID(w.key) && entry.EpisodesWatched == w.progress && entry.TotalEpisodes == w.total
+		}) {
+			t.Fatalf("saved progress crossed an edition boundary for %s", w.title)
+		}
+	}
+
 	var effects int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule) + (SELECT count(*) FROM domain_events)
 	    + (SELECT count(*) FROM notifications) + (SELECT count(*) FROM release_email_jobs)

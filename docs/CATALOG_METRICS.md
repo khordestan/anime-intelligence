@@ -183,3 +183,11 @@ change any earlier episode count. Style presence remains 22, and the same
 56 historical calendar days, two premiere plans and zero timed confirmations
 are visible. None of the four new genre reviews was inferred from another
 season, a film or an extra.
+
+The [reviewed television numbering cohort](evidence/preview-tv-season-numbering/README.md)
+adds three Classroom of the Elite seasons, one two-cour 86 edition, and two
+Kaiju No. 8 seasons. The fresh public sweep found **95 exact editions**:
+93 real and two fictional. **77 of 80** real episode-format editions have a
+known total. The absolute counts for genres (32), reviewed styles (22),
+historical calendar days (56), premiere plans (2) and timed confirmations (0)
+did not change.
