@@ -83,3 +83,44 @@ Run `go run ./cmd/catalog-style-coverage` with `CATALOG_DATABASE_URL` set to the
 - No eligible review. This includes titles with only model, future, inactive, spoiler-sensitive or unreferenced observations.
 
 The latest eligible observation wins by time and then ID, matching catalog visibility. A zero withdraws earlier positive evidence. The view and command return counts and the snapshot time, with no title, feature, citation, user or provider keys. The reader needs no direct observation or private-table access. These counts measure public evidence presence, not the accuracy or completeness of a title's style coverage. The existing `catalog-status` output and collectors are unchanged.
+
+## Audit the fresh local-preview catalog readers actually see
+
+Run the read-only public sweep against a disposable PostgreSQL seed:
+
+```sh
+LOCAL_PREVIEW_INTEGRATION=1 go test -count=1 -v -run '^TestFreshPreviewCatalogCoverageAudit$' ./cmd/local-preview
+```
+
+It walks anonymous keyset pages and follows every exact edition to its
+public details through the restricted API role. It checks the resulting
+count against the fresh database, rejects duplicate IDs or repeated cursors
+and reports an aggregate JSON line without title IDs or account data. It
+does not inspect or modify an existing or retained preview. The Mac preview
+workflow runs the same test. No network source, background worker, browser
+profile or real account is required.
+
+A run on the fresh seed at [8d9e50f](https://github.com/khordestan/anime-intelligence/commit/8d9e50fea2cea56bb3e0154a0aee4294b6b5bb38)
+reached all 85 public editions: 83 real editions and 2 fictional fixtures.
+The fictional fixtures are excluded from the following coverage counts:
+
+| What the preview exposed | Measured coverage |
+| --- | ---: |
+| Public edition with a metadata source | 78 / 83 |
+| Release year present | 80 / 83 |
+| Known episode total (TV, ONA, OVA, or special only) | 61 / 70 |
+| At least one genre | 19 / 83 |
+| At least one reviewed public style | 16 / 83 |
+| Historical broadcast calendar days | 56 days across 13 editions |
+| Recorded premiere plans | 2 editions |
+| Timed release confirmations | 0 |
+
+All nine missing episode totals were TV editions: two announced and seven
+with no recorded status. The report groups unknown totals by status so that
+a missing confirmed count for an announced season is not treated as an
+inconsistent completed series. Films and unknown formats are not in the episode-format denominator, but remain in the
+edition-level denominators. A historical day or a planned premiere isn't a
+timed confirmation or evidence of live availability. A source label alone
+doesn't prove accuracy, licensing, or freshness. These are measurements of
+the local sample, not market penetration, global completeness, a passing
+beta release gate, or a recommendation-quality score.

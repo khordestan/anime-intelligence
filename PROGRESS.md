@@ -65,6 +65,12 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   outside the stricter repeated dungeon exploration style. No held-out quality
   claim or real account data. [Review](docs/evidence/preview-discovery-styles/README.md)
 
+- **Fresh public catalog coverage audit.** Anonymous API reads reached all
+  83 real editions, excluding two fictional fixtures from coverage. Only
+  19 have genre labels and 16 have a reviewed style; 61 of 70 episode-format
+  editions have a known total. There were no timed release confirmations.
+  [Reproduce the measurement](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
+
 - **Reviewed broadcaster editions.** Nine works can be tracked in fresh local
   previews. Three Hajime no Ippo TV seasons and Champion Road keep distinct
   counts; Nana excludes three recaps. The historic Champion Road broadcast
