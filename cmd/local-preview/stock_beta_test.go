@@ -86,6 +86,12 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 	if err := seedAcademyPreview(ctx, admin, curator, reviewedAt); err != nil {
 		t.Fatal("seed the offline academy fixture:", err)
 	}
+	if err := seedLevelingCases(ctx, admin, curator, reviewedAt); err != nil {
+		t.Fatal("seed the offline leveling fixtures:", err)
+	}
+	if err := seedNumberedSeasons(ctx, admin, reviewedAt); err != nil {
+		t.Fatal("seed the exact reviewed offline numbered seasons:", err)
+	}
 	if err := seedPreviewDanmachi(ctx, admin, reviewedAt); err != nil {
 		t.Fatal("seed the exact reviewed offline DanMachi editions:", err)
 	}
@@ -598,7 +604,7 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 		if err != nil {
 			switch report {
 			case "Stock beta browser failed: sign-in", "Stock beta browser failed: private library",
-				"Stock beta browser failed: reviewed DanMachi continuity",
+				"Stock beta browser failed: reviewed DanMachi continuity", "Stock beta browser failed: reviewed numbered seasons",
 				"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts",
 				"Stock beta browser failed: reviewed correction", "Stock beta browser failed: reviewed correction timestamp",
 				"Stock beta browser failed: reviewed correction read status",
@@ -615,5 +621,5 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	run("", false)
 	revised := correct().Format(time.RFC3339Nano)
 	lifecycle(func() { run(revised, true) })
-	t.Log("stock dashboard: separate progress, attributed dates, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified")
+	t.Log("stock dashboard: separate progress, attributed dates, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished")
 }

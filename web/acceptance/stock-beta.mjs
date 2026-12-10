@@ -32,6 +32,8 @@ try {
       if (owner.ExpectsRelease && !RevisedReleaseAt) {
         phase = "reviewed DanMachi continuity";
         await verifyDanmachi(page);
+        phase = "reviewed numbered seasons";
+        await verifyNumberedSeasons(page);
       }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
@@ -169,5 +171,55 @@ async function verifyDanmachi(page) {
   await panel(side).getByRole("button", { name: /^View parent:/ }).click();
   await expect(panel(title).getByText(/13 episodes$/)).toBeVisible();
   await panel(title).getByRole("button", { name: "Close catalog details", exact: true }).click();
+  await search.fill("");
+}
+
+async function verifyNumberedSeasons(page) {
+  const search = page.getByPlaceholder("Search starter catalog…");
+  const open = name => page.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+  const panel = name => page.getByRole("region", { name: "Catalog details " + name, exact: true });
+  const sequel = (from, to) => panel(from).getByRole("button", { name: "View sequel: " + to, exact: false }).click();
+  const close = name => panel(name).getByRole("button", { name: "Close catalog details", exact: true }).click();
+  const dates = name => panel(name).getByRole("region", { name: "Confirmed episode dates", exact: true });
+  const wistoria = "Wistoria: Wand and Sword";
+  await search.fill("Wistoria");
+  await open(wistoria);
+  await expect(panel(wistoria).getByText(/2024 · 12 episodes/)).toBeVisible();
+  await sequel(wistoria, wistoria + " Season 2");
+  const w2 = wistoria + " Season 2";
+  await expect(panel(w2).getByText(/2026 · 12 episodes/)).toBeVisible();
+  await expect(dates(w2).getByText("2026-06-28", { exact: true })).toBeVisible();
+  await expect(dates(w2).getByRole("listitem").filter({ hasText: /^Episode 12 ·/ })).toBeVisible();
+  await expect(dates(w2).getByRole("listitem").filter({ hasText: /^Episode 24 ·/ })).toHaveCount(0);
+  await expect(dates(w2).getByRole("link", { name: "Release source", exact: true }))
+    .toHaveAttribute("href", "https://www.wistoria-anime.com/news-archive/610/");
+  const w3 = wistoria + " Season 3";
+  await sequel(w2, w3);
+  await expect(panel(w3).getByText(/Episode total unknown/)).toBeVisible();
+  await expect(panel(w3).getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveCount(0);
+  await close(w3);
+
+  const m2 = "Mashle: Magic and Muscles Season 2";
+  const m3 = "Mashle: Magic and Muscles Season 3";
+  await search.fill("Mashle");
+  await open(m2);
+  await expect(panel(m2).getByText(/2024 · 12 episodes/)).toBeVisible();
+  await sequel(m2, m3);
+  await expect(panel(m3).getByText("2027-01", { exact: true })).toBeVisible();
+  await expect(panel(m3).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+  await expect(dates(m3)).toHaveCount(0);
+  await close(m3);
+
+  const log = "Log Horizon";
+  const log2 = "Log Horizon Season 2";
+  const log3 = "Log Horizon: Destruction of the Round Table";
+  await search.fill(log);
+  await open(log);
+  await expect(panel(log).getByText(/2013 · 25 episodes/)).toBeVisible();
+  await sequel(log, log2);
+  await expect(panel(log2).getByText(/2014 · 25 episodes/)).toBeVisible();
+  await sequel(log2, log3);
+  await expect(panel(log3).getByText(/2021 · 12 episodes/)).toBeVisible();
+  await close(log3);
   await search.fill("");
 }
