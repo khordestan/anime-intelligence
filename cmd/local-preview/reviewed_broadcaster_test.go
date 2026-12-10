@@ -130,8 +130,8 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		query string
 		keys  []string
 	}{
-		{"genre=Sports&mediaType=TV", []string{"ippo-original-tv", "ippo-new-challenger", "ippo-rising"}},
-		{"genre=Sports&mediaType=SPECIAL", []string{"ippo-champion-road"}},
+		{"genre=Sports&mediaType=TV&q=Hajime+no+Ippo", []string{"ippo-original-tv", "ippo-new-challenger", "ippo-rising"}},
+		{"genre=Sports&mediaType=SPECIAL&q=Hajime+no+Ippo", []string{"ippo-champion-road"}},
 		{"genre=Thriller&releaseYear=2004", []string{"monster-original-tv"}},
 		{"genre=Horror&q=Parasyte", []string{"parasyte-original-tv"}},
 		{"genre=Music&q=Nana", []string{"nana-original-tv"}},
