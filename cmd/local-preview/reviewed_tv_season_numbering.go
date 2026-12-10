@@ -10,6 +10,7 @@ import (
 )
 
 const reviewedTVNumberingProvider = "offline-preview-reviewed-tv-numbering"
+const reviewedTVNumberingName = "Offline preview: reviewed TV season numbering"
 const reviewedTVNumberingReference = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-tv-season-numbering/README.md"
 
 // Totals are local to the tracked edition, not the highest number a publisher
@@ -56,7 +57,7 @@ func seedReviewedTVNumbering(ctx context.Context, admin *pgx.Conn, now time.Time
 				return errors.New("reviewed television title collides")
 			}
 		}
-		return installNewPreviewSnapshot(ctx, tx, s, now, "Offline preview: reviewed TV season numbering", reviewedTVNumberingReference, 0)
+		return installNewPreviewSnapshot(ctx, tx, s, now, reviewedTVNumberingName, reviewedTVNumberingReference, 0)
 	})
 	if err != nil {
 		return errors.New("could not load reviewed television season numbering")

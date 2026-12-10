@@ -63,7 +63,7 @@ func main() {
 	addReviewedContinuations := flag.Bool(string(continuationUpgrade), false, "Add six reviewed TV continuations to a retained synthetic rehearsal")
 	addReviewedFilms := flag.Bool(string(filmPreviewUpgrade), false, "Add ten reviewed Studio Ghibli films to a retained synthetic rehearsal")
 	addReviewedBroadcast := flag.Bool(string(broadcastPreviewUpgrade), false, "Add five reviewed Frieren and Black Clover installments to a retained synthetic rehearsal")
-	refreshReviewed := flag.Bool(string(refreshPreviewUpgrade), false, "Add the bundled reviewed broadcast, film, and Demon Slayer packs to an existing rehearsal")
+	refreshReviewed := flag.Bool(string(refreshPreviewUpgrade), false, "Add missing bundled reviewed broadcast, film, and TV packs to an existing rehearsal")
 	addBroadcaster := flag.Bool(string(broadcasterUpgrade), false, "Add reviewed broadcaster editions to an existing synthetic rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")

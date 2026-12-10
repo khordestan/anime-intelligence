@@ -142,21 +142,21 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 			t.Fatalf("unexpected mapping count for %s: %d %v", provider, count, err)
 		}
 	}
-	const conflict = "Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train"
+	const conflict = "Kaiju No 8 Season 2"
 	if _, err := admin.Exec(ctx, "INSERT INTO anime(canonical_title) VALUES($1)", conflict); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 0 || !errors.Is(err, errPreviewRefresh) {
 		t.Fatalf("late conflict did not refuse the full batch: %d %v", added, err)
 	}
-	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, demonSlayerProvider} {
+	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, demonSlayerProvider, reviewedTVNumberingProvider} {
 		exist(p, 0)
 	}
 	exist(previewFilmProvider, 10)
 	if _, err := admin.Exec(ctx, "DELETE FROM anime WHERE canonical_title=$1", conflict); err != nil {
 		t.Fatal(err)
 	}
-	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 11 || err != nil {
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 17 || err != nil {
 		t.Fatalf("refresh missing packs: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(2*time.Minute)); added != 0 || err != nil {
@@ -165,6 +165,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	exist(frierenPreviewProvider, 3)
 	exist(blackCloverProvider, 2)
 	exist(demonSlayerProvider, 6)
+	exist(reviewedTVNumberingProvider, 6)
 	exist(previewFilmProvider, 10)
 	var oldFilmTime time.Time
 	if err := admin.QueryRow(ctx, `SELECT s.observed_at FROM catalog_sync_state s JOIN data_sources d ON d.id=s.source_id WHERE d.provider_key=$1`, previewFilmProvider).Scan(&oldFilmTime); err != nil || !oldFilmTime.Equal(now) {
@@ -177,6 +178,12 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	}{
 		{frierenPreviewProvider, "frieren-s2", "TV", 10, 10}, {blackCloverProvider, "original-tv-2017", "TV", 170, 1},
 		{previewFilmProvider, "chihiro", "MOVIE", 0, 0}, {demonSlayerProvider, "mugen-train-tv", "TV", 7, 0}, {demonSlayerProvider, "mugen-train-film", "MOVIE", 0, 0},
+		{reviewedTVNumberingProvider, "classroom-2017-tv", "TV", 12, 0},
+		{reviewedTVNumberingProvider, "classroom-2022-tv", "TV", 13, 0},
+		{reviewedTVNumberingProvider, "classroom-2024-tv", "TV", 13, 0},
+		{reviewedTVNumberingProvider, "eighty-six-original-tv", "TV", 23, 0},
+		{reviewedTVNumberingProvider, "kaiju-no-8-2024-tv", "TV", 12, 0},
+		{reviewedTVNumberingProvider, "kaiju-no-8-2025-tv", "TV", 11, 0},
 	} {
 		id := previewTitleID(tc.provider, tc.key).String()
 		w := httptest.NewRecorder()
@@ -198,13 +205,13 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 		t.Fatalf("refresh created release side effects: %d %v", effects, err)
 	}
 	// An existing partial source must also refuse, never refill by guessing.
-	if _, err := admin.Exec(ctx, "DELETE FROM anime_external_ids WHERE provider=$1 AND external_id='mugen-train-film'", demonSlayerProvider); err != nil {
+	if _, err := admin.Exec(ctx, "DELETE FROM anime_external_ids WHERE provider=$1 AND external_id='kaiju-no-8-2025-tv'", reviewedTVNumberingProvider); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(3*time.Minute)); added != 0 || !errors.Is(err, errPreviewRefresh) {
 		t.Fatalf("partial source did not refuse refresh: %d %v", added, err)
 	}
-	exist(demonSlayerProvider, 5)
+	exist(reviewedTVNumberingProvider, 5)
 }
 
 func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
@@ -228,8 +235,8 @@ func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
 	defer curator.Close(ctx)
 	defer db.Close()
 	now := time.Now().UTC()
-	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 21 || err != nil {
-		t.Fatalf("expected 21 exact added records: %d %v", added, err)
+	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 27 || err != nil {
+		t.Fatalf("expected 27 exact added records: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Second)); added != 0 || err != nil {
 		t.Fatalf("refresh replay: %d %v", added, err)
