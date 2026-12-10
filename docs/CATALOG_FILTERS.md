@@ -27,11 +27,20 @@ See [provider approval](PROVIDERS.md), [catalog feeds](CATALOG_FEEDS.md) and [cu
 
 ## Dashboard
 
-Open Catalog filters in Add anime, select scalar fields or enter source labels, then Apply catalog filters. Draft edits do not fetch until applied. Filters work without a title query and combine with title/alias search when supplied. Clear catalog filters removes all applied criteria; hiding the controls preserves them. Inputs remain editable during a request.
+Open Catalog filters in Catalog, select scalar fields or enter source labels, then Apply catalog filters. Draft edits do not fetch until applied. Filters work without a title query and combine with title/alias search when supplied. Clear catalog filters removes all applied criteria; hiding the controls preserves them. Inputs remain editable during a request.
 
 Filtered searches do not display unfiltered starter fallbacks while pending or failed. A local retry action repeats the current search, and response revisions discard older filter/query results. Account changes and successful tracker mutations reset applied filters alongside the existing query reset. Values and results are never persisted in browser storage.
 
-Eight matching suggestions appear initially; Show more catalog matches expands the returned results eight at a time, up to the current 100-result request. At that cap the dashboard explicitly asks for a narrower search. Broader catalog pagination/facets remain future work; there is no inferred taxonomy or hidden spoiler-bearing suggestion list.
+Catalog results include exact editions already saved in My Library, so their
+details and sources remain discoverable by search or filters. The current
+library supplies the In My Library badge instead of an Add button. Membership
+does not change API filters, result ordering or page boundaries, and does not
+carry over when changing accounts.
+
+The dashboard initially displays eight results from the current catalog
+page. **Show more catalog matches** expands that page eight at a time.
+**Next catalog page** and **Previous catalog page** keep the active query and
+filters. No spoiler-bearing labels are added to the result list.
 
 
 ## Year ranges, episode ranges and ordering

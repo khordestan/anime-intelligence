@@ -79,15 +79,20 @@ try {
       }
 
       phase = "cited catalog";
-      // Search hides items already in the signed-in owner's library.
-      // Open the reviewed installment from that library entry instead.
-      await entry.getByRole("button", { name: "View catalog details Dorohedoro Season 2", exact: true }).click();
-      const details = entry.getByRole("region", { name: "Catalog details Dorohedoro Season 2", exact: true });
+      const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+      const search = catalog.getByPlaceholder("Search starter catalog…");
+      await search.fill("Dorohedoro Season 2");
+      await expect(catalog.getByText("In My Library", { exact: true })).toBeVisible();
+      await expect(catalog.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
+      await catalog.getByRole("button", { name: "View catalog details Dorohedoro Season 2", exact: true }).click();
+      const details = catalog.getByRole("region", { name: "Catalog details Dorohedoro Season 2", exact: true });
       const dates = details.getByRole("region", { name: "Confirmed episode dates", exact: true });
       const day = dates.getByText("2026-04-22", { exact: true });
       await expect(day).toBeVisible();
       const row = dates.getByRole("listitem").filter({ hasText: "2026-04-22" });
       await expect(row.getByRole("link", { name: "Release source", exact: true })).toHaveAttribute("href", "https://dorohedoro.net/news/news_20260428_01.html");
+      await search.clear();
+      await expect(details).toHaveCount(0);
       phase = "private alerts";
       const alerts = page.getByRole("region", { name: "Release alerts", exact: true });
       const opened = page.waitForResponse(response => {
