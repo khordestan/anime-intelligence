@@ -40,8 +40,34 @@ func TestReleaseQuestionSeason(t *testing.T) {
 		{"قسمت ۱ کی پخش شد، نه فصل دوم؟", -1},
 		{"When did episode 1 air in the second season?", 2},
 	} {
-		if got := releaseQuestionSeason(tc.question); got != tc.want {
+		if got := analysisQuestionEdition(tc.question).season; got != tc.want {
 			t.Errorf("%q: got %d, want %d", tc.question, got, tc.want)
+		}
+	}
+}
+
+func TestAnalysisQuestionEditionPartsAndCours(t *testing.T) {
+	for _, tc := range []struct {
+		question string
+		want     analysisEditionScope
+	}{
+		{"How many episodes in season four, part two?", analysisEditionScope{season: 4, part: 2}},
+		{"فصل ۴ بخش ۲ چند قسمته؟", analysisEditionScope{season: 4, part: 2}},
+		{"فصل ٤ پارت ٢ چند قسمته؟", analysisEditionScope{season: 4, part: 2}},
+		{"What aired in the first and second parts?", analysisEditionScope{part: -1}},
+		{"What aired in parts 1–2?", analysisEditionScope{part: -1}},
+		{"How many episodes in part 1 or 2?", analysisEditionScope{part: -1}},
+		{"What aired in part 2.5?", analysisEditionScope{part: -1}},
+		{"How many episodes, not part 2?", analysisEditionScope{part: -1}},
+		{"How many episodes in the second cour?", analysisEditionScope{cour: true}},
+		{"How many episodes in season 4 cour 3?", analysisEditionScope{season: 4, cour: true}},
+		{"کور دوم چند قسمته؟", analysisEditionScope{cour: true}},
+		{"How many episodes in both cours?", analysisEditionScope{cour: true}},
+		{"How many episodes about the second course?", analysisEditionScope{}},
+		{"How many episodes about the first partnership?", analysisEditionScope{}},
+	} {
+		if got := analysisQuestionEdition(tc.question); got != tc.want {
+			t.Errorf("%q: got %+v, want %+v", tc.question, got, tc.want)
 		}
 	}
 }
@@ -50,10 +76,13 @@ type seasonAnalysisCatalog struct{ trackAnalysisCatalog }
 
 func (c seasonAnalysisCatalog) CatalogDetails(ctx context.Context, id string) (store.CatalogDetails, bool, error) {
 	out, found, err := c.trackAnalysisCatalog.CatalogDetails(ctx, id)
+	out.Anime.EpisodeCountKnown = true
 	switch id {
 	case "10000000-0000-4000-8000-000000000001":
+		out.Anime.EpisodeCount = 24
 		out.SeasonNumber = 1
 	case "10000000-0000-4000-8000-000000000002":
+		out.Anime.EpisodeCount = 13
 		out.SeasonNumber = 2
 	}
 	return out, found, err
@@ -111,5 +140,28 @@ func TestAnalyzeSeasonGuardPerEdition(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAssistedSelectionDoesNotCompareWrongEditionCounts(t *testing.T) {
+	handler := NewHandler(seasonAnalysisCatalog{})
+	raw := []byte(`{"question":"How many episodes are in season 2?","animeIds":["10000000-0000-4000-8000-000000000001","10000000-0000-4000-8000-000000000002"]}`)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/analysis/catalog/assisted", bytes.NewReader(raw))
+	handler.AnalyzeWithSelector(w, req, func(context.Context, string, []string) ([]string, string, error) {
+		return []string{"episodeCount"}, "synthetic-selector", nil
+	})
+	var got struct {
+		Items       []catalogAnalysisTitle
+		Comparisons []catalogComparison
+	}
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil ||
+		len(got.Items) != 2 || len(got.Items[0].Evidence) != 1 || len(got.Items[1].Evidence) != 1 {
+		t.Fatalf("unexpected assisted response: %s", w.Body)
+	}
+	first, second := got.Items[0].Evidence[0], got.Items[1].Evidence[0]
+	if !first.EditionScopeMismatch || len(first.Values) != 0 || second.EditionScopeMismatch ||
+		len(second.Values) != 1 || second.Values[0] != "13" || len(got.Comparisons) != 0 {
+		t.Fatalf("another edition's count affected the result: %s", w.Body)
 	}
 }

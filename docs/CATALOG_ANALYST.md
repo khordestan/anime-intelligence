@@ -59,14 +59,26 @@ Run the synthetic smoke fixture with `go run ./cmd/evaluate-catalog-selector < c
 A separate [13-question named-title probe](../cmd/evaluate-catalog-selector/testdata/publisher-release-intents.json), written before this selector change, covers requested future dates, recorded historical dates, title years and totals, and unsupported availability, count and spoiler questions. It uses no question logs. Correct topic matches increased from 8/13 to 13/13, and all four existing bundled replay fixtures returned the same reports. This targeted probe is not a representative accuracy estimate and invokes no model.
 
 The restricted PostgreSQL API regression uses the independently reviewed [Dorohedoro](evidence/preview-dorohedoro/README.md) and [classic TV](evidence/preview-tv/README.md) fixtures. English and Persian questions about the announced third season now ask for schedule evidence, not the catalog year; no date is returned without a schedule. An episode-only question about Season 2 episode 6 returns just the cited publisher day. A DUB-scoped question about episode 11 does not return the untracked calendar day or imply availability. The catalog total for original Naruto remains 220. The selected title and structured episode/track controls still define scope;
-the question never retargets the request. For release evidence, recognized
-English or Persian season numbers and common season ordinals can only
-withhold an answer: the selected edition must have that exact recorded season
-number. Ambiguous season lists and a missing recorded season number leave release
-evidence unknown. Open the correct season's catalog entry rather than changing
-only the question. This is a limited wording guard, not title recognition,
-part/cour inference, or a search. Direct-topic requests and questions without
-recognized season wording retain their existing scope.
+the question never retargets the request. Recognized English or Persian
+season and part numbers and common number words can withhold an episode
+total, release year or release evidence if the exact selected edition
+doesn't match. A numbered split part or special cannot answer a
+whole-season question just because it has the same season number. A
+broadcast cour is not inferred from a recorded part or from a combined
+season. Ambiguous season or part lists do not select one entry by guess.
+The dashboard shows that the selection does not match; open the exact
+edition, or use an explicit evidence topic to compare the selected
+editions without question wording. Direct topics and unqualified
+questions keep their existing behavior. This is a fixed-scope guard, not
+title recognition, search, or an availability claim.
+
+The [separate bilingual edition-scope regression](../cmd/local-preview/analysis_edition_scope_test.go)
+starts a disposable restricted PostgreSQL preview and checks numbered TV
+seasons, combined cours, separately numbered parts, a TV special and an
+unnumbered announcement. With Season 1 open, asking `فصل سوم چند قسمته؟`
+does not return Season 1's total; on the selected Fire Force Season 3 it
+returns 25. An explicit cour also cannot borrow a whole-edition episode
+date. This targeted regression does not measure representative quality.
 
 A separate [12-question track-count probe](../cmd/evaluate-catalog-selector/testdata/track-episode-totals.json)
 distinguishes a selected season's known catalog total from how many episodes
