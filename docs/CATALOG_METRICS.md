@@ -198,3 +198,9 @@ historical day rows across 14 editions**. Edition count, totals, genre/style
 coverage and the two premiere plans are unchanged. Timed release
 confirmations still number zero; the retained numbering pack stays
 metadata-only.
+
+The [beta genre check](evidence/private-beta-offline-cohort/GENRES.md) adds
+reviewed positive labels to seven finished exact editions, bringing genre
+presence to **39 of 93** real editions in the fresh preview. The three
+announced installments in that cohort stay unreviewed. Other denominators
+and confirmed-release results are unchanged.

@@ -45,7 +45,8 @@ first-season reviews do not carry to related entries.
 
 In a fresh preview, open **Catalog filters** and try **Comedy** or **Sci-Fi**.
 Combining **Fantasy** with the reviewed style **Leveling outside a game** finds
-the original Solo Leveling and DanMachi in this cohort. None of these filters
+the original Solo Leveling, separately [reviewed Solo Leveling Season 2](../private-beta-offline-cohort/GENRES.md),
+and DanMachi in the fresh preview. None of these filters
 proves availability; unreviewed titles are excluded without a negative label.
 
 Run the restricted API regression with PostgreSQL 17 tools available:

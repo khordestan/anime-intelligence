@@ -28,7 +28,7 @@ try {
 
   await genre.fill("Sci-Fi");
   await apply.click();
-  for (const title of ["Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion"]) {
+  for (const title of ["86 Eighty-Six", "Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion"]) {
     await expect(details(title)).toBeVisible();
   }
   await expect(details("Mob Psycho 100")).toHaveCount(0);
@@ -61,7 +61,7 @@ try {
     await expect(details(title)).toBeVisible();
   }
   await expect(details("Wistoria: Wand and Sword")).toHaveCount(0);
-  await expect(details("Solo Leveling Season 2: Arise from the Shadow")).toHaveCount(0);
+  await expect(details("Solo Leveling Season 2: Arise from the Shadow")).toBeVisible();
   await details("Solo Leveling").click();
   const panel = page.getByRole("region", { name: "Catalog details Solo Leveling", exact: true });
   await expect(panel.getByText("Genres: Action, Fantasy", { exact: true })).toBeVisible();
@@ -74,7 +74,7 @@ try {
   const response = await page.request.get(api + "/anime/" + items[0].id + "/details");
   assert.equal(response.status(), 200);
   const edition = await response.json();
-  assert.deepEqual(edition.genres, []);
+  assert.deepEqual(edition.genres, ["Action", "Fantasy"]);
   assert.equal(edition.anime.episodeCount, 13);
   await genre.fill("Comedy");
   await style.fill("Overpowered protagonist");
@@ -119,7 +119,27 @@ try {
   const original = page.getByRole("region", { name: "Catalog details Clannad", exact: true });
   await expect(original.getByText("Season 1", { exact: true })).toBeVisible();
   await expect(original.getByText(/22 episodes$/)).toBeVisible();
-  console.log("Verified genre suggestions, Comedy/Sci-Fi contrast, Sports by TV or Special format, combined genre/style, exact style citations, unchanged dungeon scope and distinct 22-episode Clannad editions.");
+  await original.getByRole("button", { name: "Close catalog details", exact: true }).click();
+  await genre.fill("Fantasy");
+  await format.selectOption("");
+  await page.getByPlaceholder("Search starter catalog…").fill("Dorohedoro");
+  await apply.click();
+  await expect(details("Dorohedoro")).toBeVisible();
+  await expect(details("Dorohedoro Season 2")).toBeVisible();
+  await expect(details("Dorohedoro Season 3")).toHaveCount(0);
+
+  await page.getByPlaceholder("Search starter catalog…").fill("Shangri-La Frontier");
+  await genre.fill("Action");
+  await style.fill("In-game progression");
+  await apply.click();
+  await expect(details("Shangri-La Frontier Season 2")).toBeVisible();
+  await expect(details("Shangri-La Frontier Season 3")).toHaveCount(0);
+  await details("Shangri-La Frontier Season 2").click();
+  const shangri = page.getByRole("region", { name: "Catalog details Shangri-La Frontier Season 2", exact: true });
+  await expect(shangri.getByText("Genres: Action", { exact: true })).toBeVisible();
+  await expect(shangri.getByRole("link", { name: "Style source: In-game progression", exact: true }))
+    .toHaveAttribute("href", "https://anime.shangrilafrontier.com/1st2nd/story/ep30/");
+  console.log("Verified genre suggestions, TV/special separation, combined genre/style, citation links, Dorohedoro TV/ONA without future inheritance, and exact Shangri-La Frontier S2.");
 } finally {
   await browser.close();
 }

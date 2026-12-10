@@ -166,6 +166,12 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		"Clannad: After Story":                              {"Drama", "Romance"},
 		"Your Lie in April":                                 {"Drama", "Music"},
 		"Violet Evergarden":                                 {"Drama"},
+		"Dorohedoro":                                        {"Fantasy"},
+		"86 Eighty-Six":                                     {"Action", "Sci-Fi"},
+		"Kaiju No. 8 Season 2":                              {"Action"},
+		"Frieren: Beyond Journey's End Season 2":            {"Adventure", "Fantasy"},
+		"Solo Leveling Season 2: Arise from the Shadow":     {"Action", "Fantasy"},
+		"Shangri-La Frontier Season 2":                      {"Action"},
 	}
 	titles := map[string]store.CatalogDetails{}
 	// The original editorial review covers TV installments; the film cohort
@@ -188,9 +194,9 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		titles       []string
 	}{
 		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mob Psycho 100", "Ouran High School Host Club"}},
-		{"Sci-Fi", "", []string{"Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
+		{"Sci-Fi", "", []string{"86 Eighty-Six", "Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
 		{"Sports", "", []string{"Hajime no Ippo: Champion Road", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising", "Hajime no Ippo: The Fighting!", "Hikaru no Go"}},
-		{"Fantasy", "Leveling outside a game", []string{"Is It Wrong to Try to Pick Up Girls in a Dungeon?", "Solo Leveling"}},
+		{"Fantasy", "Leveling outside a game", []string{"Is It Wrong to Try to Pick Up Girls in a Dungeon?", "Solo Leveling", "Solo Leveling Season 2: Arise from the Shadow"}},
 		{"Shonen", "", nil},
 	}
 	for _, c := range wantFilters {

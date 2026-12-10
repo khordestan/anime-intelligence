@@ -46,13 +46,16 @@ func reviewedTVNumberingSnapshot(now time.Time) feed.Snapshot {
 // Only fresh previews receive the individually attributed terrestrial dates.
 // The existing retained numbering refresh deliberately remains metadata-only.
 func seedReviewedTVNumbering(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	s := reviewedTVNumberingSnapshot(now)
+	s, err := withPreviewBetaGenres(reviewedTVNumberingSnapshot(now))
+	if err != nil {
+		return err
+	}
 	for i := range s.Titles {
 		if s.Titles[i].ExternalID == "kaiju-no-8-2025-tv" {
 			s.Titles[i].ConfirmedEpisodeDates = reviewedKaijuSecondSeasonDays()
 		}
 	}
-	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		for _, title := range s.Titles {
 			var exists bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime

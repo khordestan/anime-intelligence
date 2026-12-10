@@ -36,6 +36,7 @@ type betaOfflineEdition struct {
 	HistoricalDayRows      int
 	SelectedHistoricalDays map[int]string
 	PremierePlan           *premiere.Plan
+	ReviewedGenres         []string
 	ReviewedStyles         []string
 }
 
@@ -140,6 +141,14 @@ func TestFreshPreviewPrivateBetaOfflineCohort(t *testing.T) {
 			if got.PremierePlan != nil {
 				counts["premierePlans"]++
 			}
+			genres := slices.Clone(got.Genres)
+			slices.Sort(genres)
+			if e.ReviewedGenres == nil || !slices.Equal(genres, e.ReviewedGenres) {
+				t.Errorf("reviewed genres %v, want %v on exact edition", genres, e.ReviewedGenres)
+			}
+			if len(genres) != 0 {
+				counts["genreEditions"]++
+			}
 			if e.ReviewedStyles != nil {
 				keys := make([]string, 0, len(got.CuratedFeatures))
 				for _, feature := range got.CuratedFeatures {
@@ -155,6 +164,30 @@ func TestFreshPreviewPrivateBetaOfflineCohort(t *testing.T) {
 			}
 		})
 	}
+	for _, filter := range []struct {
+		query string
+		want  []string
+	}{
+		{"q=Dorohedoro&genre=Fantasy", []string{"bb73c19f-0b71-8762-83b1-a3d59fddf51c", "4fa88146-aab6-8122-ae84-427bdb2c35f9"}},
+		{"q=Frieren&genre=Adventure", []string{"9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d"}},
+		{"q=Shangri-La&genre=Action&style=In-game+progression", []string{"410351eb-3f58-8bc5-826c-9e471969addf"}},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/anime?"+filter.query, nil))
+		var got struct{ Items []store.Anime }
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil {
+			t.Fatalf("public genre filter failed: %s (%d)", filter.query, w.Code)
+		}
+		var ids []string
+		for _, row := range got.Items {
+			ids = append(ids, row.ID)
+		}
+		slices.Sort(ids)
+		slices.Sort(filter.want)
+		if !slices.Equal(ids, filter.want) {
+			t.Errorf("genre filter crossed exact edition scope: %s: %v", filter.query, ids)
+		}
+	}
 	var sideEffects int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule) + (SELECT count(*) FROM domain_events)
 	    + (SELECT count(*) FROM notifications) + (SELECT count(*) FROM release_email_jobs)
@@ -162,7 +195,7 @@ func TestFreshPreviewPrivateBetaOfflineCohort(t *testing.T) {
 		t.Fatal("offline public evidence created schedule, notification, delivery or provider work")
 	}
 	if !t.Failed() {
-		t.Logf("offline private beta cohort: %d exact editions; %d known and %d unknown totals; %d historical day rows, %d plans, zero timed confirmations or delivery work",
-			len(seen), counts["knownRegularTotals"], counts["unknownRegularTotals"], counts["historicalDayRows"], counts["premierePlans"])
+		t.Logf("offline private beta cohort: %d exact editions; %d known and %d unknown totals; %d historical day rows, %d plans, %d reviewed genre editions, zero timed confirmations or delivery work",
+			len(seen), counts["knownRegularTotals"], counts["unknownRegularTotals"], counts["historicalDayRows"], counts["premierePlans"], counts["genreEditions"])
 	}
 }

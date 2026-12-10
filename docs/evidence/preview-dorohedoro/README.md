@@ -46,3 +46,6 @@ terminal command still operates only on the fictional sample series.
 Existing retained states are not rewritten; choose a fresh state to see the
 full set. The acceptance check also recognizes the two dates in the older
 retained fixture.
+
+See the [exact-edition beta genre review](../private-beta-offline-cohort/GENRES.md)
+for the fresh preview’s independently reviewed genre labels.

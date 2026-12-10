@@ -75,7 +75,11 @@ func freshContinuationSnapshot(now time.Time) feed.Snapshot {
 var errPreviewContinuations = errors.New("could not add the reviewed continuations: this rehearsal does not match expected catalog records")
 
 func seedProgressionContinuations(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	_, err := importProgressionContinuations(ctx, admin, freshContinuationSnapshot(now), 2, now)
+	s, err := withPreviewBetaGenres(freshContinuationSnapshot(now))
+	if err != nil {
+		return err
+	}
+	_, err = importProgressionContinuations(ctx, admin, s, 2, now)
 	return err
 }
 
@@ -103,7 +107,10 @@ func importProgressionContinuations(ctx context.Context, admin *pgx.Conn, s feed
 			if !progressionContinuationsPresent(ctx, tx, s, anchors) &&
 				!progressionContinuationsPresent(ctx, tx, freshContinuationSnapshot(now), anchors) &&
 				!progressionContinuationsPresent(ctx, tx, priorFreshContinuationSnapshot(now), anchors) {
-				return errPreviewContinuations
+				withGenres, err := withPreviewBetaGenres(freshContinuationSnapshot(now))
+				if err != nil || !progressionContinuationsPresent(ctx, tx, withGenres, anchors) {
+					return errPreviewContinuations
+				}
 			}
 			return nil
 		}
