@@ -8,7 +8,18 @@ An operator can run the workflow manually to retain a seven-day GitHub artifact.
 scripts/package-release-images.sh /tmp/anime-review-release
 ```
 
-Verify the archive in a disposable Docker environment. Set `APPROVED_COMMIT` to the independently reviewed 40-character commit SHA.
+Set `APPROVED_COMMIT` to the independently reviewed 40-character commit SHA.
+Preflight the downloaded bundle on macOS or Linux without a Docker daemon:
+
+```sh
+scripts/verify-release-images.sh --integrity-only /tmp/anime-review-release "$APPROVED_COMMIT"
+```
+
+This checks the two file checksums and the exact manifest fields. It does
+not load images, inspect image metadata, establish authenticity or approve
+a rollout. Keep all files from the same trusted workflow run and verify the
+reviewed commit independently. Only full verification checks loaded
+images; do it separately against a disposable Docker daemon:
 
 ```sh
 scripts/verify-release-images.sh /tmp/anime-review-release "$APPROVED_COMMIT"
