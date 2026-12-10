@@ -47,6 +47,22 @@ The reviewed-style filter first applies the other catalog filters. It uses an in
 
 The PostgreSQL reliability test `TestDashboardProgressRetryAfterReplicaResponseLoss` drops an HTTP response after the first replica commits, then takes that replica offline. The second replica remains ready, rejects the stale retry and accepts the next update after the dashboard rereads progress.
 
+The separate `TestNotificationCatchUpAfterReplicaResponseLoss` closes the
+connection before the client sees the first 100 notices committed for a
+synthetic sequel. It stops that API replica and its connections. The surviving
+replica creates only the remaining 25 notices, then serves all 125 exactly once
+across the latest page and older history. A second owner following the same
+franchise for DUB sees only their three matching episodes and cannot mark the
+other owner's notice read. Repeated polls add nothing and no email is queued.
+
+```sh
+go test -race -count=1 -v ./internal/platform/postgres \
+  -run '^TestNotificationCatchUpAfterReplicaResponseLoss$'
+```
+
+This checks API replica recovery against a single disposable PostgreSQL cluster,
+not database failover, real traffic or delivery.
+
 ## Rehearse the stock private-beta path
 
 From the repository root with Go and PostgreSQL 17 tools on PATH, run:
