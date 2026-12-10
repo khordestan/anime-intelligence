@@ -49,6 +49,9 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 	mugenTV := previewTitleID(demonSlayerProvider, "mugen-train-tv").String()
 	mugenFilm := previewTitleID(demonSlayerProvider, "mugen-train-film").String()
 	ryusui := previewTitleID(drStonePreviewProvider, "ryusui").String()
+	cyberOriginal := previewTitleID(edgerunnersPreviewProvider, "original-2022").String()
+	cyberFollowup := previewTitleID(edgerunnersPreviewProvider, "followup-2026").String()
+	hunter2011 := "10000000-0000-4000-8000-000000000005"
 
 	// Freeze the selected editions, wording and expected results before
 	// evaluating the candidate. A date row never implies a timestamp or track.
@@ -80,6 +83,13 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 		{"special selected", ryusui, "What is the release year of the TV special?", "releaseYear", "2022", false, 0, ""},
 		{"special cannot borrow the season finale date", stone, "When did episode 37 of the TV special air?", "confirmedReleases", "", true, 37, ""},
 		{"explicit film and special are ambiguous", mugenFilm, "What is the release year of the film or TV special?", "releaseYear", "", true, 0, ""},
+		{"explicit sequel year with original open", cyberOriginal, "What is the release year of Cyberpunk: Edgerunners 2?", "releaseYear", "", true, 0, ""},
+		{"explicit original year with sequel open", cyberFollowup, "What is the release year of Cyberpunk: Edgerunners?", "releaseYear", "", true, 0, ""},
+		{"explicit sequel year with sequel open", cyberFollowup, "What is the release year of Cyberpunk: Edgerunners 2?", "releaseYear", "2026", false, 0, ""},
+		{"Persian sequel ordinal not first title", cyberOriginal, "سال انتشار Cyberpunk: Edgerunners ۲ چیه؟", "releaseYear", "", true, 0, ""},
+		{"named alternate count cannot borrow 148", hunter2011, "How many episodes does Hunter × Hunter (1999) have?", "episodeCount", "", true, 0, ""},
+		{"named related episode date cannot borrow the original day", cyberOriginal, "When did episode 10 of Cyberpunk: Edgerunners 2 air?", "confirmedReleases", "", true, 10, ""},
+		{"unqualified question keeps selected title", cyberOriginal, "What is the release year?", "releaseYear", "2022", false, 0, ""},
 		{"direct edition topic", titanPartTwo, "", "episodeCount", "12", false, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

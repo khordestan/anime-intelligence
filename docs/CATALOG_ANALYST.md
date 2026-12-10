@@ -71,6 +71,16 @@ counts, years and release evidence for a conflicting selected format. For
 example, a Persian question about the Mugen Train film's release year does
 not return the television arc's 2021; select the movie to see 2020. A TV
 special cannot borrow a regular season's recorded historical episode date.
+A question that names a different, directly linked prequel, sequel, or
+alternate adaptation by its full catalog title also withholds those facts
+when only the other edition is selected. A complete longer name takes
+precedence over a shorter title inside it: asking about **Cyberpunk:
+Edgerunners 2** while the original is open cannot return the original
+2022 release year. Open the follow-up to see 2026. A question naming both works may
+still see the facts of both when both are selected. This check is bounded
+to distinct canonical titles already in the selected title's direct
+relations; it does not search for unrecognized titles, aliases or remote
+results, follow chains, or choose another title for the viewer.
 The dashboard asks for the exact edition. A direct evidence topic still
 reports the selected edition without using question wording. Direct topics and unqualified
 questions keep their existing behavior. This is a fixed-scope guard, not

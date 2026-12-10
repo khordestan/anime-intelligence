@@ -236,8 +236,10 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	// Question wording can withhold an answer but never infer or override typed scope.
 	needsReleaseScope := false
 	var editionScope analysisEditionScope
+	var namedEditionQuestion string
 	if request.Question != nil {
 		editionScope = analysisQuestionEdition(*request.Question)
+		namedEditionQuestion = normalizedAnalysisEditionTitle(*request.Question)
 		q := normalizeAnalysisQuestion(*request.Question, true)
 		needsReleaseScope = hasReleaseQuestionCue(q) && (releaseQuestionNeedsTrackSelection(q, scope.Track) ||
 			releaseQuestionNeedsEpisodeSelection(*request.Question, scope.EpisodeNumber))
@@ -249,7 +251,7 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	items := make([]catalogAnalysisTitle, 0, len(detailsList))
 	for _, details := range detailsList {
 		item := catalogAnalysisTitle{AnimeID: details.Anime.ID, Title: details.Anime.Title}
-		editionConflict := editionScope.conflicts(details)
+		editionConflict := editionScope.conflicts(details) || analysisNamedRelatedEditionMismatch(namedEditionQuestion, details)
 		for _, field := range fields {
 			if editionConflict && (isReleaseEvidenceField(field) || field == "episodeCount" || field == "releaseYear") {
 				item.Evidence = append(item.Evidence, catalogAnalysisFact{Field: field, Values: []string{}, EditionScopeMismatch: true})
