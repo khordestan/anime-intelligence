@@ -120,7 +120,11 @@ func checkNewReviewedIdentity(ctx context.Context, tx pgx.Tx, provider string, t
 	return nil
 }
 
-func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreviewBatch) error {
+type reviewedBatchAnchor struct {
+	key, id string
+}
+
+func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreviewBatch, anchors ...reviewedBatchAnchor) error {
 	provider := b.snapshot.Provider
 	edges := 0
 	for _, title := range b.snapshot.Titles {
@@ -132,12 +136,21 @@ func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreview
    AND (SELECT count(*) FROM catalog_base_metadata WHERE source_id=d.id)=$4
    AND (SELECT count(*) FROM catalog_metadata WHERE source_id=d.id)=$4
    AND (SELECT count(*) FROM anime_relations WHERE source_id=d.id)=$5)
-  AND (SELECT count(*) FROM anime_external_ids WHERE provider=$1)=$4`,
-		provider, b.name, b.review, len(b.snapshot.Titles), edges).Scan(&exact)
+  AND (SELECT count(*) FROM anime_external_ids WHERE provider=$1)=$6`,
+		provider, b.name, b.review, len(b.snapshot.Titles), edges, len(b.snapshot.Titles)+len(anchors)).Scan(&exact)
 	if err != nil || !exact {
 		return errPreviewBroadcast
 	}
-	ids := make(map[string]string, len(b.snapshot.Titles))
+	ids := make(map[string]string, len(b.snapshot.Titles)+len(anchors))
+	for _, anchor := range anchors {
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime_external_ids
+		    WHERE provider=$1 AND external_id=$2 AND anime_id=$3 AND external_url IS NULL)`,
+			provider, anchor.key, anchor.id).Scan(&exact)
+		if err != nil || !exact {
+			return errPreviewBroadcast
+		}
+		ids[anchor.key] = anchor.id
+	}
 	legacyCount := 0
 	for _, title := range b.snapshot.Titles {
 		body, err := json.Marshal(title)
@@ -159,7 +172,7 @@ func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreview
      AND NOT EXISTS (SELECT 1 FROM anime WHERE id=$3)
      AND NOT EXISTS (SELECT 1 FROM anime_redirects WHERE retired_id=$3)))
    AND a.canonical_title=$4 AND COALESCE(a.native_title,'')=$5 AND a.media_type=$12 AND a.status=$6
-   AND a.release_year=$7 AND a.episode_count IS NOT DISTINCT FROM $8
+   AND a.release_year IS NOT DISTINCT FROM NULLIF($7::int,0) AND a.episode_count IS NOT DISTINCT FROM $8
    AND a.synopsis IS NOT DISTINCT FROM NULLIF($9,'')
    AND b.payload=$10::jsonb AND m.payload=$10::jsonb`,
 			provider, title.ExternalID, canonicalID, title.Title, title.NativeTitle, title.Status, title.ReleaseYear,
