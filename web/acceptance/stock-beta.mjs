@@ -34,6 +34,8 @@ try {
         await verifyDanmachi(page);
         phase = "reviewed numbered seasons";
         await verifyNumberedSeasons(page);
+        phase = "reviewed genre edition filtering";
+        await verifyGenreEditionFiltering(page);
       }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
@@ -217,6 +219,7 @@ async function verifyNumberedSeasons(page) {
   await sequel(wistoria, wistoria + " Season 2");
   const w2 = wistoria + " Season 2";
   await expect(panel(w2).getByText(/2026 · 12 episodes/)).toBeVisible();
+  await expect(panel(w2).getByText("Genres: Action, Fantasy", { exact: true })).toBeVisible();
   await expect(dates(w2).getByText("2026-06-28", { exact: true })).toBeVisible();
   await expect(dates(w2).getByRole("listitem").filter({ hasText: /^Episode 12 ·/ })).toBeVisible();
   await expect(dates(w2).getByRole("listitem").filter({ hasText: /^Episode 24 ·/ })).toHaveCount(0);
@@ -233,8 +236,10 @@ async function verifyNumberedSeasons(page) {
   await search.fill("Mashle");
   await open(m2);
   await expect(panel(m2).getByText(/2024 · 12 episodes/)).toBeVisible();
+  await expect(panel(m2).getByText("Genres: Action, Comedy, Fantasy", { exact: true })).toBeVisible();
   await sequel(m2, m3);
   await expect(panel(m3).getByText("2027-01", { exact: true })).toBeVisible();
+  await expect(panel(m3).getByText("Genres: Not available", { exact: true })).toBeVisible();
   await expect(panel(m3).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
   await expect(dates(m3)).toHaveCount(0);
   await close(m3);
@@ -250,5 +255,37 @@ async function verifyNumberedSeasons(page) {
   await sequel(log2, log3);
   await expect(panel(log3).getByText(/2021 · 12 episodes/)).toBeVisible();
   await close(log3);
+  await search.fill("");
+}
+
+async function verifyGenreEditionFiltering(page) {
+  const tv = "Demon Slayer: Kimetsu no Yaiba Mugen Train Arc";
+  const film = "Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train";
+  const details = title => page.getByRole("button", { name: "View catalog details " + title, exact: true });
+  const search = page.getByPlaceholder("Search starter catalog…");
+  await search.fill("Mugen Train");
+  await page.getByRole("button", { name: "Catalog filters", exact: true }).click();
+  const filters = page.getByRole("form", { name: "Catalog metadata filters", exact: true });
+  const genre = filters.getByLabel("Source genre", { exact: true });
+  const format = filters.getByLabel("Catalog format", { exact: true });
+  const apply = filters.getByRole("button", { name: "Apply catalog filters", exact: true });
+  await genre.fill("Action");
+  for (const [mode, title, other, count] of [
+    ["MOVIE", film, tv, /No episode total is recorded for this film/],
+    ["TV", tv, film, /7 episodes/],
+  ]) {
+    await format.selectOption(mode);
+    await apply.click();
+    await expect(details(title)).toBeVisible();
+    await expect(details(other)).toHaveCount(0);
+    await details(title).click();
+    const d = page.getByRole("region", { name: "Catalog details " + title, exact: true });
+    await expect(d.getByText("Genres: Action, Fantasy", { exact: true })).toBeVisible();
+    await expect(d.getByText(count)).toBeVisible();
+    await d.getByRole("button", { name: "Close catalog details", exact: true }).click();
+  }
+  await genre.fill("");
+  await format.selectOption("");
+  await apply.click();
   await search.fill("");
 }

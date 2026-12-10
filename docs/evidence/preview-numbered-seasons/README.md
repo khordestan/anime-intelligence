@@ -18,3 +18,17 @@ Fresh catalog only. The existing original IDs, base metadata and style
 judgments stay intact; no genre or style is inferred from another season.
 The plan and day do not produce schedule rows, timed observations, jobs or
 notifications. This does not refresh an existing retained rehearsal.
+
+
+## Later genre review for the two finished second seasons
+
+- **Wistoria Season 2:** the [licensed distributor's exact-season article](https://www.crunchyroll.com/news/latest/2026/5/10/wistoria-wand-and-sword-season-2-anime-new-arc-trailer)
+  calls the sequel action fantasy. The [producer's exact-season opening note](https://www.wistoria-anime.com/news-archive/553/)
+  corroborates the action focus. Reviewed labels: **Action**, **Fantasy**.
+- **Mashle Season 2:** [Aniplex's project introduction](https://www.aniplex.co.jp/lineup/mashle-shinkakusya/)
+  describes an intentionally comic magic fantasy and the [separate arc episode guide](https://www.aniplex.co.jp/lineup/mashle-shinkakusya/story/)
+  establishes repeated action central to this installment. Reviewed labels:
+  **Action**, **Comedy**, **Fantasy**.
+
+No tags are inherited by either announced third season. Log Horizon's
+existing unclassified entries and all reviewed styles are unchanged.

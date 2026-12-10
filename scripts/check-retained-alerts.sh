@@ -35,7 +35,7 @@ await_output() {
   done
 }
 start() {
-  "$root/preview" -rehearsal-state "$root/state" <"$root/input" >"$root/output" 2>&1 &
+  "$root/preview" -rehearsal-state "$root/state" "$@" <"$root/input" >"$root/output" 2>&1 &
   pid=$!
   await_output "Local preview ready:"
 }
@@ -45,7 +45,9 @@ stage() {
 start
 stage setup
 stop
-start
+start -refresh-reviewed-catalog
+await_output "The reviewed catalog packs are already present; no catalog changes were made."
+echo "Already-present retained catalog refresh was read-only before restored progress and follows."
 stage restored
 echo release >&3
 await_output "Simulated Season 2, episode 1 (SUB)"

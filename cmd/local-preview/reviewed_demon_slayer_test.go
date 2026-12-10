@@ -75,13 +75,22 @@ func TestFreshPreviewSeparatesDemonSlayerArcsAndFilm(t *testing.T) {
 		get("/anime/"+id(i)+"/details", &d)
 		if d.Provider != provider || d.Anime.MediaType != want.format || d.Anime.ReleaseYear != want.year || d.Anime.Status != "FINISHED" ||
 			d.Anime.EpisodeCountKnown != (want.format == "TV") || d.Anime.EpisodeCount != want.total ||
-			d.SeasonNumber != 0 || len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != 0 || len(d.Relations) != len(want.edges) {
+			d.SeasonNumber != 0 || !slices.Equal(d.Genres, []string{"Action", "Fantasy"}) || len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != 0 || len(d.Relations) != len(want.edges) {
 			t.Fatalf("wrong scope, evidence or relation count for %s: %+v", want.name, d)
 		}
 		for j, relation := range want.edges {
 			if !slices.ContainsFunc(d.Relations, func(r store.CatalogRelation) bool { return r.AnimeID == id(j) && r.Type == relation }) {
 				t.Fatalf("missing %s connection from %s to %s", relation, want.name, wants[j].name)
 			}
+		}
+	}
+	for _, match := range []struct {
+		format string
+		i      int
+	}{{"MOVIE", 5}, {"TV", 1}} {
+		get("/anime?q=Mugen+Train&genre=Action&mediaType="+match.format+"&limit=100", &list)
+		if len(list.Items) != 1 || list.Items[0].ID != id(match.i) {
+			t.Fatalf("Action and %s did not select the exact Mugen Train edition", match.format)
 		}
 	}
 	get("/anime?q=Demon+Slayer&confirmedRelease=true", &list)

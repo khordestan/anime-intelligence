@@ -37,14 +37,14 @@ func numberedSeasonsSnapshot(now time.Time) feed.Snapshot {
 	return feed.Snapshot{Version: 1, ObservedAt: now, Provider: numberedSeasonsProvider, Titles: []feed.Title{
 		{ExternalID: "wistoria-s2", Title: "Wistoria: Wand and Sword Season 2", NativeTitle: "杖と剣のウィストリア Season2",
 			MediaType: "TV", Status: "FINISHED", ReleaseYear: 2026, SeasonNumber: 2, EpisodeCount: &wistoria,
-			Relations: prequel("wistoria-s1"),
+			Genres: []string{"Action", "Fantasy"}, Relations: prequel("wistoria-s1"),
 			// Publisher #24 is the 12th regular episode of this edition.
 			ConfirmedEpisodeDates: []feed.ConfirmedEpisodeDate{{Number: 12, Date: "2026-06-28", Reference: wistoriaSeasonNews}}},
 		{ExternalID: "wistoria-s3", Title: "Wistoria: Wand and Sword Season 3", NativeTitle: "杖と剣のウィストリア Season3",
 			MediaType: "TV", Status: "ANNOUNCED", SeasonNumber: 3, Relations: prequel("wistoria-s2")},
 		{ExternalID: "mashle-s2", Title: "Mashle: Magic and Muscles Season 2", NativeTitle: "マッシュル-MASHLE- 神覚者候補選抜試験編",
 			MediaType: "TV", Status: "FINISHED", ReleaseYear: 2024, SeasonNumber: 2, EpisodeCount: &mashle,
-			Synonyms: []string{"Mashle: The Divine Visionary Candidate Exam Arc"}, Relations: prequel("mashle-s1")},
+			Genres: []string{"Action", "Comedy", "Fantasy"}, Synonyms: []string{"Mashle: The Divine Visionary Candidate Exam Arc"}, Relations: prequel("mashle-s1")},
 		{ExternalID: "mashle-s3", Title: "Mashle: Magic and Muscles Season 3", NativeTitle: "マッシュル-MASHLE- 三魔対争神覚者最終試験編",
 			MediaType: "TV", Status: "ANNOUNCED", ReleaseYear: 2027, SeasonNumber: 3, Relations: prequel("mashle-s2"),
 			// The source headlines January 9 but uses Japanese broadcast

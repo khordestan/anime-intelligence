@@ -50,6 +50,20 @@ func demonSlayerSnapshot(now time.Time) feed.Snapshot {
 	return s
 }
 
+// The previous exact edition identities remain recognizable by retained
+// refresh. Genres here are positive reviews of each specific published cut.
+func demonSlayerGenreSnapshot(now time.Time) feed.Snapshot {
+	s := demonSlayerSnapshot(now)
+	for i, t := range s.Titles {
+		switch t.ExternalID {
+		case "tanjiro-unwavering-resolve", "mugen-train-tv", "entertainment-district",
+			"swordsmith-village", "hashira-training", "mugen-train-film":
+			s.Titles[i].Genres = []string{"Action", "Fantasy"}
+		}
+	}
+	return s
+}
+
 func seedPreviewDemonSlayer(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	return seedNewPreviewSnapshot(ctx, admin, demonSlayerSnapshot(now), now, demonSlayerName, demonSlayerReview, 0)
+	return seedNewPreviewSnapshot(ctx, admin, demonSlayerGenreSnapshot(now), now, demonSlayerName, demonSlayerReview, 0)
 }

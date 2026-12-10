@@ -176,6 +176,13 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		"Frieren: Beyond Journey's End Season 2":            {"Adventure", "Fantasy"},
 		"Solo Leveling Season 2: Arise from the Shadow":     {"Action", "Fantasy"},
 		"Shangri-La Frontier Season 2":                      {"Action"},
+		"Wistoria: Wand and Sword Season 2":                 {"Action", "Fantasy"},
+		"Mashle: Magic and Muscles Season 2":                {"Action", "Comedy", "Fantasy"},
+		"Demon Slayer: Kimetsu no Yaiba":                    {"Action", "Fantasy"},
+		"Demon Slayer: Kimetsu no Yaiba Mugen Train Arc":    {"Action", "Fantasy"},
+		"Demon Slayer: Kimetsu no Yaiba Entertainment District Arc":                     {"Action", "Fantasy"},
+		"Demon Slayer: Kimetsu no Yaiba Swordsmith Village Arc":                         {"Action", "Fantasy"},
+		"Demon Slayer: Kimetsu no Yaiba Hashira Training Arc":                           {"Action", "Fantasy"},
 		"Is It Wrong to Try to Pick Up Girls in a Dungeon? Season 2":                    {"Action", "Fantasy"},
 		"Is It Wrong to Try to Pick Up Girls in a Dungeon? Season 3":                    {"Adventure", "Fantasy"},
 		"Is It Wrong to Try to Pick Up Girls in a Dungeon? Season 4":                    {"Adventure", "Fantasy"},
@@ -202,7 +209,7 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		genre, style string
 		titles       []string
 	}{
-		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mob Psycho 100", "Ouran High School Host Club"}},
+		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mashle: Magic and Muscles Season 2", "Mob Psycho 100", "Ouran High School Host Club"}},
 		{"Sci-Fi", "", []string{"86 Eighty-Six", "Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
 		{"Sports", "", []string{"Hajime no Ippo: Champion Road", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising", "Hajime no Ippo: The Fighting!", "Hikaru no Go"}},
 		{"Fantasy", "Leveling outside a game", []string{"Is It Wrong to Try to Pick Up Girls in a Dungeon?", "Solo Leveling", "Solo Leveling Season 2: Arise from the Shadow"}},
