@@ -193,6 +193,9 @@ three [Dandadan seasons](docs/evidence/preview-dandadan/README.md), including
 its year-only 2027 announcement, and four
 [Jujutsu Kaisen TV seasons and the original film](docs/evidence/preview-jujutsu-kaisen/README.md).
 Jujutsu Kaisen Season 4 is listed separately, with no known year or schedule.
+The refresh also adds [two earlier TV adaptations](docs/evidence/preview-alternate-adaptations/README.md)
+and links them to the existing Hunter × Hunter (2011) and Fullmetal Alchemist:
+Brotherhood records as alternatives, not sequels.
 It accepts a complete, exact previously installed or richer fresh
 pack without reimporting or rewriting it. A new Demon Slayer pack includes
 [reviewed genres](docs/evidence/preview-demon-slayer/README.md#reviewed-genres);

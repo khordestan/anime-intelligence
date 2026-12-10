@@ -53,6 +53,8 @@ try {
         await verifyDandadanYearOnlyPlan(page);
         phase = "exact Jujutsu Kaisen season and film editions";
         await verifyJujutsuKaisenEditions(page);
+        phase = "separate alternate adaptations";
+        await verifyAlternateAdaptations(page);
       }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
@@ -370,6 +372,27 @@ async function verifyRecentFranchises(page) {
   await expect(panel(seasons[4]).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
   await expect(panel(seasons[4]).getByRole("link", { name: "Premiere announcement source", exact: true })).toHaveCount(0);
   await close(seasons[4]);
+  await search.fill("");
+}
+
+async function verifyAlternateAdaptations(page) {
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const search = catalog.getByPlaceholder("Search starter catalog…");
+  const open = name => catalog.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+  const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
+  for (const [query, first, second, firstFacts, secondFacts] of [
+    ["Hunter x Hunter", "Hunter × Hunter (1999)", "Hunter x Hunter (2011)", /1999 · 62 episodes/, /2011 · 148 episodes/],
+    ["Fullmetal Alchemist", "Fullmetal Alchemist (2003)", "Fullmetal Alchemist: Brotherhood", /2003 · 51 episodes/, /2009 · 64 episodes/],
+  ]) {
+    await search.fill(query);
+    await open(first);
+    await expect(panel(first).getByText(firstFacts)).toBeVisible();
+    await expect(panel(first).getByRole("button", { name: /View sequel:/ })).toHaveCount(0);
+    await panel(first).getByRole("button", { name: "View alternative: " + second + " · TV · FINISHED", exact: true }).click();
+    await expect(panel(second).getByText(secondFacts)).toBeVisible();
+    await expect(panel(second).getByRole("button", { name: /View prequel:/ })).toHaveCount(0);
+    await panel(second).getByRole("button", { name: "Close catalog details", exact: true }).click();
+  }
   await search.fill("");
 }
 

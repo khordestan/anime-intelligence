@@ -37,7 +37,7 @@ func refreshPreviewCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) 
 		reviewedPreviewBatch{demonSlayerGenreSnapshot(now), demonSlayerName, demonSlayerReview, 0},
 		reviewedPreviewBatch{reviewedTVNumberingSnapshot(now), reviewedTVNumberingName, reviewedTVNumberingReference, 0})
 	batches = append(batches, reviewedRecentFranchiseBatches(now)...)
-	batches = append(batches, reviewedDandadanBatch(now), reviewedJujutsuKaisenBatch(now))
+	batches = append(batches, reviewedDandadanBatch(now), reviewedJujutsuKaisenBatch(now), reviewedAlternateAdaptationsBatch(now))
 	return applyReviewedPreviewBatches(ctx, admin, now, batches, errPreviewRefresh)
 }
 
@@ -51,6 +51,14 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 			return err
 		}
 		for _, b := range batches {
+			var anchors []reviewedBatchAnchor
+			if b.snapshot.Provider == alternateAdaptationProvider {
+				var err error
+				anchors, err = reviewedAlternateAdaptationAnchors(ctx, tx)
+				if err != nil {
+					return err
+				}
+			}
 			var present, mapped bool
 			err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_sources WHERE provider_key=$1),
     EXISTS(SELECT 1 FROM anime_external_ids WHERE provider=$1)`, b.snapshot.Provider).Scan(&present, &mapped)
@@ -62,16 +70,30 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 					return errPreviewBroadcast
 				}
 				for _, title := range b.snapshot.Titles {
-					if err := checkNewReviewedIdentity(ctx, tx, b.snapshot.Provider, title); err != nil {
+					alternate := reviewedAlternateTarget(title, anchors)
+					if err := checkNewReviewedIdentityExcept(ctx, tx, b.snapshot.Provider, title, alternate.id); err != nil {
+						return err
+					}
+				}
+				for _, anchor := range anchors {
+					if _, err := tx.Exec(ctx, `INSERT INTO anime_external_ids(anime_id,provider,external_id)
+							VALUES($1,$2,$3)`, anchor.id, b.snapshot.Provider, anchor.key); err != nil {
 						return err
 					}
 				}
 				if err := installNewPreviewSnapshot(ctx, tx, b.snapshot, now, b.name, b.review, b.dates); err != nil {
 					return err
 				}
+				for _, title := range b.snapshot.Titles {
+					if anchor := reviewedAlternateTarget(title, anchors); anchor.id != "" {
+						if err := addReciprocalPreviewAlternative(ctx, tx, b.snapshot.Provider, anchor, title); err != nil {
+							return err
+						}
+					}
+				}
 				added += len(b.snapshot.Titles)
 			}
-			if err := checkReviewedPreviewBatch(ctx, tx, b); err != nil {
+			if err := checkReviewedPreviewBatch(ctx, tx, b, anchors...); err != nil {
 				if !present {
 					return err
 				}
@@ -131,6 +153,10 @@ func reviewedPreviewAlternateBatches(b reviewedPreviewBatch, now time.Time) ([]r
 }
 
 func checkNewReviewedIdentity(ctx context.Context, tx pgx.Tx, provider string, title feed.Title) error {
+	return checkNewReviewedIdentityExcept(ctx, tx, provider, title, "")
+}
+
+func checkNewReviewedIdentityExcept(ctx context.Context, tx pgx.Tx, provider string, title feed.Title, exactAlternateID string) error {
 	names := []string{classicKey(title.Title), classicKey(title.NativeTitle)}
 	for _, alias := range title.Synonyms {
 		names = append(names, classicKey(alias))
@@ -140,14 +166,14 @@ func checkNewReviewedIdentity(ctx context.Context, tx pgx.Tx, provider string, t
 	err := tx.QueryRow(ctx, `SELECT EXISTS (
   SELECT 1 FROM anime a
    WHERE lower(regexp_replace(a.canonical_title,'[^[:alnum:]]','','g'))=ANY($1::text[])
-   OR lower(btrim(a.native_title))=lower($2) OR lower(btrim(a.canonical_title))=lower($2)
+   OR (a.id::text<>$4 AND lower(btrim(a.native_title))=lower($2)) OR lower(btrim(a.canonical_title))=lower($2)
   UNION ALL SELECT 1 FROM catalog_metadata m CROSS JOIN LATERAL
    jsonb_array_elements_text(CASE WHEN jsonb_typeof(m.payload->'synonyms')='array'
     THEN m.payload->'synonyms' ELSE '[]'::jsonb END) alias(value)
    WHERE lower(regexp_replace(alias.value,'[^[:alnum:]]','','g'))=ANY($1::text[])
     OR lower(btrim(alias.value))=lower($2)
   UNION ALL SELECT 1 FROM anime_redirects WHERE retired_id=$3
- )`, names, title.NativeTitle, id).Scan(&conflict)
+ )`, names, title.NativeTitle, id, exactAlternateID).Scan(&conflict)
 	if err != nil || conflict {
 		return errPreviewBroadcast
 	}
@@ -163,6 +189,9 @@ func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreview
 	edges := 0
 	for _, title := range b.snapshot.Titles {
 		edges += len(title.Relations)
+		if reviewedAlternateTarget(title, anchors).id != "" {
+			edges++
+		}
 	}
 	var exact bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_sources d JOIN catalog_sync_state s ON s.source_id=d.id
@@ -222,13 +251,24 @@ func checkReviewedPreviewBatch(ctx context.Context, tx pgx.Tx, b reviewedPreview
 	if legacyCount != 0 && legacyCount != len(b.snapshot.Titles) {
 		return errPreviewBroadcast
 	}
+	checkEdge := func(from, to, kind string) error {
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime_relations r JOIN data_sources d ON d.id=r.source_id
+    WHERE d.provider_key=$1 AND r.source_anime_id=$2 AND r.target_anime_id=$3 AND r.relation_type=$4 AND r.confidence=1)`,
+			provider, from, to, kind).Scan(&exact)
+		if err != nil || !exact {
+			return errPreviewBroadcast
+		}
+		return nil
+	}
 	for _, title := range b.snapshot.Titles {
 		for _, edge := range title.Relations {
-			err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime_relations r JOIN data_sources d ON d.id=r.source_id
-    WHERE d.provider_key=$1 AND r.source_anime_id=$2 AND r.target_anime_id=$3 AND r.relation_type=$4 AND r.confidence=1)`,
-				provider, ids[title.ExternalID], ids[edge.ExternalID], edge.Type).Scan(&exact)
-			if err != nil || !exact {
-				return errPreviewBroadcast
+			if err := checkEdge(ids[title.ExternalID], ids[edge.ExternalID], edge.Type); err != nil {
+				return err
+			}
+		}
+		if anchor := reviewedAlternateTarget(title, anchors); anchor.id != "" {
+			if err := checkEdge(anchor.id, ids[title.ExternalID], "ALTERNATIVE"); err != nil {
+				return err
 			}
 		}
 	}

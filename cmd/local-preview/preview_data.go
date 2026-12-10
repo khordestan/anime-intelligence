@@ -46,6 +46,9 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 	if err := seedReviewedJujutsuKaisen(ctx, admin, now); err != nil {
 		return err
 	}
+	if err := seedReviewedAlternateAdaptations(ctx, admin, now); err != nil {
+		return err
+	}
 
 	if err := seedPreviewOvergeared(ctx, admin, curator, now); err != nil {
 		return err
