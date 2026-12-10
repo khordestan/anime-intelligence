@@ -15,11 +15,11 @@ func seedLevelingCases(ctx context.Context, admin, curator *pgx.Conn, now time.T
 	const provider = "offline-preview-leveling-cases"
 	const dendro = "infinite-dendrogram-tv"
 	const review = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/leveling-cases/README.md"
-	total := 13
+	total, logHorizonTotal := 13, 25
 	s := feed.Snapshot{Version: 1, Provider: provider, ObservedAt: now, Titles: []feed.Title{
 		{ExternalID: dendro, Title: "Infinite Dendrogram", MediaType: "TV", SeasonNumber: 1, Status: "UNKNOWN", EpisodeCount: &total,
 			Synopsis: "Players can raise their job levels to learn skills in a virtual world."},
-		{ExternalID: "log-horizon-s1", Title: "Log Horizon", MediaType: "TV", SeasonNumber: 1, Status: "UNKNOWN",
+		{ExternalID: "log-horizon-s1", Title: "Log Horizon", MediaType: "TV", ReleaseYear: 2013, SeasonNumber: 1, Status: "FINISHED", EpisodeCount: &logHorizonTotal,
 			Synopsis: "Shiroe finds himself inside the online world of Elder Tale."},
 	}}
 	if err := seedNewPreviewSnapshot(ctx, admin, s, now, "Reviewed TV leveling and game settings", review, 0); err != nil {

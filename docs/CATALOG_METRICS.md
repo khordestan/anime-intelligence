@@ -124,3 +124,12 @@ timed confirmation or evidence of live availability. A source label alone
 doesn't prove accuracy, licensing, or freshness. These are measurements of
 the local sample, not market penetration, global completeness, a passing
 beta release gate, or a recommendation-quality score.
+
+
+A second sweep after the [six first-season reviews](evidence/academy-dungeon/PREVIEW_TOTALS.md)
+found **67 of 70** episode-format editions with a known count, up from 61.
+The remaining three are two announced continuations and Black Clover
+Season 2, whose total is not established by its partial episode dates.
+The same 83 real editions, 56 historical days and zero timed confirmations
+were visible. Log Horizon's original year is now recorded, bringing release
+year presence to 81 of 83.
