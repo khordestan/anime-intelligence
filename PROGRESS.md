@@ -71,6 +71,11 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   Sci-Fi finds the original Code Geass without borrowing labels from R2.
   [Narrative review](docs/evidence/preview-narrative-styles/README.md)
 
+- **Separate release-evidence diagnostics.** Catalog status breaks out
+  historical primary dates, month/day premiere plans, and the latest
+  scheduled predictions without inflating timed confirmation counts.
+  [Metrics and scope](docs/CATALOG_METRICS.md#separate-historical-dates-and-plans-from-release-readiness)
+
 - **Opt-in broadcaster pack for retained rehearsals.** An existing synthetic
   rehearsal can add the full pack or just the four missing drama editions
   from an exact earlier pack without creating a new rehearsal or losing

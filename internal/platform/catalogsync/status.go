@@ -55,6 +55,7 @@ type Status struct {
 	Titles int `json:"titles"`
 	EpisodeSchedules int `json:"episodeSchedules"`
 	ConfirmedEpisodes int `json:"confirmedEpisodes"`
+	ReleaseEvidence ReleaseEvidenceCoverage `json:"releaseEvidence"`
 }
 // Inspect reads only public catalog tables in one read-only snapshot. No users,
 // sessions, follows, watch progress or notifications are queried.
@@ -135,8 +136,8 @@ ORDER BY s.provider_key`,now,now.Add(-staleAfter))
 	if err=rows.Err();err!=nil {return out,err}
 	if err=tx.QueryRow(ctx,`SELECT count(*) FROM anime`).Scan(&out.Titles);err!=nil {return out,err}
 	out.UnobservedTitles=out.Titles-out.ObservedTitles
-	if err=tx.QueryRow(ctx,`SELECT count(*),count(*) FILTER(WHERE actual_released_at IS NOT NULL)
-FROM (SELECT DISTINCT ON(anime_id,episode_number,release_track) actual_released_at
-FROM airing_schedule ORDER BY anime_id,episode_number,release_track,revision DESC) latest`).Scan(&out.EpisodeSchedules,&out.ConfirmedEpisodes);err!=nil {return out,err}
+	if err = inspectReleaseEvidence(ctx, tx, &out); err != nil {
+		return out, err
+	}
 	return out,tx.Commit(ctx)
 }

@@ -25,6 +25,11 @@ func Prometheus(status Status) (string, error) {
 		{"stale_sources", "Enabled sources with missing policy, missing observations or stale clocks.", int64(status.StaleSources)},
 		{"episode_schedules", "Latest episode and track schedule records.", int64(status.EpisodeSchedules)},
 		{"confirmed_episodes", "Latest episode and track records with release confirmation.", int64(status.ConfirmedEpisodes)},
+		{"release_evidence_prediction_rows", "Latest episode and track records with a schedule but no timed confirmation.", int64(status.ReleaseEvidence.PredictionRows)},
+		{"release_evidence_primary_calendar_titles", "Selected primary observations with historical calendar-only episode evidence.", int64(status.ReleaseEvidence.PrimaryCalendarTitles)},
+		{"release_evidence_primary_calendar_dates", "Historical calendar-only episode dates in selected primary observations.", int64(status.ReleaseEvidence.PrimaryCalendarDates)},
+		{"release_evidence_primary_month_plans", "Selected primary observations with a recorded month-precision premiere plan.", int64(status.ReleaseEvidence.PrimaryMonthPlans)},
+		{"release_evidence_primary_day_plans", "Selected primary observations with a recorded day-precision premiere plan.", int64(status.ReleaseEvidence.PrimaryDayPlans)},
 		{"metadata_episode_totals", "Selected observations with a numeric episode total.", int64(status.Coverage.EpisodeTotals)},
 		{"metadata_synopses", "Selected observations with a synopsis.", int64(status.Coverage.Synopses)},
 		{"metadata_synonyms", "Selected observations with synonyms.", int64(status.Coverage.Synonyms)},
@@ -42,7 +47,8 @@ func Prometheus(status Status) (string, error) {
 			return "", ErrStatus
 		}
 	}
-	if status.ObservedTitles+status.UnobservedTitles != status.Titles || status.StaleTitles > status.ObservedTitles || status.FutureTitles > status.StaleTitles || status.ConfirmedEpisodes > status.EpisodeSchedules {
+	if status.ObservedTitles+status.UnobservedTitles != status.Titles || status.StaleTitles > status.ObservedTitles || status.FutureTitles > status.StaleTitles || status.ConfirmedEpisodes > status.EpisodeSchedules ||
+		!status.ReleaseEvidence.valid(status.ObservedTitles, status.EpisodeSchedules-status.ConfirmedEpisodes) {
 		return "", ErrStatus
 	}
 	// Deficits include every canonical title without a selected value, including

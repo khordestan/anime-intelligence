@@ -8,6 +8,28 @@ Presence is not accuracy, completeness or licensed availability. Confirmed episo
 
 The renderer rejects invalid bounds/negative aggregates with the existing fixed diagnostic error and emits no partial text. Unit tests cover the fixed gauge contract and privacy boundary; monitoring CI validates synthetic real-renderer output with promtool. Local toolchains unavailable; exact follow-up CI pending.
 
+## Separate historical dates and plans from release readiness
+
+`catalog-status` reports a `releaseEvidence` object under the same read-only
+diagnostics role and snapshot as the existing catalog counters. The five
+fixed `anime_catalog_release_evidence_*` gauges expose the same counts:
+
+- `prediction_rows` counts latest episode/track rows with a schedule and
+  no timed confirmation. Older schedule revisions are not counted again.
+- `primary_calendar_titles` and `primary_calendar_dates` count titles
+  with historical date-only evidence and the corresponding date records.
+  They read normalized primary observations, not the dashboard's secondary
+  date overlay. These records have no implied time or track.
+- `primary_month_plans` and `primary_day_plans` count recorded title-level
+  plans by original precision. They are presence measures, not a calendar
+  for upcoming events or proof of a release.
+
+The existing `anime_catalog_confirmed_episodes` still counts only latest
+episode/track records with a recorded release timestamp. A title can have
+both types of evidence; do not sum them to estimate due alerts, coverage
+or accuracy. The command does not query any user's follows or notifications,
+activate a provider, configure an alert rule, or grant new table access.
+
 ## Offline field accuracy
 
 Run `catalog-check -input=candidate.json -reference=reviewed.json` to compare a neutral candidate snapshot against an independently reviewed set of expected values. Both use the same provider key and exact external title IDs. Use comparable observation dates when judging status and other time-sensitive fields. The report records both timestamps and the number of reviewed IDs found.
