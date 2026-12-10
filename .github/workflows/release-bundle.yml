@@ -11,6 +11,7 @@ on:
       - 'deployments/ingress/bundle-loopback.conf'
       - 'scripts/package-release-images.sh'
       - 'scripts/verify-release-images.sh'
+      - 'scripts/test-release-bundle-integrity.sh'
       - 'scripts/check-bundle-migrations.sh'
       - 'migrations/**'
       - 'cmd/migrate/**'
@@ -20,6 +21,18 @@ on:
 permissions:
   contents: read
 jobs:
+  metadata:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release integrity without Docker
+        run: /bin/bash scripts/test-release-bundle-integrity.sh
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 15
