@@ -25,6 +25,7 @@ type DiscoveryEvaluationCase struct {
 
 type DiscoveryCandidate struct {
 	ID       string   `json:"id"`
+	Title    string   `json:"title,omitempty"`
 	Features []string `json:"features"`
 	Excluded bool     `json:"excluded,omitempty"`
 }

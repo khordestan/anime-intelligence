@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "judgmentScope": "catalog",
+  "cases": [
+    {
+      "id": "mystery-led-original-tv",
+      "feature": "narrative.mystery",
+      "knownFeatures": [],
+      "candidates": [
+        {"id": "death-note-2006", "title": "Death Note (2006 TV)", "features": []},
+        {"id": "dorohedoro-2020", "title": "Dorohedoro (2020 TV)", "features": []},
+        {"id": "monster-2004", "title": "Monster (2004 TV)", "features": []},
+        {"id": "nana-2006", "title": "Nana (2006 TV)", "features": []},
+        {"id": "ouran-2006", "title": "Ouran High School Host Club (2006 TV)", "features": []},
+        {"id": "steins-gate-2011", "title": "Steins;Gate (2011 TV)", "features": []}
+      ],
+      "relevant": []
+    }
+  ]
+}
