@@ -6,6 +6,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -23,9 +26,10 @@ func TestReleaseConfirmationAfterPartialTitleRefresh(t *testing.T) {
 	for _, path := range []struct {
 		name          string
 		schedulesOnly bool
-	}{{"primary metadata", false}, {"schedules only", true}} {
+		operatorCLI   bool
+	}{{"primary metadata", false, false}, {"schedules only", true, false}, {"restricted operator command", true, true}} {
 		t.Run(path.name, func(t *testing.T) {
-			db, owner, _, _ := testDB(t)
+			db, owner, _, runtimeDSN := testDB(t)
 			ctx := context.Background()
 			now := time.Now().UTC().Truncate(time.Microsecond)
 			baseline, actual := now.Add(-72*time.Hour), now.Add(-3*time.Hour)
@@ -42,9 +46,36 @@ func TestReleaseConfirmationAfterPartialTitleRefresh(t *testing.T) {
 			snapshot := func(at time.Time, titles ...feed.Title) feed.Snapshot {
 				return feed.Snapshot{Version: 1, Provider: provider, ObservedAt: at, Titles: titles}
 			}
+			var invoke func(feed.Snapshot, ...string) ([]byte, error)
+			if path.operatorCLI {
+				_, dsn := restrictedCatalogWriter(t, owner, runtimeDSN)
+				invoke = buildReleaseGapImporter(t, dsn)
+			}
+
 			apply := func(t *testing.T, s feed.Snapshot, options catalogsync.ImportOptions, expected int) catalogsync.Result {
 				t.Helper()
-				report, err := catalogsync.ImportWithOptions(ctx, owner, s, now, options)
+				var report catalogsync.Result
+				var err error
+				if invoke == nil {
+					report, err = catalogsync.ImportWithOptions(ctx, owner, s, now, options)
+				} else {
+					args := []string{}
+					if options.SchedulesOnly {
+						args = append(args, "-schedules-only")
+					}
+					if options.Preview {
+						args = append(args, "-preview")
+					}
+					var output []byte
+					output, err = invoke(s, args...)
+					if err != nil {
+						t.Fatalf("operator import failed: %v: %s", err, output)
+					}
+					err = json.Unmarshal(output, &report)
+					if err == nil && (report.Preview != options.Preview || report.SchedulesOnly != options.SchedulesOnly) {
+						t.Fatalf("operator import ran the wrong mode: %+v", report)
+					}
+				}
 				if err != nil || report.ReleaseEvents != expected {
 					t.Fatalf("release events: got %+v %v, want %d", report, err, expected)
 				}
@@ -135,14 +166,51 @@ func TestReleaseConfirmationAfterPartialTitleRefresh(t *testing.T) {
 			preview.Preview = true
 			// A recently observed correction in an old replay must not
 			// trigger the gap exception on the day the archive is applied.
-			if got, err := catalogsync.ImportWithOptions(ctx, owner, last, now.Add(24*time.Hour), preview); err != nil ||
-				!got.Preview || got.ReleaseEvents != 0 {
-				t.Fatalf("historic snapshot replay published a release: %+v %v", got, err)
+			if invoke == nil {
+				if got, err := catalogsync.ImportWithOptions(ctx, owner, last, now.Add(24*time.Hour), preview); err != nil ||
+					!got.Preview || got.ReleaseEvents != 0 {
+					t.Fatalf("historic snapshot replay published a release: %+v %v", got, err)
+				}
 			}
+			// Check the persisted state through the provisioning connection,
+			// not the CLI JSON alone. Only the dedicated writer runs the CLI.
+			checkpoint := func() string {
+				t.Helper()
+				var state string
+				if err := owner.QueryRow(ctx, `SELECT concat_ws('|',
+                    (SELECT count(*) FROM airing_schedule),
+                    (SELECT count(*) FROM catalog_schedule_observations),
+                    (SELECT max(observed_at) FROM catalog_schedule_observations),
+                    (SELECT max(observed_at) FROM catalog_sync_state),
+                    (SELECT count(*) FROM domain_events),
+                    (SELECT count(*) FROM notifications),
+                    (SELECT count(*) FROM release_email_jobs))`).Scan(&state); err != nil {
+					t.Fatal(err)
+				}
+				return state
+			}
+			before := checkpoint()
+
 			if got := apply(t, last, preview, 1); !got.Preview {
 				t.Fatal("expected a transactional preview")
 			}
 			poll(auth[0], 0)
+			if checkpoint() != before {
+				t.Fatal("transactional preview changed persisted release state")
+			}
+			if invoke != nil {
+				// A report does not authorize later work. Simulate the operator
+				// revoking source approval between the preview and the apply.
+				queueExec(t, owner, "UPDATE data_sources SET enabled=false WHERE provider_key=$1", provider)
+				if output, err := invoke(last, "-schedules-only"); err == nil || string(output) != "catalog import failed\n" {
+					t.Fatalf("withdrawn source was not rejected by the operator command: %v: %s", err, output)
+				}
+				poll(auth[0], 0)
+				if checkpoint() != before {
+					t.Fatal("withdrawn source changed persisted release state")
+				}
+				queueExec(t, owner, "UPDATE data_sources SET enabled=true WHERE provider_key=$1", provider)
+			}
 			apply(t, last, options, 1)
 			notice := poll(auth[0], 1)[0]
 			if notice.AnimeID != next || !strings.Contains(notice.Body, "Episode 1 (SUB)") || !notice.CreatedAt.Equal(actual) {
@@ -158,6 +226,13 @@ func TestReleaseConfirmationAfterPartialTitleRefresh(t *testing.T) {
 				events != 1 || notices != 1 || mailJobs != 0 {
 				t.Fatalf("unexpected release effects: events=%d notices=%d mail=%d err=%v", events, notices, mailJobs, err)
 			}
+			if invoke != nil {
+				// The exact same file is stale. A newer observation of the
+				// same facts is a successful replay without a duplicate.
+				if output, err := invoke(last, "-schedules-only"); err == nil || string(output) != "catalog import failed\n" {
+					t.Fatalf("stale file was not rejected: %v: %s", err, output)
+				}
+			}
 			last.ObservedAt = now.Add(-30 * time.Minute)
 			apply(t, last, options, 0)
 			if again := poll(auth[0], 1)[0]; again.ID != notice.ID {
@@ -171,5 +246,35 @@ func TestReleaseConfirmationAfterPartialTitleRefresh(t *testing.T) {
 				t.Fatalf("date-only evidence was promoted or lost: %d %s", w.Code, w.Body)
 			}
 		})
+	}
+}
+
+// Exercise the real compiled CLI with the repository's dedicated writer
+// grants. This fixture owns the PostgreSQL database and all local input files.
+func buildReleaseGapImporter(t *testing.T, dsn string) func(feed.Snapshot, ...string) ([]byte, error) {
+	t.Helper()
+	work := t.TempDir()
+	binary, input := filepath.Join(work, "catalog-import"), filepath.Join(work, "snapshot.json")
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	build := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/catalog-import")
+	build.Dir = "../../.."
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build operator command: %v: %s", err, out)
+	}
+	return func(s feed.Snapshot, args ...string) ([]byte, error) {
+		t.Helper()
+		data, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(input, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, binary, append([]string{"-input", input}, args...)...)
+		cmd.Env = append(os.Environ(), "CATALOG_DATABASE_URL="+dsn)
+		return cmd.CombinedOutput()
 	}
 }

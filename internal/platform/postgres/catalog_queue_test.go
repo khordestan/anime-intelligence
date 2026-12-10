@@ -35,6 +35,12 @@ func(f *queuedFetcher)Fetch(_ context.Context,ids []string)(feed.Snapshot,error)
 func queuedDB(t *testing.T)(*pgx.Conn,*pgx.Conn,string,string){
  t.Helper()
  _,owner,_,runtimeDSN:=testDB(t)
+ writer,writerDSN:=restrictedCatalogWriter(t,owner,runtimeDSN)
+ return owner,writer,writerDSN,runtimeDSN
+}
+
+func restrictedCatalogWriter(t *testing.T,owner *pgx.Conn,runtimeDSN string)(*pgx.Conn,string){
+ t.Helper()
  ctx:=context.Background()
  u,err:=url.Parse(runtimeDSN);if err!=nil{t.Fatal(err)}
  role:=u.User.Username()+"_queue"
@@ -46,7 +52,7 @@ func queuedDB(t *testing.T)(*pgx.Conn,*pgx.Conn,string,string){
  u.User=url.UserPassword(role,password)
  writer,err:=pgx.Connect(ctx,u.String());if err!=nil{t.Fatal(err)}
  t.Cleanup(func(){_=writer.Close(ctx)})
- return owner,writer,u.String(),runtimeDSN
+ return writer,u.String()
 }
 func queueExec(t *testing.T,conn *pgx.Conn,sql string,args ...any){
  t.Helper();if _,err:=conn.Exec(context.Background(),sql,args...);err!=nil{t.Fatal(err)}
