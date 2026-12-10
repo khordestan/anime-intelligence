@@ -71,6 +71,11 @@ At this checkpoint the roadmap has **230 completed entries and 18 open entries**
   Sci-Fi finds the original Code Geass without borrowing labels from R2.
   [Narrative review](docs/evidence/preview-narrative-styles/README.md)
 
+- **Reviewed TV drama editions.** Fresh previews keep both Clannad seasons
+  separately trackable at 22 regular episodes each. Your Lie in April has
+  22 regular episodes and Violet Evergarden 13, excluding separately
+  released extras. [Publisher and broadcaster evidence](docs/evidence/preview-broadcaster/README.md)
+
 - **Blind Discovery review packets.** The offline evaluator can export
   every non-excluded exact catalog candidate, including those without
   ranking evidence. The packet hides features, rank and prior judgments.

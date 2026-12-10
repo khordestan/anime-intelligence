@@ -146,3 +146,11 @@ raised genre presence from **19 to 28 of 83** real editions. The same sweep
 still found 22 with a reviewed style, 67 of 70 with a known episode total, and
 zero timed confirmations. One genre is sufficient for presence; the test does
 not judge whether every applicable label is covered.
+
+The [four TV drama editions](evidence/preview-broadcaster/README.md)
+brought the fresh seed to **87 real editions**, **71 of 74** episode-format
+editions with a known total and **32 of 87** with a genre. The review did not
+change any earlier episode count. Style presence remains 22, and the same
+56 historical calendar days, two premiere plans and zero timed confirmations
+are visible. None of the four new genre reviews was inferred from another
+season, a film or an extra.

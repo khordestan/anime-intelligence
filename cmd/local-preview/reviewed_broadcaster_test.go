@@ -81,6 +81,10 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		{"nana-original-tv", "Nana", "Nana", "TV", 47, 2006, 0},
 		{"ouran-original-tv", "Ouran High School Host Club", "Ouran", "TV", 26, 2006, 0},
 		{"parasyte-original-tv", "Parasyte -the maxim-", "Parasyte", "TV", 24, 2014, 0},
+		{"clannad-original-tv", "Clannad", "Clannad", "TV", 22, 2007, 1},
+		{"clannad-after-story-tv", "Clannad: After Story", "Clannad", "TV", 22, 2008, 2},
+		{"your-lie-in-april-tv", "Your Lie in April", "Your Lie in April", "TV", 22, 2014, 0},
+		{"violet-evergarden-original-tv", "Violet Evergarden", "Violet Evergarden", "TV", 13, 2018, 0},
 	}
 	id := func(key string) string { return previewTitleID("offline-preview-reviewed-broadcaster", key).String() }
 	for i, w := range want {
@@ -107,19 +111,30 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		} else if len(d.ConfirmedEpisodeDates) != 0 {
 			t.Fatal("the special's day was copied to an unrelated installment")
 		}
-		if i >= 1 && i <= 3 {
+		var preceding string
+		switch {
+		case i >= 1 && i <= 3:
+			preceding = want[i-1].key
+		case w.key == "clannad-after-story-tv":
+			preceding = "clannad-original-tv"
+		}
+		if preceding != "" {
 			if !slices.ContainsFunc(d.Relations, func(r store.CatalogRelation) bool {
-				return r.AnimeID == id(want[i-1].key) && r.Type == "PREQUEL"
+				return r.AnimeID == id(preceding) && r.Type == "PREQUEL"
 			}) {
 				t.Fatalf("missing distinct prequel for %s", w.title)
 			}
 		}
-		if i <= 3 {
+		if i <= 3 || w.key == "clannad-original-tv" || w.key == "clannad-after-story-tv" {
+			progress := 1
+			if w.key == "clannad-after-story-tv" {
+				progress = 2
+			}
 			var entry store.Entry
 			call("POST", "/tracker", login.Token, map[string]any{
-				"animeId": id(w.key), "watchStatus": "WATCHING", "episodesWatched": 1,
+				"animeId": id(w.key), "watchStatus": "WATCHING", "episodesWatched": progress,
 			}, 201, &entry)
-			if entry.TotalEpisodes != w.total || entry.AnimeID != id(w.key) {
+			if entry.TotalEpisodes != w.total || entry.AnimeID != id(w.key) || entry.EpisodesWatched != progress {
 				t.Fatalf("tracker conflated counts for %s", w.title)
 			}
 		}
@@ -135,6 +150,9 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		{"genre=Thriller&releaseYear=2004", []string{"monster-original-tv"}},
 		{"genre=Horror&q=Parasyte", []string{"parasyte-original-tv"}},
 		{"genre=Music&q=Nana", []string{"nana-original-tv"}},
+		{"genre=Music&q=Your+Lie+in+April", []string{"your-lie-in-april-tv"}},
+		{"genre=Romance&mediaType=TV&q=Clannad", []string{"clannad-original-tv", "clannad-after-story-tv"}},
+		{"genre=Romance&mediaType=MOVIE&q=Clannad", nil},
 		{"genre=Comedy&q=Ouran", []string{"ouran-original-tv"}},
 		{"genre=Sports&style=Overpowered+protagonist", nil},
 	} {
@@ -169,8 +187,15 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 	}
 	var library struct{ Items []store.Entry }
 	call("GET", "/tracker", login.Token, nil, 200, &library)
-	if len(library.Items) != 4 {
-		t.Fatal("tracking distinct Ippo editions overwrote existing progress")
+	if len(library.Items) != 6 {
+		t.Fatal("tracking distinct Ippo or Clannad editions overwrote existing progress")
+	}
+	for key, progress := range map[string]int{"clannad-original-tv": 1, "clannad-after-story-tv": 2} {
+		if !slices.ContainsFunc(library.Items, func(entry store.Entry) bool {
+			return entry.AnimeID == id(key) && entry.EpisodesWatched == progress && entry.TotalEpisodes == 22
+		}) {
+			t.Fatalf("the saved Clannad installment lost its distinct progress: %s", key)
+		}
 	}
 	var effects int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule) + (SELECT count(*) FROM domain_events)
