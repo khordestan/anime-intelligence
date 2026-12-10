@@ -210,7 +210,7 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		titles       []string
 	}{
 		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mashle: Magic and Muscles Season 2", "Mob Psycho 100", "Ouran High School Host Club"}},
-		{"Sci-Fi", "", []string{"86 Eighty-Six", "Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
+		{"Sci-Fi", "", []string{"86 Eighty-Six", "Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Cyberpunk: Edgerunners", "Cyberpunk: Edgerunners 2", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
 		{"Sports", "", []string{"Hajime no Ippo: Champion Road", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising", "Hajime no Ippo: The Fighting!", "Hikaru no Go"}},
 		{"Fantasy", "Leveling outside a game", []string{"Is It Wrong to Try to Pick Up Girls in a Dungeon?", "Solo Leveling", "Solo Leveling Season 2: Arise from the Shadow"}},
 		{"Shonen", "", nil},

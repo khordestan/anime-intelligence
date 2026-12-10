@@ -269,7 +269,7 @@ historical days across 16 editions, and zero timed confirmations are unchanged.
 The [alternate-adaptation review](evidence/preview-alternate-adaptations/README.md)
 adds two earlier TV runs and links them to the two already-present
 separate adaptations, with independent tracking and no sequel
-relations between adaptations. The sweep now has **126 editions (124 real,
+relations between adaptations. That sweep had **126 editions (124 real,
 two fictional)**, **101 of 108** real episode-format editions with a known
 total, **52 of 124** with a genre and **24 of 124** with a reviewed style.
 The four plans, 69 historic days across 16 editions and zero timed
@@ -291,3 +291,10 @@ format, or year does not inherit the link. The standard provider and field
 attribution remains separate. These citations do not expose source policy
 URLs, add network activity when shown, or document where to watch. Publisher
 pages may contain spoilers. No coverage numbers or source permissions change.
+
+An [Edgerunners two-installment audit](evidence/preview-edgerunners/README.md)
+adds two complete online works with 20 separately cited whole-batch day
+rows. The current fresh-preview catalog has 128 editions (126 real and 2
+fictional), with 103/110 known episode-format totals, 54 real editions
+with a genre, and 89 historical days across 18 works. It still has zero
+timed confirmations, and a replay does not generate delivery work.
