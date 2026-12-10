@@ -40,6 +40,10 @@ func withAcademyFirstSeasonTotals(input feed.Snapshot) (feed.Snapshot, error) {
 		}
 		seen[row.ExternalID] = true
 		total := want.total
+		if row.ExternalID == "danmachi-s1" && !slices.Contains(row.Synonyms, "DanMachi") {
+			// Publisher shorthand for the same original, not another edition.
+			out.Titles[i].Synonyms = append(slices.Clone(row.Synonyms), "DanMachi")
+		}
 		out.Titles[i].EpisodeCount = &total
 		out.Titles[i].Status = "FINISHED"
 	}

@@ -29,6 +29,10 @@ try {
       const signIn = page.waitForResponse(response => response.url() === api + "/api/v1/auth/login" && response.request().method() === "POST");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       assert.equal((await signIn).status(), 200);
+      if (owner.ExpectsRelease && !RevisedReleaseAt) {
+        phase = "reviewed DanMachi continuity";
+        await verifyDanmachi(page);
+      }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
       const entries = library.getByRole("article");
@@ -132,4 +136,38 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
+}
+
+
+async function verifyDanmachi(page) {
+  const title = "Is It Wrong to Try to Pick Up Girls in a Dungeon?";
+  const season = number => title + " Season " + number;
+  const search = page.getByPlaceholder("Search starter catalog…");
+  const open = name => page.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+  const panel = name => page.getByRole("region", { name: "Catalog details " + name, exact: true });
+  const linkedButton = name => "View linked title: " + name;
+  await search.fill("DanMachi");
+  await expect(page.getByRole("button", { name: "View catalog details " + title, exact: true })).toBeVisible();
+  await open(title);
+  await expect(panel(title).getByText(/13 episodes$/)).toBeVisible();
+  await panel(title).getByRole("button", { name: "Browse linked titles", exact: true }).click();
+  const chain = panel(title).getByRole("region", { name: "Linked titles for " + title, exact: true });
+  await expect(chain.getByRole("button", { name: /^View linked title: / })).toHaveCount(6);
+  await expect(chain.getByRole("button", { name: /^View linked title: Sword Oratoria/ })).toHaveCount(0);
+  const six = page.getByRole("button", { name: linkedButton(season(6)), exact: true });
+  await expect(chain.getByRole("listitem").filter({ has: six })).toContainText("ANNOUNCED · Episode total unknown");
+  await chain.getByRole("button", { name: linkedButton(season(4)), exact: true }).click();
+  await expect(panel(season(4)).getByText("Season 4", { exact: true })).toBeVisible();
+  await expect(panel(season(4)).getByText(/22 episodes$/)).toBeVisible();
+  await expect(panel(season(4)).getByText("Genres: Adventure, Fantasy", { exact: true })).toBeVisible();
+  await panel(season(4)).getByRole("button", { name: "Close catalog details", exact: true }).click();
+
+  const side = "Sword Oratoria: " + title + " On the Side";
+  await search.fill("Sword Oratoria");
+  await open(side);
+  await expect(panel(side).getByText(/12 episodes$/)).toBeVisible();
+  await panel(side).getByRole("button", { name: /^View parent:/ }).click();
+  await expect(panel(title).getByText(/13 episodes$/)).toBeVisible();
+  await panel(title).getByRole("button", { name: "Close catalog details", exact: true }).click();
+  await search.fill("");
 }
