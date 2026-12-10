@@ -103,6 +103,7 @@ type DiscoveryEvaluationResult struct {
 }
 
 type DiscoveryEvaluationReport struct {
+	ReviewPacketSHA256   string                              `json:"reviewPacketSha256,omitempty"`
 	CatalogCoverage      *DiscoveryCatalogCoverage           `json:"catalogCoverage,omitempty"`
 	CatalogJudgmentScope string                              `json:"judgmentScope,omitempty"`
 	JudgmentCoverage     DiscoveryJudgmentCoverage           `json:"judgmentCoverage"`

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -12,8 +14,9 @@ import (
 )
 
 type DiscoveryReviewPacket struct {
-	Version int                   `json:"version"`
-	Cases   []DiscoveryReviewCase `json:"cases"`
+	Version      int                   `json:"version"`
+	PacketSHA256 string                `json:"packetSha256,omitempty"`
+	Cases        []DiscoveryReviewCase `json:"cases"`
 }
 
 type DiscoveryReviewCase struct {
@@ -77,6 +80,14 @@ func PrepareDiscoveryReview(suite DiscoveryEvaluationSuite) (DiscoveryReviewPack
 		packet.Cases = append(packet.Cases, current)
 	}
 	slices.SortFunc(packet.Cases, func(a, b DiscoveryReviewCase) int { return cmp.Compare(a.ID, b.ID) })
+	// Hash the canonical v1 packet with the digest field still omitted.
+	// Evidence and rank are not part of this receipt.
+	data, err := json.Marshal(packet)
+	if err != nil {
+		return DiscoveryReviewPacket{}, err
+	}
+	digest := sha256.Sum256(data)
+	packet.PacketSHA256 = hex.EncodeToString(digest[:])
 	return packet, nil
 }
 

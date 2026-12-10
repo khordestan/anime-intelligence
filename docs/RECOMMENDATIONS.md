@@ -114,14 +114,42 @@ The command rejects packet input with existing judgments. Without
 `-review-packet`, the ordinary evaluator still requires a relevant judgment
 and produces its existing report.
 
-Give the reviewer the packet and the intent, but not the input evidence or
-ranked output. The example asks whether uncovering unknown information
-drives major plot progression in the original TV edition, not whether it has
-a mysterious atmosphere. Assign `relevant` or `irrelevant` by exact ID and
-leave uncertain works unjudged. Record source and rationale separately,
-then evaluate a separate copy of the frozen suite with independently
-prepared ranking input. Do not copy judgments into its ranking evidence.
-The six-work example is a review preparation fixture, not an evaluation result.
+Give the reviewer the packet and the frozen intent, but not the input
+evidence or ranked output. In the example, the intent is whether uncovering
+unknown information drives major plot progression in the original TV edition,
+not whether a show has a mysterious atmosphere. Assign `relevant` or
+`irrelevant` by exact ID and leave uncertain works unjudged. Record source and
+rationale separately, without account information.
+
+Keep the labels in a separate JSON file. Copy `packetSha256` from the saved
+packet, not from a rerun after editing the cohort. This illustrative format
+uses invented IDs:
+
+```json
+{"version":1,"packetSha256":"COPY_FROM_SAVED_PACKET","cases":[{"id":"frozen-intent","relevant":["example-original"],"irrelevant":["example-remake"]}]}
+```
+
+```sh
+go run ./cmd/evaluate-discovery -k 10 -review-judgments reviewed-labels.json \
+  < frozen-unjudged-suite.json
+```
+
+The evaluator verifies the packet receipt before scoring and echoes it as
+`reviewPacketSha256`. It refuses changed case IDs or public candidate
+identities, missing or repeated case rows, excluded or contradictory
+judgments, and suites that already have inline judgments. Every scored
+case still needs at least one relevant judgment. Unreviewed and uncertain
+works stay in the cohort without becoming negatives.
+
+The SHA-256 receipt binds the canonical v1 packet, including the displayed
+titles and the non-excluded IDs under each frozen case ID. It does not expose
+or bind scoring evidence, feature filters, cutoffs or the intent text.
+Use a new case ID if the review question changes, and record the ranking
+configuration separately for each comparison. This allows rerunning the
+same judgments after an evidence improvement without quietly changing the
+reviewed cohort. The receipt is not a signature, nor does it verify
+reviewer independence or relevance. The six-work example is a review
+preparation fixture, not an evaluation result.
 
 ### Independently judged catalog-gap probe
 
