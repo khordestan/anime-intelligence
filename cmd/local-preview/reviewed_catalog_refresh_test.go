@@ -23,11 +23,11 @@ func TestReviewedCatalogRefreshRequiresExclusiveExistingRehearsal(t *testing.T) 
 	for i := range 4 {
 		choices := [5]bool{4: true}
 		choices[i] = true
-		if _, err := selectedPreviewUpgrade(choices[0], choices[1], choices[2], choices[3], choices[4], false); err == nil {
+		if _, err := selectedPreviewUpgrade(choices[0], choices[1], choices[2], choices[3], choices[4], false, false); err == nil {
 			t.Fatalf("refresh accepted an additional catalog flag: %d", i)
 		}
 	}
-	selection, err := selectedPreviewUpgrade(false, false, false, false, true, false)
+	selection, err := selectedPreviewUpgrade(false, false, false, false, true, false, false)
 	if err != nil || selection != refreshPreviewUpgrade {
 		t.Fatalf("incorrect selection: %q %v", selection, err)
 	}

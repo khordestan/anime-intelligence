@@ -41,6 +41,7 @@ const (
 	filmPreviewUpgrade      previewUpgrade = "add-reviewed-films"
 	broadcastPreviewUpgrade previewUpgrade = "add-reviewed-broadcast-catalog"
 	refreshPreviewUpgrade   previewUpgrade = "refresh-reviewed-catalog"
+	broadcasterUpgrade      previewUpgrade = "add-reviewed-broadcaster-editions"
 )
 
 func main() {
@@ -63,6 +64,7 @@ func main() {
 	addReviewedFilms := flag.Bool(string(filmPreviewUpgrade), false, "Add ten reviewed Studio Ghibli films to a retained synthetic rehearsal")
 	addReviewedBroadcast := flag.Bool(string(broadcastPreviewUpgrade), false, "Add five reviewed Frieren and Black Clover installments to a retained synthetic rehearsal")
 	refreshReviewed := flag.Bool(string(refreshPreviewUpgrade), false, "Add the bundled reviewed broadcast, film, and Demon Slayer packs to an existing rehearsal")
+	addBroadcaster := flag.Bool(string(broadcasterUpgrade), false, "Add reviewed broadcaster editions to an existing synthetic rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	flag.Parse()
@@ -70,7 +72,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
 	}
-	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed, *addTitanFinale)
+	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed, *addTitanFinale, *addBroadcaster)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -81,12 +83,12 @@ func main() {
 	}
 }
 
-func selectedPreviewUpgrade(titan, continuations, films, broadcast, refresh, titanFinale bool) (previewUpgrade, error) {
+func selectedPreviewUpgrade(titan, continuations, films, broadcast, refresh, titanFinale, broadcaster bool) (previewUpgrade, error) {
 	selected := noPreviewUpgrade
 	for _, option := range []struct {
 		set     bool
 		upgrade previewUpgrade
-	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}, {broadcast, broadcastPreviewUpgrade}, {refresh, refreshPreviewUpgrade}, {titanFinale, titanFinalUpgrade}} {
+	}{{titan, titanPreviewUpgrade}, {continuations, continuationUpgrade}, {films, filmPreviewUpgrade}, {broadcast, broadcastPreviewUpgrade}, {refresh, refreshPreviewUpgrade}, {titanFinale, titanFinalUpgrade}, {broadcaster, broadcasterUpgrade}} {
 		if !option.set {
 			continue
 		}
@@ -143,7 +145,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 
 	// A temporary dashboard install or build failure must not create or
 	// lock the retained rehearsal. Touch it only once the dashboard is ready.
-	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade || upgrade == titanFinalUpgrade)
+	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade || upgrade == titanFinalUpgrade || upgrade == broadcasterUpgrade)
 	if err != nil {
 		return err
 	}
@@ -213,6 +215,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			fmt.Fprintf(output, "Added %d reviewed Frieren and Black Clover installments. Existing accounts, progress and follows were kept.\n", added)
 		} else {
 			fmt.Fprintln(output, "The reviewed Frieren and Black Clover installments are already present; no catalog changes were made.")
+		}
+	} else if upgrade == broadcasterUpgrade {
+		added, err := addPreviewBroadcasterEditions(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added > 0 {
+			fmt.Fprintf(output, "Added %d reviewed broadcaster editions. Existing accounts, progress and follows were kept.\n", added)
+		} else {
+			fmt.Fprintln(output, "The reviewed broadcaster editions are already present; no catalog changes were made.")
 		}
 	} else if upgrade == refreshPreviewUpgrade {
 		added, err := refreshPreviewCatalog(ctx, admin, time.Now().UTC())

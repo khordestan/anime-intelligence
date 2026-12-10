@@ -23,10 +23,10 @@ func TestReviewedTitanFlagRequiresRetainedState(t *testing.T) {
 }
 
 func TestReviewedTitanFinalFlagRequiresRetainedState(t *testing.T) {
-	if _, err := selectedPreviewUpgrade(true, false, false, false, false, true); err == nil {
+	if _, err := selectedPreviewUpgrade(true, false, false, false, false, true, false); err == nil {
 		t.Fatal("both retained flags were accepted together")
 	}
-	if got, err := selectedPreviewUpgrade(false, false, false, false, false, true); err != nil || got != titanFinalUpgrade {
+	if got, err := selectedPreviewUpgrade(false, false, false, false, false, true, false); err != nil || got != titanFinalUpgrade {
 		t.Fatalf("incorrect finale upgrade selection: %q, %v", got, err)
 	}
 	err := run(context.Background(), nil, io.Discard, "", defaultAPIPort, defaultDashboardPort, titanFinalUpgrade, npmInstall{})

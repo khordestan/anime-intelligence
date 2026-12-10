@@ -62,6 +62,11 @@ func installNewPreviewSnapshot(ctx context.Context, tx pgx.Tx, snapshot feed.Sna
 		VALUES($1,$2,true,$3)`, snapshot.Provider, display, review); err != nil {
 		return err
 	}
+	return bindAndImportNewPreviewTitles(ctx, tx, snapshot, now, dates)
+}
+
+// Call only after checking that every title in the additive observation is new.
+func bindAndImportNewPreviewTitles(ctx context.Context, tx pgx.Tx, snapshot feed.Snapshot, now time.Time, dates int) error {
 	if err := bindNewPreviewTitles(ctx, tx, snapshot.Provider, snapshot.Titles); err != nil {
 		return err
 	}

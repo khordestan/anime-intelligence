@@ -133,6 +133,23 @@ verifies the existing batch and makes no catalog changes. Use at most one
 catalog update flag per run. Fresh previews already have the continuations.
 No production sources, schedules or notices are added.
 
+Existing retained synthetic rehearsals can also add the reviewed broadcaster
+editions, including the two separate Clannad seasons, Your Lie in April
+and Violet Evergarden:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-broadcaster-editions
+```
+
+This separate opt-in adds all thirteen titles if the pack is absent, only
+the four drama editions if the exact original nine are present, or nothing
+if all thirteen already match. Conflicting or partial data rejects the
+whole operation. Existing accounts, progress, ratings and follows are
+preserved. New rows keep the same IDs as a fresh preview. The flag requires
+an existing initialized synthetic rehearsal and cannot be combined with
+another catalog update. It does not activate a source or send alerts.
+
+
 To bring an existing synthetic rehearsal up to date with the bundled review
 packs in one run, stop it and start the updated checkout with the same path:
 
