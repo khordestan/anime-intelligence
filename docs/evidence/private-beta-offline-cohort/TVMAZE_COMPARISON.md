@@ -2,7 +2,7 @@
 
 Observed 2026-12-10. This is a fixed, manual comparison of public TVmaze
 episode-guide listings against the existing publisher-backed [ten-edition
-manifest](expected.json). It does not import provider data or grant release
+manifest](https://github.com/khordestan/anime-intelligence/blob/721d2adb8653442c619aaf83c5754dadf2addd2a/docs/evidence/private-beta-offline-cohort/expected.json). It does not import provider data or grant release
 authority. The TVmaze listings are a different collection from the local
 publisher evidence, but can themselves draw on the same broadcasters. This
 is a second-source check, not independent observation that a release occurred.

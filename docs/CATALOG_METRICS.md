@@ -191,3 +191,10 @@ Kaiju No. 8 seasons. The fresh public sweep found **95 exact editions**:
 known total. The absolute counts for genres (32), reviewed styles (22),
 historical calendar days (56), premiere plans (2) and timed confirmations (0)
 did not change.
+
+The [Kaiju No. 8 Season 2 day review](evidence/preview-tv-season-numbering/README.md#kaiju-no-8-season-2-japanese-broadcast-days-in-a-fresh-preview)
+adds 11 attributed days in a fresh preview, bringing the sweep to **67
+historical day rows across 14 editions**. Edition count, totals, genre/style
+coverage and the two premiere plans are unchanged. Timed release
+confirmations still number zero; the retained numbering pack stays
+metadata-only.

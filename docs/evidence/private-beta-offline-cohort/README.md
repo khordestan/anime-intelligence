@@ -11,7 +11,7 @@ or retained database.
 | Cases | What the exact catalog records must show | Not established |
 | --- | --- | --- |
 | [Dorohedoro][doro] original, second and third installments | Separate 12- and 11-episode editions; the online sequel has 11 attributed historical days, including the first three on one day. The third is announced without a year, format, episode total or plan. | Earliest global timestamps, real-time source, track or region availability. |
-| [86 Eighty-Six and Kaiju No. 8 S2][numbering] | One 23-episode run over two cours versus a separate 11-episode season with a prequel link. | Episode broadcast or release dates in this cohort. |
+| [86 Eighty-Six and Kaiju No. 8 S2][numbering] | One 23-episode run over two cours versus a separate 11-episode season with a prequel link and 11 attributed Japanese broadcast days. | Any timed or track-specific release; episode days for 86. |
 | [Frieren S2 and S3][frieren] | The second season has 10 episode-local historical broadcast days; the third retains a month-only plan and unknown total. No fabricated February 20 date or exact premiere day. | Live availability or episode-one confirmation for the third season. |
 | [Solo Leveling S2 and Shangri-La Frontier S2/S3][continuations] | Separate 13- and 25-episode editions and [opposite reviewed leveling mechanisms][style]. Two historical broadcast days on Shangri-La S2. Its announced third season keeps a day-precision plan but no total, dated episode, or inherited leveling label. | Other genre/style labels or representative discovery/model performance. |
 
@@ -29,7 +29,7 @@ LOCAL_PREVIEW_INTEGRATION=1 go test -race -v -count=1 ./cmd/local-preview \
 ```
 
 The expected result is 10 exact editions, seven known totals and three
-unknown, 23 historical day rows, two plans, and zero timed confirmations
+unknown, 34 historical day rows, two plans, and zero timed confirmations
 or delivery work. The test compares the checked-in reference to the
 anonymous exact-details route with the restricted runtime role. Keep
 the manifest frozen for comparisons; if a publisher updates an

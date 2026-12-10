@@ -222,10 +222,14 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		var d store.CatalogDetails
 		call("GET", "/anime/"+tvID(w.key)+"/details", "", nil, 200, &d)
 		a := d.Anime
+		wantDays := 0
+		if w.key == "kaiju-no-8-2025-tv" {
+			wantDays = 11
+		}
 		if a.Title != w.title || a.Status != "FINISHED" || a.MediaType != "TV" || a.ReleaseYear != w.year ||
 			!a.EpisodeCountKnown || a.EpisodeCount != w.total || d.SeasonNumber != w.season ||
 			d.Provider != "offline-preview-reviewed-tv-numbering" || d.PartNumber != 0 ||
-			len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != 0 || d.PremierePlan != nil ||
+			len(d.Episodes) != 0 || len(d.ConfirmedEpisodeDates) != wantDays || d.PremierePlan != nil ||
 			len(d.Genres) != 0 || len(d.CuratedFeatures) != 0 {
 			t.Fatalf("unexpected exact edition, evidence or scope for %s", w.title)
 		}
@@ -295,6 +299,54 @@ func TestFreshPreviewReviewedBroadcasterEditions(t *testing.T) {
 		}
 		if found != q.wantTotal {
 			t.Fatalf("incorrect count evidence for %q", q.question)
+		}
+	}
+
+	// Historical Japanese television days, not timed release or Dub/Sub
+	// evidence. The finale is #23 in series numbering, not local #23.
+	for _, q := range []struct {
+		question, track, wantDay, wantRef string
+		episode                           int
+	}{
+		{"When did episode 1 air?", "", "2025-07-19", "202507/28669_202507192300.html", 1},
+		{"قسمت ۴ کی پخش شد؟", "", "2025-08-09", "202508/28669_202508092315.html", 4},
+		{"قسمت ۱۱ کی پخش شد؟", "", "2025-09-27", "202509/28669_202509272315.html", 11},
+		{"قسمت ۱۱ کی پخش شد؟", "", "", "", 1},
+		{"When did episode 23 air?", "", "", "", 23},
+		{"When did episode 11 air?", "SUB", "", "", 11},
+		{"When did episode 11 air?", "DUB", "", "", 11},
+	} {
+		key := tvID("kaiju-no-8-2025-tv")
+		request := map[string]any{
+			"animeIds": []string{key}, "question": q.question,
+			"releaseScope": map[string]any{"episodeNumber": q.episode, "track": q.track},
+		}
+		var answer struct {
+			Items []struct {
+				AnimeID  string
+				Evidence []struct {
+					Field                 string
+					ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate
+					EpisodeFacts          []json.RawMessage
+				}
+			}
+		}
+		call("POST", "/analysis/catalog", "", request, 200, &answer)
+		if len(answer.Items) != 1 || answer.Items[0].AnimeID != key || len(answer.Items[0].Evidence) != 1 {
+			t.Fatalf("unrecognized historical date question %q", q.question)
+		}
+		e := answer.Items[0].Evidence[0]
+		if e.Field != "confirmedReleases" || len(e.EpisodeFacts) != 0 {
+			t.Fatalf("a day changed the release evidence type: %q %+v", q.question, e)
+		}
+		if q.wantDay == "" {
+			if len(e.ConfirmedEpisodeDates) != 0 {
+				t.Fatalf("a terrestrial date escaped its scope: %q %+v", q.question, e)
+			}
+		} else if len(e.ConfirmedEpisodeDates) != 1 || e.ConfirmedEpisodeDates[0].Number != q.episode ||
+			e.ConfirmedEpisodeDates[0].Date != q.wantDay ||
+			e.ConfirmedEpisodeDates[0].Reference != "https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/"+q.wantRef {
+			t.Fatalf("wrong historical terrestrial broadcast day or citation: %q %+v", q.question, e)
 		}
 	}
 

@@ -43,8 +43,15 @@ func reviewedTVNumberingSnapshot(now time.Time) feed.Snapshot {
 	return s
 }
 
+// Only fresh previews receive the individually attributed terrestrial dates.
+// The existing retained numbering refresh deliberately remains metadata-only.
 func seedReviewedTVNumbering(ctx context.Context, admin *pgx.Conn, now time.Time) error {
 	s := reviewedTVNumberingSnapshot(now)
+	for i := range s.Titles {
+		if s.Titles[i].ExternalID == "kaiju-no-8-2025-tv" {
+			s.Titles[i].ConfirmedEpisodeDates = reviewedKaijuSecondSeasonDays()
+		}
+	}
 	err := pgx.BeginFunc(ctx, admin, func(tx pgx.Tx) error {
 		for _, title := range s.Titles {
 			var exists bool
@@ -57,7 +64,7 @@ func seedReviewedTVNumbering(ctx context.Context, admin *pgx.Conn, now time.Time
 				return errors.New("reviewed television title collides")
 			}
 		}
-		return installNewPreviewSnapshot(ctx, tx, s, now, reviewedTVNumberingName, reviewedTVNumberingReference, 0)
+		return installNewPreviewSnapshot(ctx, tx, s, now, reviewedTVNumberingName, reviewedTVNumberingReference, 11)
 	})
 	if err != nil {
 		return errors.New("could not load reviewed television season numbering")

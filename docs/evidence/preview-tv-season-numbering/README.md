@@ -32,3 +32,33 @@ The pack uses stable local preview edition IDs and directed sequel links for
 the separately named seasons. A bounded total is catalog metadata, not
 episode-level evidence of when or where anything became available. No genres
 or style labels were evaluated or inferred for these six rows.
+
+## Kaiju No. 8 Season 2: Japanese broadcast days in a fresh preview
+
+The [producer's season index](https://kaiju-no8.net/) names cumulative
+episodes 13–23. The dated TV Tokyo program archives identify the same
+individual episode titles on terrestrial television, including the first
+regular episode and the finale. These are individually reviewed Japanese
+broadcast calendar days, not extrapolated from a weekly slot. The separate
+July special and pre-broadcast program and later BS rebroadcast dates are
+not part of this table.
+
+| Season 2 episode | Producer episode | Japanese broadcast day | TV Tokyo |
+| ---: | ---: | --- | --- |
+| 1 | 13 | 2025-07-19 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202507/28669_202507192300.html) |
+| 2 | 14 | 2025-07-26 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202507/28669_202507262300.html) |
+| 3 | 15 | 2025-08-02 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202508/28669_202508022300.html) |
+| 4 | 16 | 2025-08-09 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202508/28669_202508092315.html) |
+| 5 | 17 | 2025-08-16 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202508/28669_202508162300.html) |
+| 6 | 18 | 2025-08-23 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202508/28669_202508232300.html) |
+| 7 | 19 | 2025-08-30 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202508/28669_202508302300.html) |
+| 8 | 20 | 2025-09-06 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202509/28669_202509062300.html) |
+| 9 | 21 | 2025-09-13 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202509/28669_202509132300.html) |
+| 10 | 22 | 2025-09-20 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202509/28669_202509202300.html) |
+| 11 | 23 | 2025-09-27 | [Program archive](https://www.tv-tokyo.co.jp/broad_tvtokyo/program/detail/202509/28669_202509272315.html) |
+
+Only fresh preview databases receive these 11 historical days. The retained
+refresh still adds the existing numbering pack without dates; it does not
+rewrite retained installations. No clock time, track, stream, region-specific
+availability, confirmed timed release, or notice is asserted. For example,
+asking for dubbed episode 11 is still unknown. No source was activated.

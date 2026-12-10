@@ -241,4 +241,10 @@ func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Second)); added != 0 || err != nil {
 		t.Fatalf("refresh replay: %d %v", added, err)
 	}
+	kaiju := previewTitleID("offline-preview-reviewed-tv-numbering", "kaiju-no-8-2025-tv").String()
+	details, found, err := db.Repository("").CatalogDetails(ctx, kaiju)
+	if err != nil || !found || !details.Anime.EpisodeCountKnown || details.Anime.EpisodeCount != 11 ||
+		len(details.ConfirmedEpisodeDates) != 0 || len(details.Episodes) != 0 {
+		t.Fatal("retained refresh changed the metadata-only season numbering pack")
+	}
 }
