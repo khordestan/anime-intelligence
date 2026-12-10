@@ -26,6 +26,9 @@ Updated 2026-12-08 through [main at e862ef9](https://github.com/khordestan/anime
 
 ## Remaining roadmap work
 
+See [private-beta readiness](docs/PRIVATE_BETA_READINESS.md) for the shortest
+path to a beta decision and the evidence applicable to each gate.
+
 At this checkpoint the roadmap has **230 completed entries and 18 open entries** in [ROADMAP.md](ROADMAP.md). Seven open entries concern deferred hosting, operations, or live delivery. Eleven include pre-production work, and two of those also include operations.
 
 | Open entries | Count | What is needed |

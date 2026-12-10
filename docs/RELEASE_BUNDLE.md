@@ -78,6 +78,8 @@ catalog-wide coverage. Before a private environment can be used with real
 accounts, review its data scope and backing sources,
 operator and access boundaries, identity delivery, monitoring and recovery.
 No source, delivery worker or deployment is enabled by this test.
+See [private-beta readiness](PRIVATE_BETA_READINESS.md) for the requirements
+that this rehearsal does not satisfy.
 
 ## Plan a controlled rollout
 
