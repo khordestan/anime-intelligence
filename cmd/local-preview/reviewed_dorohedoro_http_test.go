@@ -117,6 +117,11 @@ func TestReviewedDoroDatesStaySilentForExistingFollowers(t *testing.T) {
 		{"", `{"episodeNumber":15}`, ""},
 		{"", `{"episodeNumber":3,"track":"SUB"}`, ""},
 		{"قسمت ۳ کی منتشر شد؟", `{"episodeNumber":3}`, "2026-04-01"},
+		{"قسمت ۶ کی منتشر شد؟", "", ""},
+		{"قسمت ۶ کی منتشر شد؟", `{"episodeNumber":3}`, ""},
+		{"قسمت ۶ کی منتشر شد؟", `{"episodeNumber":6}`, "2026-04-22"},
+		{"When did episode #6 air?", `{"episodeNumber":6}`, "2026-04-22"},
+		{"When did episodes 3–6 air?", `{"episodeNumber":3}`, ""},
 		{"قسمت ۳ دوبله کی منتشر شد؟", `{"episodeNumber":3}`, ""},
 		{"When did the dub for episode 3 come out?", `{"episodeNumber":3,"track":"DUB"}`, ""},
 		{"قسمت ۳ با زیرنویس کی پخش شد؟", `{"episodeNumber":3,"track":"DUB"}`, ""},
@@ -135,7 +140,11 @@ func TestReviewedDoroDatesStaySilentForExistingFollowers(t *testing.T) {
 			raw, _ := json.Marshal(tc.question)
 			selector = `"question":` + string(raw)
 		}
-		call("POST", "/analysis/catalog", `{`+selector+`,"animeIds":["`+animeID("2")+`"],"releaseScope":`+tc.scope+`}`, &result)
+		body := `{` + selector + `,"animeIds":["` + animeID("2") + `"]`
+		if tc.scope != "" {
+			body += `,"releaseScope":` + tc.scope
+		}
+		call("POST", "/analysis/catalog", body+`}`, &result)
 		if len(result.Items) != 1 || len(result.Items[0].Evidence) != 1 || result.Items[0].Evidence[0].Field != "confirmedReleases" {
 			t.Fatalf("missing release evidence topic for %q: %+v", tc.question, result)
 		}

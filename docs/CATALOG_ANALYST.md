@@ -17,6 +17,14 @@ This does not change the controls, the model's allowed topic list, or
 unqualified release questions and direct evidence topics. Track still does
 not establish which language, territory or service is available.
 
+For recognized release questions that name a specific numbered episode,
+choose the matching **Episode number**. Text does not select it. A blank
+or conflicting control, or a request for a numbered range or list, leaves
+release evidence **Unknown** rather than substituting another episode or
+a season-level plan. These checks accept common numeric English and
+Persian phrasing, not every possible sentence. Direct evidence topics
+and unnumbered release questions still use the chosen controls as before.
+
 ## Ask a supported catalog question in Persian
 
 The default selector can match specific Persian questions without AI. For example, `این انیمه چند قسمت داره؟` selects episode count, `اسم اصلی این اثر چیه؟` selects native title, and `قسمت بعدی کی پخش می‌شه؟` selects upcoming schedules. An explicit confirmed-date question selects confirmed releases instead. The values and source labels are the same catalog evidence as in English; the dashboard is not translated and arbitrary questions are not supported. The native title is not language-tagged, so a request specifically for a Japanese title does not count as a recognized Persian topic. Streaming locations, age suitability, character spoilers and viewing-order advice are not inferred. Episode and track scope still comes from the controls, not numbers or track words typed in the question. For selected single-title release questions with one explicit episode number, the dashboard offers **Use episode N for release evidence**. It fills only an empty episode control when clicked. For a clear single-title release question about a dub or subtitles, **Use DUB for release evidence** or **Use SUB for release evidence** similarly fills only an empty track control. The suggestions never submit a question, change a selected value, infer the title or track language, or treat a date without a track as track-specific evidence.

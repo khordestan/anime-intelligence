@@ -290,10 +290,8 @@ test("typed episode is only a local suggestion until the reader accepts it", asy
       posted.push(body);
       return reply({ engine: "catalog-facts-v1", topicMatched: true, items: [{ animeId: id, title, evidence: [{
         field: "confirmedReleases", values: [],
-        confirmedEpisodeDates: body.releaseScope ? [] : [
-          { number: 1, date: "2021-01-01", reference: "https://example.test/one" },
-          { number: 2, date: "2021-01-08", reference: "https://example.test/two" },
-        ],
+        confirmedEpisodeDates: body.releaseScope?.episodeNumber === 2 && !body.releaseScope.track
+          ? [{ number: 2, date: "2021-01-08", reference: "https://example.test/two" }] : [],
       }] }] });
     }
     return reply({ error: "not_found" }, 404);
@@ -309,7 +307,8 @@ test("typed episode is only a local suggestion until the reader accepts it", asy
   expect(posted).toHaveLength(0);
   await page.getByRole("button", { name: "Show evidence", exact: true }).click();
   const evidence = page.getByRole("region", { name: "Catalog evidence", exact: true });
-  await expect(evidence.getByText(/2021-01-08/)).toBeVisible();
+  await expect(evidence.getByText("Unknown", { exact: true })).toBeVisible();
+  await expect(evidence.getByText(/2021-01-08/)).toHaveCount(0);
   expect(posted).toEqual([{ question, animeIds: [id] }]);
 
   await page.getByText("Narrow to release evidence", { exact: true }).click();

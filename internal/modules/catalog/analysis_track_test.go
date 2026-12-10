@@ -49,7 +49,7 @@ func TestAnalyzeTrackQuestionDoesNotSubstituteOtherReleaseEvidence(t *testing.T)
 		{name: "mixed tracks", question: "When did the sub and dub for episode 1 air?", track: "DUB", field: release},
 		{name: "negated track", question: "When did episode 1 air without subtitles?", track: "SUB", field: release},
 		{name: "unrelated genre remains", question: "When did the dub for episode 1 come out and what is its genre?", field: release, genre: true},
-		{name: "untracked dates remain", question: "When did episode 1 air?", field: release, days: 1, providers: "dub-release,sub-release"},
+		{name: "untracked dates remain", question: "When did the episode air?", field: release, days: 1, providers: "dub-release,sub-release"},
 		{name: "direct topic remains", field: release, days: 1, providers: "dub-release,sub-release"},
 		{name: "future qualified", question: "When will the dubbed episode air?", field: schedule},
 		{name: "future unqualified", question: "When will the episode air?", field: schedule, plan: true, providers: "dub-schedule,untracked-schedule"},
@@ -65,7 +65,10 @@ func TestAnalyzeTrackQuestionDoesNotSubstituteOtherReleaseEvidence(t *testing.T)
 				body["question"] = tc.question
 			}
 			if tc.track != "" {
-				body["releaseScope"] = map[string]string{"track": tc.track}
+				body["releaseScope"] = map[string]any{"track": tc.track, "episodeNumber": 1}
+				if tc.field == schedule {
+					body["releaseScope"] = map[string]any{"track": tc.track, "episodeNumber": 2}
+				}
 			}
 			raw, _ := json.Marshal(body)
 			w := httptest.NewRecorder()
