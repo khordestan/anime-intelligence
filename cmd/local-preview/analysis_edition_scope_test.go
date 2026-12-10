@@ -46,6 +46,9 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 	terraforming := previewTitleID(drStonePreviewProvider, "terraforming").String()
 	titanPartTwo := previewTitleID(titanFinalProvider, "final-part-2").String()
 	titanSpecial := previewTitleID(titanFinalProvider, "final-chapters-specials").String()
+	mugenTV := previewTitleID(demonSlayerProvider, "mugen-train-tv").String()
+	mugenFilm := previewTitleID(demonSlayerProvider, "mugen-train-film").String()
+	ryusui := previewTitleID(drStonePreviewProvider, "ryusui").String()
 
 	// Freeze the selected editions, wording and expected results before
 	// evaluating the candidate. A date row never implies a timestamp or track.
@@ -70,6 +73,13 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 		{"unnumbered edition does not prove a season", terraforming, "How many episodes are in season 5?", "episodeCount", "", true, 0, ""},
 		{"part wording cannot borrow a whole edition date", stone, "When did episode 37 of the third cour air?", "confirmedReleases", "", true, 37, ""},
 		{"same selected edition date", stone, "When did episode 37 of season 4 air?", "confirmedReleases", "", false, 37, "2026-06-25"},
+		{"Persian film cannot borrow TV year", mugenTV, "سال انتشار فیلم قطار موگن چیه؟", "releaseYear", "", true, 0, ""},
+		{"Persian film selected", mugenFilm, "سال انتشار فیلم قطار موگن چیه؟", "releaseYear", "2020", false, 0, ""},
+		{"film cannot borrow TV count", mugenTV, "How many episodes does the Mugen Train movie have?", "episodeCount", "", true, 0, ""},
+		{"special cannot borrow TV year", stone, "What is the release year of the TV special?", "releaseYear", "", true, 0, ""},
+		{"special selected", ryusui, "What is the release year of the TV special?", "releaseYear", "2022", false, 0, ""},
+		{"special cannot borrow the season finale date", stone, "When did episode 37 of the TV special air?", "confirmedReleases", "", true, 37, ""},
+		{"explicit film and special are ambiguous", mugenFilm, "What is the release year of the film or TV special?", "releaseYear", "", true, 0, ""},
 		{"direct edition topic", titanPartTwo, "", "episodeCount", "12", false, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

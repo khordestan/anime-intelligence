@@ -333,7 +333,7 @@ export default function CatalogAnalysis({ client, animeID, assistedAvailable }: 
                               <li key={JSON.stringify([credit.name, credit.role])}>{credit.name} · {credit.role}</li>
                             ))}
                           </ul>
-                        ) : fact.editionScopeMismatch ? "Unknown for this selection. Choose the exact season or part."
+                        ) : fact.editionScopeMismatch ? "Unknown for this selection. Choose the exact edition."
                           : fact.values.join(", ") || (fact.field === "episodeCount" && fact.episodeCountContext === "film"
                           ? "No episode total is recorded for this film."
                           : fact.premierePlan ? null : "Unknown")}

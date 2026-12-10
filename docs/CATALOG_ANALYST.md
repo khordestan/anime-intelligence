@@ -66,9 +66,13 @@ doesn't match. A numbered split part or special cannot answer a
 whole-season question just because it has the same season number. A
 broadcast cour is not inferred from a recorded part or from a combined
 season. Ambiguous season or part lists do not select one entry by guess.
-The dashboard shows that the selection does not match; open the exact
-edition, or use an explicit evidence topic to compare the selected
-editions without question wording. Direct topics and unqualified
+Clear English or Persian movie and TV-special wording likewise withholds
+counts, years and release evidence for a conflicting selected format. For
+example, a Persian question about the Mugen Train film's release year does
+not return the television arc's 2021; select the movie to see 2020. A TV
+special cannot borrow a regular season's recorded historical episode date.
+The dashboard asks for the exact edition. A direct evidence topic still
+reports the selected edition without using question wording. Direct topics and unqualified
 questions keep their existing behavior. This is a fixed-scope guard, not
 title recognition, search, or an availability claim.
 

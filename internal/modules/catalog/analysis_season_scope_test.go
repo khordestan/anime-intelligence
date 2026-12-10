@@ -65,6 +65,14 @@ func TestAnalysisQuestionEditionPartsAndCours(t *testing.T) {
 		{"How many episodes in both cours?", analysisEditionScope{cour: true}},
 		{"How many episodes about the second course?", analysisEditionScope{}},
 		{"How many episodes about the first partnership?", analysisEditionScope{}},
+		{"What is the release year of the Mugen Train MOVIE?", analysisEditionScope{mediaType: "MOVIE"}},
+		{"سال انتشار فيلم چیه؟", analysisEditionScope{mediaType: "MOVIE"}},
+		{"قسمت‌ویژه کی پخش شد؟", analysisEditionScope{mediaType: "SPECIAL"}},
+		{"When did the television special air?", analysisEditionScope{mediaType: "SPECIAL"}},
+		{"What is the release year of the film or special episode?", analysisEditionScope{mediaConflict: true}},
+		{"What is the release year, not the film?", analysisEditionScope{mediaType: "MOVIE", mediaConflict: true}},
+		{"What year did the filmmaker debut?", analysisEditionScope{}},
+		{"What year did the special edition of this DVD come out?", analysisEditionScope{}},
 	} {
 		if got := analysisQuestionEdition(tc.question); got != tc.want {
 			t.Errorf("%q: got %+v, want %+v", tc.question, got, tc.want)

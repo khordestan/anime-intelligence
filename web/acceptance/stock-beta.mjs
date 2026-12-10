@@ -306,6 +306,17 @@ async function verifyGenreEditionFiltering(page) {
     const d = page.getByRole("region", { name: "Catalog details " + title, exact: true });
     await expect(d.getByText("Genres: Action, Fantasy", { exact: true })).toBeVisible();
     await expect(d.getByText(count)).toBeVisible();
+    await d.getByText("Ask about catalog facts", { exact: true }).click();
+    await d.getByLabel("Question about this title", { exact: true }).fill("سال انتشار فیلم قطار موگن چیه؟");
+    await d.getByRole("button", { name: "Show evidence", exact: true }).click();
+    const evidence = d.getByRole("region", { name: "Catalog evidence", exact: true });
+    await expect(evidence.getByText("Release year", { exact: true })).toBeVisible();
+    if (mode === "MOVIE") {
+      await expect(evidence.getByText("2020", { exact: true })).toBeVisible();
+    } else {
+      await expect(evidence.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
+      await expect(evidence.getByText("2021", { exact: true })).toHaveCount(0);
+    }
     await d.getByRole("button", { name: "Close catalog details", exact: true }).click();
   }
   await genre.fill("");
@@ -334,7 +345,7 @@ async function verifyRecentFranchises(page) {
     if (expected !== null) {
       await expect(evidence.getByText(String(expected), { exact: true })).toBeVisible();
     } else {
-      await expect(evidence.getByText("Unknown for this selection. Choose the exact season or part.", { exact: true })).toBeVisible();
+      await expect(evidence.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
       await expect(evidence.getByText(/^(24|25)$/)).toHaveCount(0);
     }
   }
