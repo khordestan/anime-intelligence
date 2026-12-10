@@ -113,13 +113,17 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		Items      []store.Anime
 		NextCursor string
 	}
+	var maxEditions int
+	if err := admin.QueryRow(ctx, "SELECT count(*) FROM anime").Scan(&maxEditions); err != nil {
+		t.Fatal(err)
+	}
 	catalog := func(filters url.Values) []store.Anime {
 		t.Helper()
 		filters.Set("limit", "20")
 		filters.Set("cursor", "start")
 		var items []store.Anime
 		seen := map[string]bool{}
-		for range 4 {
+		for range maxEditions/20 + 1 {
 			var batch page
 			get("/api/v1/anime?"+filters.Encode(), &batch)
 			for _, a := range batch.Items {
@@ -172,6 +176,11 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		"Frieren: Beyond Journey's End Season 2":            {"Adventure", "Fantasy"},
 		"Solo Leveling Season 2: Arise from the Shadow":     {"Action", "Fantasy"},
 		"Shangri-La Frontier Season 2":                      {"Action"},
+		"Is It Wrong to Try to Pick Up Girls in a Dungeon? Season 2":                    {"Action", "Fantasy"},
+		"Is It Wrong to Try to Pick Up Girls in a Dungeon? Season 3":                    {"Adventure", "Fantasy"},
+		"Is It Wrong to Try to Pick Up Girls in a Dungeon? Season 4":                    {"Adventure", "Fantasy"},
+		"Is It Wrong to Try to Pick Up Girls in a Dungeon? Season 5":                    {"Action", "Fantasy"},
+		"Sword Oratoria: Is It Wrong to Try to Pick Up Girls in a Dungeon? On the Side": {"Adventure", "Fantasy"},
 	}
 	titles := map[string]store.CatalogDetails{}
 	// The original editorial review covers TV installments; the film cohort

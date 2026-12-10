@@ -16,34 +16,7 @@ import (
 const demoProvider = "offline-local-preview"
 
 func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.Time) error {
-	const fixture = "docs/evidence/academy-dungeon/"
-	catalogFile, err := os.Open(fixture + "catalog.json")
-	if err != nil {
-		return errors.New("could not open the reviewed preview catalog")
-	}
-	defer catalogFile.Close()
-	catalog, err := feed.Decode(catalogFile, now)
-	if err != nil {
-		return errors.New("could not decode the reviewed preview catalog")
-	}
-	catalog, err = withPreviewGenres(catalog)
-	if err != nil {
-		return err
-	}
-	catalog, err = withAcademyFirstSeasonTotals(catalog)
-	if err != nil {
-		return err
-	}
-	styleFile, err := os.Open(fixture + "features.json")
-	if err != nil {
-		return errors.New("could not open the reviewed preview styles")
-	}
-	defer styleFile.Close()
-	styles, err := curation.Decode(styleFile, now)
-	if err != nil {
-		return errors.New("could not decode the reviewed preview styles")
-	}
-	if err := seedEvidence(ctx, admin, curator, catalog, styles, now); err != nil {
+	if err := seedAcademyPreview(ctx, admin, curator, now); err != nil {
 		return err
 	}
 
@@ -52,6 +25,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 	}
 
 	if err := seedLevelingCases(ctx, admin, curator, now); err != nil {
+		return err
+	}
+
+	if err := seedPreviewDanmachi(ctx, admin, now); err != nil {
 		return err
 	}
 
@@ -124,6 +101,37 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 
 	return seedNewPreviewSnapshot(ctx, admin, previewRelease(now, false), now,
 		"Offline synthetic local preview", "https://example.test/local-preview", 0)
+}
+
+func seedAcademyPreview(ctx context.Context, admin, curator *pgx.Conn, now time.Time) error {
+	const fixture = "docs/evidence/academy-dungeon/"
+	catalogFile, err := os.Open(fixture + "catalog.json")
+	if err != nil {
+		return errors.New("could not open the reviewed preview catalog")
+	}
+	defer catalogFile.Close()
+	catalog, err := feed.Decode(catalogFile, now)
+	if err != nil {
+		return errors.New("could not decode the reviewed preview catalog")
+	}
+	catalog, err = withPreviewGenres(catalog)
+	if err != nil {
+		return err
+	}
+	catalog, err = withAcademyFirstSeasonTotals(catalog)
+	if err != nil {
+		return err
+	}
+	styleFile, err := os.Open(fixture + "features.json")
+	if err != nil {
+		return errors.New("could not open the reviewed preview styles")
+	}
+	defer styleFile.Close()
+	styles, err := curation.Decode(styleFile, now)
+	if err != nil {
+		return errors.New("could not decode the reviewed preview styles")
+	}
+	return seedEvidence(ctx, admin, curator, catalog, styles, now)
 }
 
 func seedEvidence(ctx context.Context, admin, curator *pgx.Conn, catalog feed.Snapshot, styles curation.Snapshot, now time.Time) error {

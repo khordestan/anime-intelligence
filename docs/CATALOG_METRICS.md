@@ -209,3 +209,13 @@ The [continuation progression review](evidence/progression-continuation-retrieva
 adds positive reviewed styles on two exact second seasons, bringing style
 presence to **24 of 93** real editions. Genre presence remains 39, and
 historical days, timed confirmations and the total catalog are unchanged.
+
+The [DanMachi edition review](evidence/preview-danmachi/README.md) adds six
+catalog records: four finished main seasons, the undated sixth season
+announcement and a separate TV side story. The fresh public sweep found
+**101 editions (99 real, two fictional)**: **82 of 85** real episode-format
+editions have a known total, **44 of 99** real editions have a reviewed
+genre and **24 of 99** have a published style. The sixth season has no
+reviewed format yet and is not in the episode-format denominator.
+Historical broadcast days (67 across 14 editions), recorded premiere
+plans (two) and timed confirmations (zero) are unchanged.
