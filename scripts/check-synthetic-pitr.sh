@@ -83,18 +83,34 @@ cp -a "$restore_dir" "$quarantine_dir"
 cp "$archive/$first_segment" "$incomplete_archive/"
 test ! -e "$incomplete_archive/$target_segment"
 configure_restore "$quarantine_dir" "$incomplete_archive"
-if pg_ctl -D "$quarantine_dir" -l "$scratch/quarantined.log" -w -t 20 start >/dev/null 2>&1; then
-  echo 'Incomplete WAL archive unexpectedly allowed the target to start.' >&2
-  exit 1
-fi
-# A generic startup error is not proof: require successful archive replay
-# followed by PostgreSQL's explicit failure to reach the configured point.
-grep -Fq "restored log file \"$first_segment\" from archive" "$scratch/quarantined.log"
-grep -Fq 'recovery ended before configured recovery target was reached' "$scratch/quarantined.log"
-if grep -Eq 'database system is ready to accept (read-only )?connections' "$scratch/quarantined.log"; then
-  echo 'Incomplete target unexpectedly became ready.' >&2
-  exit 1
-fi
+# pg_ctl -w can return during standby startup, before PostgreSQL has
+# reached or rejected the configured target. Observe the actual outcome.
+quarantine_log="$scratch/quarantined.log"
+: > "$quarantine_log"
+pg_ctl -D "$quarantine_dir" -l "$quarantine_log" -W start >/dev/null
+stopped=false
+for attempt in {1..20}; do
+  if grep -Eq 'ready to accept (read-only )?connections|selected new timeline ID' "$quarantine_log"; then
+    echo 'Incomplete target unexpectedly became ready or promoted.' >&2
+    exit 1
+  fi
+  if grep -Fq 'recovery ended before configured recovery target was reached' "$quarantine_log"; then
+    if pg_ctl -D "$quarantine_dir" status >/dev/null 2>&1; then
+      : # Allow the postmaster to finish shutting down after the FATAL.
+    elif [[ $? -eq 3 ]]; then
+      stopped=true
+      break
+    else
+      echo 'Could not verify the incomplete target stopped.' >&2
+      exit 1
+    fi
+  fi
+  sleep 1
+done
+# A generic startup error or timeout is not proof: require successful archive
+# replay followed by PostgreSQL's explicit failure and a stopped postmaster.
+test "$stopped" = true
+grep -Fq "restored log file \"$first_segment\" from archive" "$quarantine_log"
 echo 'An incomplete WAL archive did not admit clients or promote the restored cluster.'
 
 configure_restore "$restore_dir" "$archive"
