@@ -8,6 +8,15 @@ The route reads public catalog data through the same repository used by catalog 
 
 The dashboard displays the release scope used for each answer. Changing the episode or track inputs leaves that label tied to the answer until the next request.
 
+For recognized dub or subtitle release questions, choose the matching
+**Release track** before asking for evidence. A blank or different track
+leaves release evidence **Unknown**. A general historical date, another
+track's timed evidence, or a season-level plan cannot substitute. Questions
+that mention both tracks or negate a track do not choose a single track.
+This does not change the controls, the model's allowed topic list, or
+unqualified release questions and direct evidence topics. Track still does
+not establish which language, territory or service is available.
+
 ## Ask a supported catalog question in Persian
 
 The default selector can match specific Persian questions without AI. For example, `این انیمه چند قسمت داره؟` selects episode count, `اسم اصلی این اثر چیه؟` selects native title, and `قسمت بعدی کی پخش می‌شه؟` selects upcoming schedules. An explicit confirmed-date question selects confirmed releases instead. The values and source labels are the same catalog evidence as in English; the dashboard is not translated and arbitrary questions are not supported. The native title is not language-tagged, so a request specifically for a Japanese title does not count as a recognized Persian topic. Streaming locations, age suitability, character spoilers and viewing-order advice are not inferred. Episode and track scope still comes from the controls, not numbers or track words typed in the question. For selected single-title release questions with one explicit episode number, the dashboard offers **Use episode N for release evidence**. It fills only an empty episode control when clicked. For a clear single-title release question about a dub or subtitles, **Use DUB for release evidence** or **Use SUB for release evidence** similarly fills only an empty track control. The suggestions never submit a question, change a selected value, infer the title or track language, or treat a date without a track as track-specific evidence.

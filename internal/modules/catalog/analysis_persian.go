@@ -100,6 +100,10 @@ func hasPersianPhrase(padded string, phrases ...string) bool {
 }
 
 func normalizePersianAnalysisQuestion(question string) string {
+	return normalizeAnalysisQuestion(question, false)
+}
+
+func normalizeAnalysisQuestion(question string, keepDigits bool) string {
 	return " " + strings.Join(strings.Fields(strings.Map(func(r rune) rune {
 		switch r {
 		case 'ي', 'ى':
@@ -114,7 +118,7 @@ func normalizePersianAnalysisQuestion(question string) string {
 		if unicode.IsMark(r) {
 			return -1
 		}
-		if unicode.IsLetter(r) {
+		if unicode.IsLetter(r) || keepDigits && unicode.IsDigit(r) {
 			return unicode.ToLower(r)
 		}
 		return ' '

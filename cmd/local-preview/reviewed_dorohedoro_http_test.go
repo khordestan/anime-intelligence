@@ -112,27 +112,37 @@ func TestReviewedDoroDatesStaySilentForExistingFollowers(t *testing.T) {
 			t.Fatal("unconfirmed season three schedule was inferred")
 		}
 	}
-	for _, tc := range []struct{ scope, day string }{
-		{`{"episodeNumber":3}`, "2026-04-01"},
-		{`{"episodeNumber":15}`, ""},
-		{`{"episodeNumber":3,"track":"SUB"}`, ""},
+	for _, tc := range []struct{ question, scope, day string }{
+		{"", `{"episodeNumber":3}`, "2026-04-01"},
+		{"", `{"episodeNumber":15}`, ""},
+		{"", `{"episodeNumber":3,"track":"SUB"}`, ""},
+		{"قسمت ۳ کی منتشر شد؟", `{"episodeNumber":3}`, "2026-04-01"},
+		{"قسمت ۳ دوبله کی منتشر شد؟", `{"episodeNumber":3}`, ""},
+		{"When did the dub for episode 3 come out?", `{"episodeNumber":3,"track":"DUB"}`, ""},
+		{"قسمت ۳ با زیرنویس کی پخش شد؟", `{"episodeNumber":3,"track":"DUB"}`, ""},
 	} {
 		var result struct {
 			Items []struct {
 				Evidence []struct {
+					Field                 string
 					ConfirmedEpisodeDates []store.CatalogConfirmedEpisodeDate
 					EpisodeFacts          []json.RawMessage
 				}
 			}
 		}
-		call("POST", "/analysis/catalog", `{"topics":["confirmedReleases"],"animeIds":["`+animeID("2")+`"],"releaseScope":`+tc.scope+`}`, &result)
-		if len(result.Items) != 1 || len(result.Items[0].Evidence) != 1 {
-			t.Fatal("missing analysis evidence response")
+		selector := `"topics":["confirmedReleases"]`
+		if tc.question != "" {
+			raw, _ := json.Marshal(tc.question)
+			selector = `"question":` + string(raw)
+		}
+		call("POST", "/analysis/catalog", `{`+selector+`,"animeIds":["`+animeID("2")+`"],"releaseScope":`+tc.scope+`}`, &result)
+		if len(result.Items) != 1 || len(result.Items[0].Evidence) != 1 || result.Items[0].Evidence[0].Field != "confirmedReleases" {
+			t.Fatalf("missing release evidence topic for %q: %+v", tc.question, result)
 		}
 		evidence := result.Items[0].Evidence[0]
 		if len(evidence.EpisodeFacts) != 0 || (tc.day == "" && len(evidence.ConfirmedEpisodeDates) != 0) ||
 			(tc.day != "" && (len(evidence.ConfirmedEpisodeDates) != 1 || evidence.ConfirmedEpisodeDates[0].Date != tc.day)) {
-			t.Fatalf("wrong release analysis scope: %s %+v", tc.scope, evidence)
+			t.Errorf("wrong release analysis scope: %q %s %+v", tc.question, tc.scope, evidence)
 		}
 	}
 	for i, token := range tokens {
