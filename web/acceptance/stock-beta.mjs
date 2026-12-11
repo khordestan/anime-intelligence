@@ -314,12 +314,13 @@ async function verifyGenreEditionFiltering(page) {
     await d.getByLabel("Question about this title", { exact: true }).fill("سال انتشار فیلم قطار موگن چیه؟");
     await d.getByRole("button", { name: "Show evidence", exact: true }).click();
     const evidence = d.getByRole("region", { name: "Catalog evidence", exact: true });
-    await expect(evidence.getByText("Release year", { exact: true })).toBeVisible();
+    const releaseYear = editionEvidenceRow(page, evidence, "Release year");
+    await expect(releaseYear).toBeVisible();
     if (mode === "MOVIE") {
-      await expect(evidence.getByText("2020", { exact: true })).toBeVisible();
+      await expect(releaseYear.getByText("2020", { exact: true })).toBeVisible();
     } else {
-      await expect(evidence.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
-      await expect(evidence.getByText("2021", { exact: true })).toHaveCount(0);
+      await expect(releaseYear.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
+      await expect(releaseYear.getByText("2021", { exact: true })).toHaveCount(0);
     }
     await d.getByRole("button", { name: "Close catalog details", exact: true }).click();
   }
@@ -406,12 +407,13 @@ async function verifyEdgerunnersBatchDates(page) {
     await details.getByLabel("Question about this title", { exact: true }).fill("سال انتشار Cyberpunk: Edgerunners ۲ چیه؟");
     await details.getByRole("button", { name: "Show evidence", exact: true }).click();
     const evidence = details.getByRole("region", { name: "Catalog evidence", exact: true });
-    await expect(evidence.getByText("Release year", { exact: true })).toBeVisible();
+    const releaseYear = editionEvidenceRow(page, evidence, "Release year");
+    await expect(releaseYear).toBeVisible();
     if (title === original) {
-      await expect(evidence.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
-      await expect(evidence.getByText("2022", { exact: true })).toHaveCount(0);
+      await expect(releaseYear.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
+      await expect(releaseYear.getByText("2022", { exact: true })).toHaveCount(0);
     } else {
-      await expect(evidence.getByText("2026", { exact: true })).toBeVisible();
+      await expect(releaseYear.getByText("2026", { exact: true })).toBeVisible();
     }
     const dates = details.getByRole("region", { name: "Confirmed episode dates", exact: true });
     await expect(dates.getByRole("listitem")).toHaveCount(10);
@@ -431,6 +433,12 @@ async function verifyEdgerunnersBatchDates(page) {
   await search.fill("");
 }
 
+function editionEvidenceRow(page, evidence, label) {
+  // A scoped question can withhold several fields with identical copy.
+  // Assert only the row for the fact being checked.
+  return evidence.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) });
+}
+
 async function verifyRecentFranchises(page) {
   const catalog = page.getByRole("region", { name: "Catalog", exact: true });
   const search = catalog.getByPlaceholder("Search starter catalog…");
@@ -447,12 +455,13 @@ async function verifyRecentFranchises(page) {
     await details.getByLabel("Question about this title", { exact: true }).fill(question);
     await details.getByRole("button", { name: "Show evidence", exact: true }).click();
     const evidence = details.getByRole("region", { name: "Catalog evidence", exact: true });
-    await expect(evidence.getByText("Episode count", { exact: true })).toBeVisible();
+    const episodeCount = editionEvidenceRow(page, evidence, "Episode count");
+    await expect(episodeCount).toBeVisible();
     if (expected !== null) {
-      await expect(evidence.getByText(String(expected), { exact: true })).toBeVisible();
+      await expect(episodeCount.getByText(String(expected), { exact: true })).toBeVisible();
     } else {
-      await expect(evidence.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
-      await expect(evidence.getByText(/^(24|25)$/)).toHaveCount(0);
+      await expect(episodeCount.getByText("Unknown for this selection. Choose the exact edition.", { exact: true })).toBeVisible();
+      await expect(episodeCount.getByText(/^(24|25)$/)).toHaveCount(0);
     }
   }
 
