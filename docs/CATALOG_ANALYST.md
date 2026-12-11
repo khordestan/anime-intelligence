@@ -113,7 +113,11 @@ seasons, combined cours, separately numbered parts, a TV special and an
 unnumbered announcement. With Season 1 open, asking `فصل سوم چند قسمته؟`
 does not return Season 1's total; on the selected Fire Force Season 3 it
 returns 25. An explicit cour also cannot borrow a whole-edition episode
-date. This targeted regression does not measure representative quality.
+date. An explicit aggregate such as `both parts` or `هر دو بخش` withholds
+single-edition evidence rather than guessing a combined result. For Sword
+Art Online, the exact Season 3 Parts 1 and 2 still report 24 and 23
+respectively; neither is a fourth season or an answer for both parts.
+This targeted regression does not measure representative quality.
 
 A separate [12-question track-count probe](../cmd/evaluate-catalog-selector/testdata/track-episode-totals.json)
 distinguishes a selected season's known catalog total from how many episodes

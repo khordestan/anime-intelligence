@@ -19,6 +19,8 @@ var (
 	seasonNumberPatterns = editionNumberPatterns(`seasons?`, "فصل")
 	partNumberPatterns   = editionNumberPatterns(`parts?`, "بخش|پارت")
 	courNumberPatterns   = editionNumberPatterns(`cours?`, "کور")
+	collectiveSeasons    = collectiveEditionPattern("seasons", "فصل")
+	collectiveParts      = collectiveEditionPattern("parts", "بخش|پارت")
 	collectiveCours      = regexp.MustCompile(`(?:^|[^\pL\pN])(?:(?:both|each|all)\s+cours|(?:همه|هر)\s+کور)(?:$|[^\pL\pN])`)
 	editionScopeListTail = regexp.MustCompile(
 		`^\s*(?:` + seasonScopeSeparator + `)\s*#?\s*(?:[0-9]|(?:` +
@@ -42,6 +44,22 @@ func editionNumberPatterns(english, persian string) editionNumberRegex {
 		ordinalList: regexp.MustCompile(`(?:^|[^\pL\pN])(?:` + englishSeasonOrdinals + `)\s*(?:` +
 			seasonScopeSeparator + `)\s*(?:` + englishSeasonOrdinals + `)\s+(?:` + english + `)\b`),
 	}
+}
+
+// Explicit aggregates do not identify a single numbered edition. Keep these
+// phrases bounded so e.g. "both partners" and "part two" remain unambiguous.
+func collectiveEditionPattern(englishPlural, persian string) *regexp.Regexp {
+	multiple := `(?:[2-9]|[1-9][0-9]+|two|three|four|five|six|seven|eight|nine|ten)`
+	english := `(?:both|all|each|(?:(?:the|all)\s+)?` + multiple + `)\s+` + englishPlural
+	farsi := `(?:(?:هر\s+دو|(?:هر|همه|تمام)\s+(?:دو|سه|چهار|پنج|[2-9]|[1-9][0-9]+))\s*|(?:همه|تمام)\s+)(?:` + persian + `)(?:ها(?:ی)?)?`
+	return regexp.MustCompile(`(?:^|[^\pL\pN])(?:` + english + `|` + farsi + `)(?:$|[^\pL\pN])`)
+}
+
+func editionQuestionNumber(text string, number editionNumberRegex, collective *regexp.Regexp) int32 {
+	if collective.MatchString(text) {
+		return -1
+	}
+	return number.number(text)
 }
 
 // A recognized edition number can only veto evidence for the selected title.
@@ -104,8 +122,8 @@ func analysisQuestionEdition(question string) analysisEditionScope {
 	text := normalizeNumberedAnalysisQuestion(question)
 	mediaType, mediaConflict := analysisQuestionEditionMedia(question)
 	return analysisEditionScope{
-		season:    seasonNumberPatterns.number(text),
-		part:      partNumberPatterns.number(text),
+		season:    editionQuestionNumber(text, seasonNumberPatterns, collectiveSeasons),
+		part:      editionQuestionNumber(text, partNumberPatterns, collectiveParts),
 		cour:      courNumberPatterns.number(text) != 0 || collectiveCours.MatchString(text),
 		mediaType: mediaType, mediaConflict: mediaConflict,
 	}
