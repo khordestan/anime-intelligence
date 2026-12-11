@@ -184,3 +184,58 @@ test("watch-list catalog errors expose only a bounded position and fixed reason"
     );
   }
 });
+
+test("a caller abort prevents starting an already cancelled request", async () => {
+  const controller = new AbortController();
+  const reason = new DOMException("obsolete input", "AbortError");
+  controller.abort(reason);
+  let calls = 0;
+  const client = new ApiClient("http://api.test", async () => {
+    calls++;
+    return Response.json({ items: [] });
+  });
+  await assert.rejects(client.request("/anime", { signal: controller.signal }), error => error === reason);
+  assert.equal(calls, 0);
+});
+
+test("caller cancellation reaches transport and rejects a late response without disturbing the session", async () => {
+  const controller = new AbortController();
+  let transportSignal;
+  let finish;
+  const client = new ApiClient("http://api.test", (_, init) => {
+    transportSignal = init.signal;
+    return new Promise(resolve => { finish = resolve; });
+  });
+  client.setSession(session("synthetic-one"));
+  const pending = client.request("/anime", { signal: controller.signal });
+  const guard = client.sessionGuard();
+  controller.abort();
+  const aborted = transportSignal.aborted;
+  finish(Response.json({ items: [{ title: "obsolete result" }] }));
+  await assert.rejects(pending, error => error.name === "AbortError");
+  assert.equal(aborted, true);
+  assert.equal(guard(), true);
+});
+
+test("request-local cancellation stays active through JSON decoding and does not disable account fencing", async () => {
+  const controller = new AbortController();
+  let started;
+  let decode;
+  let received;
+  const decoding = new Promise(resolve => { started = resolve; });
+  const client = new ApiClient("http://api.test", async (_, init) => {
+    received = init.signal;
+    return {
+      ok: true, status: 200,
+      json: () => new Promise(resolve => { decode = resolve; started(); }),
+    };
+  });
+  client.setSession(session("synthetic-one"));
+  const pending = client.request("/tracker", { signal: controller.signal });
+  await decoding;
+  client.setSession(session("synthetic-two"));
+  assert.equal(received.aborted, true);
+  assert.equal(controller.signal.aborted, false);
+  decode({ items: [{ title: "old private result" }] });
+  await assert.rejects(pending, StaleSessionError);
+});
