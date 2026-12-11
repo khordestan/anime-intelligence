@@ -106,3 +106,21 @@ test("War of Underworld has its own 23-episode citation, not the combined Aliciz
   assert.equal(reviewedEpisodeTotalCitation({ ...war, anime: { ...war.anime, episodeCount: 47 } }, id), undefined);
   assert.equal(reviewedEpisodeTotalCitation({ ...war, anime: { ...war.anime, mediaType: "MOVIE" } }, id), undefined);
 });
+
+test("the numbered Rozé archive is evidence for the exact online edition only", () => {
+  const provider = "offline-preview-reviewed-code-geass";
+  const id = "0dce9cd7-4b0d-821b-8752-fc77fd8f8dd9";
+  const online = {
+    anime: {
+      id, title: "Code Geass: Rozé of the Recapture", status: "FINISHED",
+      mediaType: "ONA", releaseYear: 2024, episodeCountKnown: true, episodeCount: 12,
+    },
+    provider, externalIds: [{ provider, externalId: "roze-online" }],
+  };
+  assert.equal(reviewedEpisodeTotalCitation(online, id)?.href, "https://geass.jp/roze/story/");
+  assert.equal(reviewedEpisodeTotalCitation({ ...online, anime: { ...online.anime, mediaType: "TV" } }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation({ ...online, anime: { ...online.anime, mediaType: "MOVIE" } }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation({ ...online, externalIds: [{ provider, externalId: "roze-act-1" }] }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation({ ...online, anime: { ...online.anime, releaseYear: 2026 } }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation(online, "4b8f358c-bd4d-84af-9ff5-d0446299e1db"), undefined);
+});

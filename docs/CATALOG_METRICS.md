@@ -135,7 +135,7 @@ starts a preview, builds the dashboard or reads the database directly.
 ```sh
 go run ./cmd/local-preview -audit-catalog -api-port=8080
 # Optional: require the separately verified count for this exact seed.
-go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=164
+go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=173
 ```
 
 The command walks anonymous keyset pages through the same public routes as
@@ -381,3 +381,13 @@ across 22 editions** and eight title-level plans (four year-only, three
 month-only, one exact day). The plan for the Kaiju No. 8 film is not a
 season or a confirmed release; the Solo Leveling film remains undated.
 Neither pack adds timed predictions or confirmations.
+
+
+The [Code Geass pack](evidence/preview-code-geass/README.md) adds eight
+theatrical works and one 12-episode online edition to a fresh preview:
+**173 editions (171 real and 2 fictional)** and **126/136** known
+episode-format totals. Genres (**68/171**, or **59/125 TV**) and reviewed
+styles (**27/171**) have a larger denominator but no newly reviewed labels.
+The 93 historical dates and eight premiere plans are unchanged. This manual
+pack does not add a second Rozé edition for its later TV airing, or establish
+production release coverage.

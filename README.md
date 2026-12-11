@@ -85,7 +85,7 @@ go run ./cmd/local-preview -audit-catalog -api-port=8080
 This returns aggregate coverage without signing in or starting another
 preview. Use the same API port as the running preview. To reject a count
 different from a separately checked baseline, also pass
-`-expect-catalog-editions=164` for the December 11 fresh seed. Run
+`-expect-catalog-editions=173` for the December 11 fresh seed. Run
 `go run ./cmd/local-preview -audit-reviewed-cohort -api-port=8080` for
 a separate [frozen ten-edition public evidence check](docs/evidence/private-beta-offline-cohort/README.md).
 It does not start or enable a private beta.

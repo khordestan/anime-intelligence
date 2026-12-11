@@ -4,9 +4,12 @@ Offline checkpoint updated 2026-12-11. Use [ROADMAP.md](ROADMAP.md) for the full
 
 ## Current offline beta checkpoint
 
-The disposable catalog now has 162 real editions, with 125 known totals
-across 135 episode-format editions, 68 editions with a genre, and 27 with a
-reviewed style. The [Sword Art Online editions](docs/evidence/preview-sword-art-online/README.md)
+The disposable catalog now has 171 real editions, with 126 known totals
+across 136 episode-format editions, 68 editions with a genre, and 27 with a
+reviewed style. The [Code Geass pack](docs/evidence/preview-code-geass/README.md)
+adds eight individually trackable films and the twelve-episode online
+Rozé edition without changing either original TV count. The 2026 TV airing
+of Rozé is not a new story or a separate tracker. The [Sword Art Online editions](docs/evidence/preview-sword-art-online/README.md)
 add four independently trackable TV entries (25/24/24/23), two specials and
 three movies. The Progressive films form their own branch; no release
 evidence was added. The [Misfit and Tsukimichi TV packs](docs/evidence/preview-misfit-tsukimichi/README.md)
