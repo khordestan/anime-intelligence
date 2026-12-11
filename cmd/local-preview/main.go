@@ -70,9 +70,38 @@ func main() {
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	check := flag.Bool("check", false, "Check local tool prerequisites without starting a preview")
+	auditCatalog := flag.Bool("audit-catalog", false, "Audit the running local preview's public catalog without starting a preview")
+	expectCatalogEditions := flag.Int("expect-catalog-editions", 0, "In audit mode, require this exact nonzero edition count when supplied")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
+		os.Exit(2)
+	}
+	if *auditCatalog {
+		valid := true
+		flag.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "audit-catalog", "api-port":
+			case "expect-catalog-editions":
+				valid = valid && *expectCatalogEditions > 0
+			default:
+				valid = false
+			}
+		})
+		if !valid {
+			fmt.Fprintln(os.Stderr, "-audit-catalog accepts only -api-port and a positive -expect-catalog-editions")
+			os.Exit(2)
+		}
+		if err := auditPreviewCatalog(ctx, os.Stdout, *apiPort, *expectCatalogEditions); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	countWithoutAudit := false
+	flag.Visit(func(f *flag.Flag) { countWithoutAudit = countWithoutAudit || f.Name == "expect-catalog-editions" })
+	if countWithoutAudit {
+		fmt.Fprintln(os.Stderr, "-expect-catalog-editions requires -audit-catalog")
 		os.Exit(2)
 	}
 	if *check {

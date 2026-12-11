@@ -115,19 +115,39 @@ The latest eligible observation wins by time and then ID, matching catalog visib
 
 ## Audit the fresh local-preview catalog readers actually see
 
-Run the read-only public sweep against a disposable PostgreSQL seed:
+With a local PostgreSQL preview already running, audit its public catalog
+from a separate terminal. This uses the numeric loopback API port only,
+with no proxy, redirects, credentials or private endpoints. It never
+starts a preview, builds the dashboard or reads the database directly.
+
+```sh
+go run ./cmd/local-preview -audit-catalog -api-port=8080
+# Optional: require the separately verified count for this exact seed.
+go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=137
+```
+
+The command walks anonymous keyset pages through the same public routes as
+the dashboard. Repeated cursors, duplicate editions, mismatching details,
+an invalid premiere plan, or failure to reach the expected count produce an
+error, not a partial report. Run it against a quiet preview: separate public
+requests do not form one database snapshot. The audit is bounded to 2,000
+editions and 90 seconds; it is not intended for deployed services. Without
+an expected count, it cannot detect an otherwise consistent shortened list.
+
+The report contains counts only. It separates historical date rows,
+title-level year/month/day plans, timed predictions and timed confirmations.
+Those are the rows exposed by public details, not a full database or
+production readiness report. It does not publish or infer releases. The
+synthetic fixture counts are separate from the real edition denominators.
+
+For CI, a disposable PostgreSQL test builds the same command, supplies an
+independent database edition count and checks that no schedule, delivery or
+provider work was produced. It also checks that a mismatched count does not
+write partial JSON. The Apple Silicon rehearsal runs this test.
 
 ```sh
 LOCAL_PREVIEW_INTEGRATION=1 go test -count=1 -v -run '^TestFreshPreviewCatalogCoverageAudit$' ./cmd/local-preview
 ```
-
-It walks anonymous keyset pages and follows every exact edition to its
-public details through the restricted API role. It checks the resulting
-count against the fresh database, rejects duplicate IDs or repeated cursors
-and reports an aggregate JSON line without title IDs or account data. It
-does not inspect or modify an existing or retained preview. The Mac preview
-workflow runs the same test. No network source, background worker, browser
-profile or real account is required.
 
 A run on the fresh seed at [8d9e50f](https://github.com/khordestan/anime-intelligence/commit/8d9e50fea2cea56bb3e0154a0aee4294b6b5bb38)
 reached all 85 public editions: 83 real editions and 2 fictional fixtures.
