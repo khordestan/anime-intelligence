@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ApiClient, ApiError } from "../lib/api";
 import { parseEpisodeNumbers } from "../lib/episodes";
 
@@ -9,6 +9,7 @@ export default function EpisodeEditor({ client, id, title, disabled, onSaved, on
   client: ApiClient; id: string; title: string; disabled: boolean;
   onSaved: () => Promise<void>; onError: (error: unknown) => void;
 }) {
+  const formatHelpId = useId();
   const [open, setOpen] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [value, setValue] = useState("");
@@ -76,9 +77,9 @@ export default function EpisodeEditor({ client, id, title, disabled, onSaved, on
         {!!progress?.watchCycle && <p className="text-xs text-slate-400">Editing viewing pass {progress.watchCycle}</p>}
         <p className="text-xs text-slate-400">{progress?.mode === "COUNT" ? `Count mode: ${progress.count} watched. Episode identities are unknown; saving replaces this count.` : "Save the exact episodes you have watched, including gaps."}</p>
         <label className="mt-2 block text-xs text-slate-300">Watched episode numbers
-          <input aria-label={"Watched episode numbers " + title} value={value} disabled={busy || disabled || !progress} maxLength={70_000} onChange={e => { setValue(e.target.value); setEditedAfterLoad(true); }} placeholder="1, 2, 4" className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 p-2 text-sm" />
+          <input aria-label={"Watched episode numbers " + title} aria-describedby={formatHelpId} value={value} disabled={busy || disabled || !progress} maxLength={70_000} onChange={e => { setValue(e.target.value); setEditedAfterLoad(true); }} placeholder="1-3, 5" className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 p-2 text-sm" />
         </label>
-        <p className="mt-1 text-xs text-slate-500">Comma-separated numbers. An empty selection clears watched progress.</p>
+        <p id={formatHelpId} className="mt-1 text-xs text-slate-400">Use numbers or ranges separated by commas. Example: 1-3, 5 skips episode 4. An empty selection clears watched progress.</p>
         {previousDraft !== null && <div className="mt-1 text-xs text-slate-400">
           <p className="max-h-20 overflow-auto break-all">Previous unsaved selection: {previousDraft.trim() || "(empty selection)"}</p>
           {progress && <p>Edit the current selection to save changes to this viewing pass.</p>}
