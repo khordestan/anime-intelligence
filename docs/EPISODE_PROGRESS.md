@@ -17,3 +17,10 @@ Franchise seasons are separate canonical titles linked by relations, so each has
 Verified PostgreSQL accounts can use Edit watched episodes on a library title. Count mode starts with an empty editor and explains that episode identities are unknown. Saving explicitly replaces the count with comma-separated exact numbers. Gaps are preserved; empty input clears progress. Exact-mode cards disable +1 episode so the shortcut cannot silently erase selections. Status/rating controls continue to work. The editor resets with account/entry changes and fences late responses.
 
 Episode reads include watchCycle. Exact PUT and tracker PATCH accept optional expectedCycle and the current dashboard supplies it; stale values return 409 without overwriting the new pass. Legacy clients omitting the field retain unconditional behavior. A rewatch archives the original exact set or aggregate count and starts a new count-mode pass at zero; it never guesses episode identities.
+
+If a viewing pass changes while the editor is open, it keeps the rejected
+selection visible as an unsaved draft and stops further writes. **Load current
+viewing progress** reads the latest pass without writing, populates the editor
+from that pass, and requires a new edit before saving. It does not carry the
+previous draft into the new pass or replace newly recorded count-mode progress
+with an empty selection. The unsaved draft is local to the current editor.

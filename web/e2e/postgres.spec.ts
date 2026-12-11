@@ -338,25 +338,45 @@ test("real PostgreSQL exact episode editor and franchise preferences stay owner 
   await article.getByLabel("Rating Solo Leveling", { exact: true }).selectOption("5");
   await expect(article.getByLabel("Rating Solo Leveling", { exact: true })).toHaveValue("5");
   await article.getByRole("combobox").first().selectOption("COMPLETED");
-  await article.getByRole("button", { name: "Viewing history Solo Leveling", exact: true }).click();
-  const passes = article.getByRole("region", { name: "Viewing history Solo Leveling", exact: true });
-  await passes.getByRole("button", { name: "Start rewatch", exact: true }).click();
-  await passes.getByRole("button", { name: "Confirm start rewatch", exact: true }).click();
-  await expect(article.getByText("Viewing pass 2", { exact: true })).toBeVisible();
-  await expect(article).toContainText("0/12 episodes watched");
-  await expect(article.getByRole("button", { name: "+1 episode", exact: true })).toBeEnabled();
-  await article.getByRole("button", { name: "Viewing history Solo Leveling", exact: true }).click();
-  await expect(passes.getByText("Exact watched episodes: 1, 3", { exact: true })).toBeVisible();
+  await article.getByRole("button", { name: "Edit watched episodes Solo Leveling", exact: true }).click();
+  const episodePanel = article.getByRole("group", { name: "Episode selection Solo Leveling", exact: true });
+  const episodeInput = episodePanel.getByLabel("Watched episode numbers Solo Leveling", { exact: true });
+  const submitEpisodes = episodePanel.getByRole("button", { name: "Replace episode selection", exact: true });
+  await expect(episodeInput).toHaveValue("1, 3");
+  await episodeInput.fill("4, 6");
+  // A separate session for the same owner starts a rewatch without refreshing
+  // this tab. The open editor still holds a draft for pass 1.
   const historyPath = API + "/tracker/" + saved.items[0].id + "/rewatches";
+  expect((await request.post(historyPath, { headers: headers(sessions[0].token), data: { expectedCycle: 1 } })).status()).toBe(200);
   expect((await request.get(historyPath, { headers: headers(sessions[1].token) })).status()).toBe(404);
   expect((await request.post(historyPath, { headers: headers(sessions[1].token), data: { expectedCycle: 2 } })).status()).toBe(404);
   expect((await request.post(historyPath, { headers: headers(sessions[0].token), data: { expectedCycle: 1 } })).status()).toBe(409);
   expect((await request.put(path, { headers: headers(sessions[0].token), data: { numbers: [12], expectedCycle: 1 } })).status()).toBe(409);
+  await submitEpisodes.click();
+  await expect(episodePanel.getByRole("alert")).toHaveText("The viewing pass changed. Your selection was not saved.");
+  await expect(episodePanel.getByText("Previous unsaved selection: 4, 6", { exact: true })).toBeVisible();
+  expect(await (await request.get(path, { headers: headers(sessions[0].token) })).json()).toMatchObject({
+    watchCycle: 2, count: 0, mode: "COUNT", numbers: null,
+  });
+  await episodePanel.getByRole("button", { name: "Load current viewing progress", exact: true }).click();
+  await expect(episodePanel.getByText("Editing viewing pass 2", { exact: true })).toBeVisible();
+  await expect(episodeInput).toHaveValue("");
+  await expect(submitEpisodes).toBeDisabled();
+  await episodeInput.fill("2, 5");
+  await submitEpisodes.click();
+  await expect(episodePanel).toHaveCount(0);
+  expect(await (await request.get(path, { headers: headers(sessions[0].token) })).json()).toMatchObject({
+    watchCycle: 2, count: 2, mode: "EXACT", numbers: [2, 5],
+  });
   const passHistory = await request.get(historyPath, { headers: headers(sessions[0].token) });
   const passData = await passHistory.json();
   expect(passData.currentCycle).toBe(2);
   expect(passData.items[0].numbers).toEqual([1,3]);
   expect(passData.items[0].rating).toBe(5);
+  await expect(article.getByText("Viewing pass 2", { exact: true })).toBeVisible();
+  await article.getByRole("button", { name: "Viewing history Solo Leveling", exact: true }).click();
+  const passes = article.getByRole("region", { name: "Viewing history Solo Leveling", exact: true });
+  await expect(passes.getByText("Exact watched episodes: 1, 3", { exact: true })).toBeVisible();
   await article.getByRole("button", { name: "Edit private notes Solo Leveling", exact: true }).click();
   const noteEditor = article.getByRole("group", { name: "Private notes Solo Leveling", exact: true });
   await noteEditor.getByLabel("Notes Solo Leveling", { exact: true }).fill("Synthetic real-browser note");
