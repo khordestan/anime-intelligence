@@ -5,9 +5,12 @@ Updated 2026-12-08 through [main at e862ef9](https://github.com/khordestan/anime
 ## Current offline beta checkpoint
 
 The disposable catalog now has 135 real editions, with 108 known totals
-across 115 episode-format editions, 55 editions with a genre, and 24 with a
+across 115 episode-format editions, 55 editions with a genre, and 26 with a
 reviewed style. The reviewed fantasy pack distinguishes TV seasons, recap
-films, a new theatrical story and a still-announced sequel film.
+films, a new theatrical story and a still-announced sequel film. The exact
+first TV seasons now have sourced style filters: Overlord for dark fantasy
+and The Eminence in Shadow for hidden identity. Both support overpowered
+protagonist and magic; no styles transfer to later editions.
 [Coverage and verification](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
 covers the local sample, not the production catalog.
 

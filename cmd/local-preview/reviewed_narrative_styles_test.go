@@ -68,6 +68,7 @@ func TestFreshPreviewReviewedNarrativeStyles(t *testing.T) {
 	geass := previewTitleID("offline-preview-reviewed-tv", "C12499").String()
 	monster := previewTitleID("offline-preview-reviewed-broadcaster", "monster-original-tv").String()
 	berserk := previewTitleID("offline-preview-reviewed-broadcaster", "berserk-original-tv").String()
+	eminence := previewTitleID(eminencePreviewProvider, "season-1").String()
 	for _, w := range []struct {
 		id, source string
 		keys       []string
@@ -77,6 +78,8 @@ func TestFreshPreviewReviewedNarrativeStyles(t *testing.T) {
 		{geass, "https://geass.jp/first/story_04.html", []string{"protagonist.hidden_identity"}},
 		{monster, "https://www.ntv.co.jp/english/pc/2011/02/monster.html", []string{"narrative.mystery", "narrative.psychological"}},
 		{berserk, "https://www.vap.co.jp/berserk/story.html", []string{"world.dark_fantasy"}},
+		{overlordOriginalID, "https://overlord-anime.com/_season1/introduction.html", []string{"power.magic", "protagonist.overpowered", "world.dark_fantasy"}},
+		{eminence, "https://shadow-garden.jp/1st/story/", []string{"power.magic", "protagonist.hidden_identity", "protagonist.overpowered"}},
 		{titan, "https://www.shingeki.tv/season1/story/", []string{"theme.survival"}},
 	} {
 		var d store.CatalogDetails
@@ -90,10 +93,15 @@ func TestFreshPreviewReviewedNarrativeStyles(t *testing.T) {
 		}
 		slices.Sort(keys)
 		if d.Anime.ID != w.id || !slices.Equal(keys, w.keys) || len(d.Episodes) > 0 {
-			t.Fatal("exact edition did not expose its reviewed non-spoiler features")
+			t.Fatalf("exact edition %s did not expose its reviewed styles: %v", w.id, keys)
 		}
 	}
 	for _, id := range []string{
+		previewTitleID(overlordPreviewProvider, "season-2").String(),
+		previewTitleID(overlordPreviewProvider, "recap-undead-king").String(),
+		previewTitleID(overlordPreviewProvider, "sacred-kingdom").String(),
+		previewTitleID(eminencePreviewProvider, "season-2").String(),
+		previewTitleID(eminencePreviewProvider, "lost-echoes").String(),
 		previewTitleID(classicBatchProvider, "code-geass-r2").String(),
 		previewTitleID("offline-preview-titan", "C16209").String(),
 		previewTitleID("offline-preview-reviewed-broadcaster", "nana-original-tv").String(),
@@ -113,6 +121,19 @@ func TestFreshPreviewReviewedNarrativeStyles(t *testing.T) {
 	if len(found.Items) != 1 || found.Items[0].ID != geass {
 		t.Fatal("the public genre/style contrast should show only the original Code Geass")
 	}
+	editionContrast := func(style, wanted, other string) {
+		t.Helper()
+		var result struct{ Items []store.Anime }
+		get("/anime?style="+style+"&limit=100", "", 200, &result)
+		has := func(id string) bool {
+			return slices.ContainsFunc(result.Items, func(a store.Anime) bool { return a.ID == id })
+		}
+		if !has(wanted) || has(other) {
+			t.Fatalf("public %s filter did not distinguish the original editions", style)
+		}
+	}
+	editionContrast("Dark+fantasy", overlordOriginalID, eminence)
+	editionContrast("Hidden+identity", eminence, overlordOriginalID)
 	const discovery = "/recommendations/discovery?limit=50&featureKey=protagonist.hidden_identity"
 	get(discovery, "", 401, nil)
 	var recommendations postgres.DiscoveryPage
@@ -120,11 +141,15 @@ func TestFreshPreviewReviewedNarrativeStyles(t *testing.T) {
 	var ids []string
 	for _, row := range recommendations.Items {
 		ids = append(ids, row.AnimeID)
+		if row.MatchedFeature == nil || row.MatchedFeature.Key != "protagonist.hidden_identity" {
+			t.Fatal("Discovery omitted the requested exact match reason")
+		}
 	}
 	slices.Sort(ids)
-	expected := []string{death, geass}
+	expected := []string{death, geass, eminence}
 	slices.Sort(expected)
 	if !slices.Equal(ids, expected) {
-		t.Fatal("authenticated Discovery did not use both exact hidden-identity observations")
+		t.Fatal("authenticated Discovery did not use the exact hidden-identity observations")
 	}
+	t.Log("fresh public details and style filters distinguish exact Overlord and Eminence Season 1; authenticated Discovery explains the hidden-identity match")
 }

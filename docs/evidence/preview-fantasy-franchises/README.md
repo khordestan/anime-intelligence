@@ -30,3 +30,22 @@ refresh is add-only, keeps synthetic accounts, progress and follows, and
 aborts both packs if an exact identity conflicts. The month is a catalog
 premiere plan, not an episode or release event. No provider fetch, scheduled
 job, email/browser delivery or network activation is part of the change.
+
+## Reviewed first-season styles
+
+A fresh disposable preview now shows three non-spoiler style labels on each
+of the original TV editions. Both have **Overpowered protagonist** and
+**Magic**. Only this review of **Overlord** publishes **Dark fantasy** and
+only this review of **The Eminence in Shadow** publishes **Hidden identity**.
+Unreviewed means unknown, not false. The links go to the publisher's
+[Overlord introduction](https://overlord-anime.com/_season1/introduction.html)
+and the [Eminence first-season story page](https://shadow-garden.jp/1st/story/);
+the latter also contains episode summaries that may spoil later events.
+
+This is the bounded subset of the original
+[protagonist premise review](../protagonist-premises/features.json) transferred
+by exact canonical editions, not the evaluator IDs or judgments. It adds
+neither in-game nor outside-game leveling, release evidence, or sequel
+styles. No production or retained catalog migration is performed. Public
+details and style filtering use the same observations as the authenticated
+Discovery match reason.
