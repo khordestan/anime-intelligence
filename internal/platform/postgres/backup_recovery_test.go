@@ -270,26 +270,35 @@ func TestBackupRestoreRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		expectedDB := restoredOwner.Config().Database
-		expectTargetRefusal := func() {
+		var expectedSystemID string
+		if err := restoredOwner.QueryRow(ctx, `SELECT system_identifier::text FROM pg_catalog.pg_control_system()`).Scan(&expectedSystemID); err != nil || expectedSystemID == "" || expectedSystemID == "0" {
+			t.Fatal("could not read disposable cluster identity", err)
+		}
+		expectTargetRefusal := func(reason string) {
 			t.Helper()
 			_, err := restoredOwner.Exec(ctx, string(script))
 			var pg *pgconn.PgError
-			if !errors.As(err, &pg) || pg.Code != "55000" {
-				t.Fatalf("recovery script did not refuse a missing or mismatched target: %v", err)
+			if !errors.As(err, &pg) || pg.Code != "55000" || !strings.Contains(pg.Message, reason) {
+				t.Fatalf("recovery script did not refuse a missing or mismatched target (%s): %v", reason, err)
 			}
 			if _, err := restoredOwner.Exec(ctx, "ROLLBACK"); err != nil {
 				t.Fatal("reset failed test transaction", err)
 			}
 		}
-		markTarget := func(conn *pgx.Conn, name string) {
+		markTarget := func(conn *pgx.Conn, name, systemID string) {
 			t.Helper()
-			if _, err := conn.Exec(ctx, `SELECT pg_catalog.set_config('app.recovery_expected_database',$1,false)`, name); err != nil {
+			if _, err := conn.Exec(ctx, `SELECT pg_catalog.set_config('app.recovery_expected_database',$1,false),
+				pg_catalog.set_config('app.recovery_expected_system_id',$2,false)`, name, systemID); err != nil {
 				t.Fatal("set expected synthetic restore target", err)
 			}
 		}
-		expectTargetRefusal()
-		markTarget(restoredOwner, owner.Config().Database)
-		expectTargetRefusal()
+		expectTargetRefusal("target database name")
+		markTarget(restoredOwner, owner.Config().Database, expectedSystemID)
+		expectTargetRefusal("target database name")
+		markTarget(restoredOwner, expectedDB, "")
+		expectTargetRefusal("PostgreSQL system identifier")
+		markTarget(restoredOwner, expectedDB, "0")
+		expectTargetRefusal("PostgreSQL system identifier")
 		if _, err = restored.Authenticate(ctx, one.Token); err != nil {
 			t.Fatal("wrong-target refusal changed account state", err)
 		}
@@ -300,7 +309,7 @@ func TestBackupRestoreRecovery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		markTarget(fenceRuntime, expectedDB)
+		markTarget(fenceRuntime, expectedDB, expectedSystemID)
 		if _, err = fenceRuntime.Exec(ctx, string(script)); err == nil {
 			t.Fatal("runtime role performed administrator recovery")
 		}
@@ -316,7 +325,7 @@ func TestBackupRestoreRecovery(t *testing.T) {
           FOR EACH ROW EXECUTE FUNCTION public.synthetic_fence_failure()`); err != nil {
 			t.Fatal(err)
 		}
-		markTarget(restoredOwner, expectedDB)
+		markTarget(restoredOwner, expectedDB, expectedSystemID)
 		if _, err = restoredOwner.Exec(ctx, string(script)); err == nil {
 			t.Fatal("injected fence failure not reported")
 		}
@@ -332,17 +341,25 @@ func TestBackupRestoreRecovery(t *testing.T) {
 		if err = restoredOwner.QueryRow(ctx, `SELECT count(*) FROM identity_outbox WHERE payload IS NOT NULL`).Scan(&retained); err != nil || retained != 1 {
 			t.Fatal("failed fence lost encrypted delivery", err)
 		}
-		markTarget(restoredOwner, expectedDB)
+		markTarget(restoredOwner, expectedDB, expectedSystemID)
 		if _, err = restoredOwner.Exec(ctx, string(script)); err != nil {
 			t.Fatal("offline recovery fence failed", err)
 		}
-		expectTargetRefusal() // The successful transaction consumes its confirmation.
+		expectTargetRefusal("target database name")
+		// Confirming only the name again must not reuse the previous cluster
+		// confirmation, since the successful transaction consumed both.
+		if _, err := restoredOwner.Exec(ctx, `SELECT pg_catalog.set_config('app.recovery_expected_database',$1,false)`, expectedDB); err != nil {
+			t.Fatal(err)
+		}
+		expectTargetRefusal("PostgreSQL system identifier")
 		// Replay deliberately through the documented psql entrypoint against
 		// the same synthetic destination with a new explicit confirmation.
 		cli := recoveryCommand(t, ctx, "psql", recoveryRuntimeDSN(t, ownerDSN, expectedDB),
 			"-X", "--set=ON_ERROR_STOP=1", "--set=expected_recovery_database="+expectedDB,
+			"--set=expected_recovery_system_id="+expectedSystemID,
 			"--file=-", "--file=../../../deployments/recovery-fence.sql")
-		cli.Stdin = strings.NewReader("SET app.recovery_expected_database TO :'expected_recovery_database';\n")
+		cli.Stdin = strings.NewReader("SET app.recovery_expected_database TO :'expected_recovery_database';\n" +
+			"SET app.recovery_expected_system_id TO :'expected_recovery_system_id';\n")
 		if err := cli.Run(); err != nil {
 			t.Fatal("explicit psql retry failed (connection and tool output redacted)")
 		}
