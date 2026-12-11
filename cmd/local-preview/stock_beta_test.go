@@ -113,6 +113,10 @@ func TestStockPrivateBetaRehearsal(t *testing.T) {
 	if err := seedReviewedEdgerunners(ctx, admin, reviewedAt); err != nil {
 		t.Fatal("seed the two reviewed offline Edgerunners installments:", err)
 	}
+	if err := seedReviewedSwordArtOnline(ctx, admin, reviewedAt); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := seedReviewedFantasy(ctx, admin, reviewedAt); err != nil {
 		t.Fatal("seed the reviewed fantasy franchises:", err)
 	}
@@ -628,7 +632,7 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 				"Stock beta browser failed: reviewed DanMachi continuity", "Stock beta browser failed: reviewed numbered seasons",
 				"Stock beta browser failed: exact library release settings", "Stock beta browser failed: reviewed genre edition filtering", "Stock beta browser failed: reviewed Edgerunners batch dates",
 				"Stock beta browser failed: collapsed unread summary", "Stock beta browser failed: reviewed Fire Force and Dr. Stone", "Stock beta browser failed: year-only Dandadan plan",
-				"Stock beta browser failed: exact Jujutsu Kaisen season and film editions", "Stock beta browser failed: separate alternate adaptations",
+				"Stock beta browser failed: exact Jujutsu Kaisen season and film editions", "Stock beta browser failed: separate alternate adaptations", "Stock beta browser failed: Sword Art Online season parts and separate films",
 				"Stock beta browser failed: cited catalog", "Stock beta browser failed: private alerts",
 				"Stock beta browser failed: reviewed correction", "Stock beta browser failed: reviewed correction timestamp",
 				"Stock beta browser failed: reviewed correction read status",
@@ -645,5 +649,5 @@ func checkStockBetaDashboard(ctx context.Context, t *testing.T, root, apiAddr st
 	run("", false)
 	revised := correct().Format(time.RFC3339Nano)
 	lifecycle(func() { run(revised, true) })
-	t.Log("stock dashboard: separate progress, attributed dates, immediate collapsed unread totals for both owners, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc; bilingual film question shows 2020 on the film and withholds 2021 on the TV arc; both Edgerunners installments show ten cited historical days with no time, track, or schedule; named Edgerunners 2 question withholds 2022 and answers 2026 on the exact edition; linked Fire Force and Dr. Stone seasons, the separate Ryusui special and undated Terraforming verified; bilingual edition scope withholds wrong season and part answers; Dandadan 12/12 and cited 2027 year-only plan without an episode schedule; Jujutsu Kaisen 24/23/12, distinct undated Season 4 and the separate 2021 film; Hunter 62/148 and Fullmetal 51/64 are alternatives, not sequels; fifteen reviewed exact TV episode-total citations, no count citation for films or unknown totals; Overlord four 13-episode seasons and three distinct films, and The Eminence in Shadow 20/12 with a cited month-only sequel film plan and no episode release")
+	t.Log("stock dashboard: separate progress, attributed dates, immediate collapsed unread totals for both owners, corrected private alerts, both exports and one synthetic account deletion; DanMachi season chain and separate Sword Oratoria verified; Wistoria season-local finale and Mashle premiere plan distinguished; exact library release shortcuts made no follow writes; reviewed genre and format isolate the Mugen Train film from the seven-episode TV arc; bilingual film question shows 2020 on the film and withholds 2021 on the TV arc; both Edgerunners installments show ten cited historical days with no time, track, or schedule; named Edgerunners 2 question withholds 2022 and answers 2026 on the exact edition; linked Fire Force and Dr. Stone seasons, the separate Ryusui special and undated Terraforming verified; bilingual edition scope withholds wrong season and part answers; Dandadan 12/12 and cited 2027 year-only plan without an episode schedule; Jujutsu Kaisen 24/23/12, distinct undated Season 4 and the separate 2021 film; Hunter 62/148 and Fullmetal 51/64 are alternatives, not sequels; exact TV episode-total citations, no count citation for films or unknown totals; Sword Art Online 25/24/24/23, separate Alicization parts and Progressive theatrical branch; Overlord four 13-episode seasons and three distinct films, and The Eminence in Shadow 20/12 with a cited month-only sequel film plan and no episode release")
 }

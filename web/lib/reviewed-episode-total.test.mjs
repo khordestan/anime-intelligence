@@ -90,3 +90,19 @@ test("the Misfit publisher numbering hint applies only to the exact second part"
   };
   assert.equal(reviewedEpisodeTotalCitation(undated, undated.anime.id), undefined);
 });
+
+test("War of Underworld has its own 23-episode citation, not the combined Alicization count", () => {
+  const provider = "offline-preview-reviewed-sword-art-online";
+  const id = "5dc04d55-aacd-8b64-889c-8f9f43c443ea";
+  const war = {
+    anime: {
+      id, title: "Sword Art Online: Alicization - War of Underworld", status: "FINISHED",
+      mediaType: "TV", releaseYear: 2019, episodeCountKnown: true, episodeCount: 23,
+    },
+    provider, seasonNumber: 3, partNumber: 2, externalIds: [{ provider, externalId: "war-of-underworld" }],
+  };
+  assert.equal(reviewedEpisodeTotalCitation(war, id)?.href, "https://sao-alicization.net/bddvd/08.html");
+  assert.equal(reviewedEpisodeTotalCitation({ ...war, partNumber: 1 }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation({ ...war, anime: { ...war.anime, episodeCount: 47 } }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation({ ...war, anime: { ...war.anime, mediaType: "MOVIE" } }, id), undefined);
+});

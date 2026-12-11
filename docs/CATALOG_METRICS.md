@@ -135,7 +135,7 @@ starts a preview, builds the dashboard or reads the database directly.
 ```sh
 go run ./cmd/local-preview -audit-catalog -api-port=8080
 # Optional: require the separately verified count for this exact seed.
-go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=155
+go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=164
 ```
 
 The command walks anonymous keyset pages through the same public routes as
@@ -370,10 +370,13 @@ days, seven plans and zero timed confirmations/predictions are unchanged.
 
 
 The [theatrical and extra editions](evidence/preview-theatrical-continuations/README.md)
-bring fresh-preview coverage to **155 editions (153 real and 2 fictional)**.
-Known episode-format totals are **119/129**, genres **68/153** (**59/121 TV**),
-and reviewed styles **26/153**. There are **93 historical calendar days
+brought the December 11 snapshot to 155 editions. The separately reviewed
+[Sword Art Online pack](evidence/preview-sword-art-online/README.md) adds nine
+editions without release evidence, bringing the fresh preview to **164 editions
+(162 real and 2 fictional)**.
+Known episode-format totals are **125/135**, genres **68/162** (**59/125 TV**),
+and reviewed styles **26/162**. There are **93 historical calendar days
 across 22 editions** and eight title-level plans (four year-only, three
 month-only, one exact day). The plan for the Kaiju No. 8 film is not a
 season or a confirmed release; the Solo Leveling film remains undated.
-The six new exact editions add no timed predictions or confirmations.
+Neither pack adds timed predictions or confirmations.
