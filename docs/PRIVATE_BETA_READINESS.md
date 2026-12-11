@@ -48,6 +48,7 @@ recommendation quality, or public launch readiness.
    until representative grounded and abstention cases are reviewed; a synthetic
    model replay does not pass that gate.
    [Discovery review](RECOMMENDATIONS.md#prepare-a-blind-discovery-review) ·
+   [Personal Match review](RECOMMENDATIONS.md#prepare-a-blind-personal-match-review) ·
    [Analyst evaluation](CATALOG_ANALYST.md#evaluate-topic-selection-offline)
 4. **Before allowing any real account, require an approved private
    environment.** Rehearse the exact candidate and access configuration:

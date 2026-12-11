@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "candidateLimit": 1,
+  "cases": [
+    {
+      "id": "fictional-action-continuations",
+      "rated": [
+        {
+          "animeId": "rated-private-fixture",
+          "score": 5,
+          "features": [{"key":"fictional.action","value":1,"confidence":1}]
+        }
+      ],
+      "preferences": {
+        "fictional.action":{"weight":0.8,"confidence":1}
+      },
+      "excluded": ["hidden-private-fixture"],
+      "feedback": [
+        {
+          "animeId":"reaction-private-fixture",
+          "direction":1,
+          "features":[{"key":"fictional.action","value":1,"confidence":1}]
+        }
+      ],
+      "candidates": [
+        {"animeId":"rated-private-fixture","title":"Rated synthetic work"},
+        {"animeId":"label-b","title":"Fictional Saga Season 2"},
+        {"animeId":"label-c","title":"Fictional Saga: The Film"},
+        {"animeId":"hidden-private-fixture","title":"Hidden synthetic work"},
+        {"animeId":"label-d","title":"Another Fictional Work"},
+        {
+          "animeId":"label-a",
+          "title":"Fictional Saga Season 1",
+          "features":[{"key":"fictional.action","value":1,"confidence":1}]
+        }
+      ]
+    }
+  ]
+}

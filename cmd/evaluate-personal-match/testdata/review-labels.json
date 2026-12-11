@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "packetSha256": "f26bd48097e4f0c26f51dd84e2cceeb6f40eaada48a6d5d678529b1587154ba6",
+  "cases": [
+    {
+      "id": "fictional-action-continuations",
+      "relevant": [
+        "label-a",
+        "label-b"
+      ],
+      "irrelevant": [
+        "label-c"
+      ]
+    }
+  ]
+}

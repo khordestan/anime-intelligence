@@ -30,6 +30,43 @@ Run `go run ./cmd/evaluate-personal-match -k 10 < fixture.json` to compare Perso
 
 Run the synthetic smoke fixture with `go run ./cmd/evaluate-personal-match -k 1 < cmd/evaluate-personal-match/testdata/synthetic.json`.
 
+### Prepare a blind Personal Match review
+
+Freeze the exact public title IDs and edition names in an **unjudged** v1
+evaluation suite. Use synthetic profiles or profiles explicitly approved for
+this purpose; do not put real account data in a fixture. Give the reviewer a
+separate, fixed synthetic taste brief keyed by case ID, not the ranking inputs
+or output. Record that brief and choose a new case ID if the taste question
+changes.
+
+```sh
+go run ./cmd/evaluate-personal-match -review-packet \
+  < cmd/evaluate-personal-match/testdata/review-unjudged.json > packet.json
+go run ./cmd/evaluate-personal-match -k 1 \
+  -review-judgments cmd/evaluate-personal-match/testdata/review-labels.json \
+  < cmd/evaluate-personal-match/testdata/review-unjudged.json
+```
+
+The packet contains only case IDs, exact eligible work IDs and public titles,
+plus a cohort digest. It excludes already-rated and explicitly excluded
+works, and omits training data, features, scores and ranks. Deterministic
+hash ordering is independent of every ranking, including alphabetical
+order. Works filtered out by the retrieval cap still enter the packet.
+Reviewers return the matching digest and one case row per packet case:
+`relevant` and `irrelevant` hold judged work IDs; leave uncertain works out
+of both. A case needs a positive judgment to score. Duplicate, off-cohort or
+conflicting labels fail the evaluation instead of silently shifting the
+denominator.
+
+Reports from this mode show the digest and per-case whole-cohort judgment
+coverage, separate from the existing unjudged counts at the ranking cutoff.
+The digest binds case and public work identities, not the taste brief,
+features, evaluation cutoffs or evidence provenance. Keep the brief fixed
+and separately record any configuration changes when reusing judgments.
+This synthetic example scores one retrieved positive out of two reviewed
+positives, not 100% recall, and leaves one of four works unjudged. It does
+not measure model quality, viewer satisfaction or representative ranking.
+
 ### Publisher-premise quality probe
 
 ```sh

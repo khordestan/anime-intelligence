@@ -54,10 +54,19 @@ type CaseEvaluation struct {
 }
 
 type CaseJudgmentCoverage struct {
-	PersonalMatchUnjudged int      `json:"personalMatchUnjudged"`
-	WithFeedbackUnjudged  *int     `json:"withFeedbackUnjudged,omitempty"`
-	TitleBaselineUnjudged int      `json:"titleBaselineUnjudged"`
-	ReviewCandidateIDs    []string `json:"reviewCandidateIds,omitempty"`
+	ReviewCohort          *ReviewCohortCoverage `json:"reviewCohort,omitempty"`
+	PersonalMatchUnjudged int                   `json:"personalMatchUnjudged"`
+	WithFeedbackUnjudged  *int                  `json:"withFeedbackUnjudged,omitempty"`
+	TitleBaselineUnjudged int                   `json:"titleBaselineUnjudged"`
+	ReviewCandidateIDs    []string              `json:"reviewCandidateIds,omitempty"`
+}
+
+// ReviewCohortCoverage counts only public works exposed in the blind packet.
+type ReviewCohortCoverage struct {
+	Eligible   int `json:"eligible"`
+	Relevant   int `json:"relevant"`
+	Irrelevant int `json:"irrelevant"`
+	Unjudged   int `json:"unjudged"`
 }
 
 type FeedbackRanking struct {
@@ -104,6 +113,7 @@ func (comparison FeedbackComparison) mean() FeedbackComparison {
 }
 
 type EvaluationReport struct {
+	ReviewPacketSHA256  string                        `json:"reviewPacketSha256,omitempty"`
 	CandidateLimit      int                           `json:"candidateLimit,omitempty"`
 	MeanRetrievalRecall *float64                      `json:"meanRetrievalRecall,omitempty"`
 	AlgorithmVersion    string                        `json:"algorithmVersion"`
@@ -122,12 +132,9 @@ func EvaluatePersonalMatch(suite EvaluationSuite, k int) (EvaluationReport, erro
 	if suite.Version != 1 || len(suite.Cases) == 0 || len(suite.Cases) > 100 || k < 1 || k > 100 {
 		return EvaluationReport{}, errors.New("expected a v1 evaluation suite with 1–100 cases and k between 1 and 100")
 	}
-	if suite.CandidateLimit < 0 || suite.CandidateLimit > 500 {
-		return EvaluationReport{}, errors.New("candidateLimit must be between 0 and 500")
-	}
-	maxCandidates := 500
-	if suite.CandidateLimit > 0 {
-		maxCandidates = 2000
+	maxCandidates, err := personalMatchFixtureLimit(suite.CandidateLimit)
+	if err != nil {
+		return EvaluationReport{}, err
 	}
 	report := EvaluationReport{AlgorithmVersion: PersonalMatchAlgorithmVersion, K: k, CandidateLimit: suite.CandidateLimit}
 	var retrievalRecall float64
@@ -190,16 +197,34 @@ func feedbackDirection(feedback []EvaluationTitleFeedback) string {
 	return "negativeOnly"
 }
 
-func evaluateCase(item EvaluationCase, k, candidateLimit int) (CaseEvaluation, error) {
+func personalMatchFixtureLimit(candidateLimit int) (int, error) {
+	if candidateLimit < 0 || candidateLimit > 500 {
+		return 0, errors.New("candidateLimit must be between 0 and 500")
+	}
+	if candidateLimit > 0 {
+		return 2000, nil
+	}
+	return 500, nil
+}
+
+func evaluationExclusions(item EvaluationCase) (map[string]struct{}, error) {
 	excluded := make(map[string]struct{}, len(item.Excluded)+len(item.Rated))
 	for _, id := range item.Excluded {
 		excluded[id] = struct{}{}
 	}
 	for _, rated := range item.Rated {
 		if rated.Score < 1 || rated.Score > 5 || strings.TrimSpace(rated.AnimeID) == "" {
-			return CaseEvaluation{}, errors.New("invalid rated title")
+			return nil, errors.New("invalid rated title")
 		}
 		excluded[rated.AnimeID] = struct{}{}
+	}
+	return excluded, nil
+}
+
+func evaluateCase(item EvaluationCase, k, candidateLimit int) (CaseEvaluation, error) {
+	excluded, err := evaluationExclusions(item)
+	if err != nil {
+		return CaseEvaluation{}, err
 	}
 	seen := make(map[string]struct{}, len(item.Candidates))
 	eligible := make([]Candidate, 0, len(item.Candidates))

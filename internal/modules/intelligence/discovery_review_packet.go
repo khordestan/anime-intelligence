@@ -36,10 +36,16 @@ func PrepareDiscoveryReview(suite DiscoveryEvaluationSuite) (DiscoveryReviewPack
 	if suite.Version != 1 || suite.CatalogJudgmentScope != "catalog" || len(suite.Cases) < 1 || len(suite.Cases) > 100 {
 		return DiscoveryReviewPacket{}, errors.New("review-packet expects a v1 catalog-scope suite with 1–100 unjudged cases")
 	}
-	packet := DiscoveryReviewPacket{Version: 1, Cases: make([]DiscoveryReviewCase, 0, len(suite.Cases))}
-	seenCases := make(map[string]bool, len(suite.Cases))
+	return prepareReviewPacket(suite.Cases, "discovery-review-v1", false)
+}
+
+// Digest separation also prevents scoring Personal Match with a Discovery
+// receipt even for a packet whose public rows happen to have identical order.
+func prepareReviewPacket(cases []DiscoveryEvaluationCase, domain string, bindDomain bool) (DiscoveryReviewPacket, error) {
+	packet := DiscoveryReviewPacket{Version: 1, Cases: make([]DiscoveryReviewCase, 0, len(cases))}
+	seenCases := make(map[string]bool, len(cases))
 	titles := make(map[string]string)
-	for i, item := range suite.Cases {
+	for i, item := range cases {
 		if !validReviewKey(item.ID) || seenCases[item.ID] || len(item.Relevant)+len(item.Irrelevant) != 0 ||
 			len(item.Candidates) < 1 || len(item.Candidates) > 2000 {
 			return DiscoveryReviewPacket{}, fmt.Errorf("case %d: expected distinct unjudged case with 1–2000 candidates", i+1)
@@ -65,7 +71,7 @@ func PrepareDiscoveryReview(suite DiscoveryEvaluationSuite) (DiscoveryReviewPack
 			}
 			titles[candidate.ID] = title
 			current.Candidates = append(current.Candidates, DiscoveryReviewWork{ID: candidate.ID, Title: title})
-			digests[candidate.ID] = sha256.Sum256([]byte("discovery-review-v1\x00" + item.ID + "\x00" + candidate.ID))
+			digests[candidate.ID] = sha256.Sum256([]byte(domain + "\x00" + item.ID + "\x00" + candidate.ID))
 		}
 		if len(current.Candidates) == 0 {
 			return DiscoveryReviewPacket{}, fmt.Errorf("case %d: no non-excluded work to review", i+1)
@@ -85,6 +91,9 @@ func PrepareDiscoveryReview(suite DiscoveryEvaluationSuite) (DiscoveryReviewPack
 	data, err := json.Marshal(packet)
 	if err != nil {
 		return DiscoveryReviewPacket{}, err
+	}
+	if bindDomain {
+		data = append([]byte(domain+"\x00"), data...)
 	}
 	digest := sha256.Sum256(data)
 	packet.PacketSHA256 = hex.EncodeToString(digest[:])
