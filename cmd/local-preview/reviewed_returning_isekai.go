@@ -19,7 +19,7 @@ const shieldPlanSource = "https://shieldhero-anime.jp/news/"
 const mushokuFirstDaySource = "https://mushokutensei.jp/5th-anniversary/"
 const mushokuPartTwoSource = "https://mushokutensei.jp/news/260929_2/"
 
-var errReturningIsekai = errors.New("could not load the reviewed returning fantasy editions")
+var errReturningIsekai = errors.New("could not add the reviewed Shield Hero and Mushoku Tensei editions: the exact Shield Hero Season 3 anchor is missing or the catalog conflicts; no editions were added")
 
 func reviewedReturningIsekaiBatches(now time.Time) []reviewedPreviewBatch {
 	prequel := func(key string) []feed.Relation { return []feed.Relation{{ExternalID: key, Type: "PREQUEL"}} }
@@ -81,6 +81,10 @@ func reviewedShieldReturnAnchors(ctx context.Context, tx pgx.Tx) ([]reviewedBatc
 }
 
 func seedReturningIsekai(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	_, err := applyReviewedPreviewBatches(ctx, admin, now, reviewedReturningIsekaiBatches(now), errReturningIsekai)
+	_, err := addReturningIsekaiCatalog(ctx, admin, now)
 	return err
+}
+
+func addReturningIsekaiCatalog(ctx context.Context, admin *pgx.Conn, now time.Time) (int, error) {
+	return applyReviewedPreviewBatches(ctx, admin, now, reviewedReturningIsekaiBatches(now), errReturningIsekai)
 }

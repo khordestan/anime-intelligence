@@ -10,6 +10,8 @@ reviewed style. The [returning fantasy TV pack](docs/evidence/preview-returning-
 adds Shield Hero Seasons 4 and 5 and Mushoku Tensei's first two seasons and
 third-season parts. It keeps two year-only plans separate from exact
 historical days and counts only season-local numbered regular episodes.
+A compatible retained rehearsal can opt into all six editions without
+starting a new catalog or resetting either synthetic account's progress.
 [Coverage and verification](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
 covers the local sample, not the production catalog.
 
