@@ -15,6 +15,7 @@ async function mockMatches(page: Page, hold = false, destinationReaction: "empty
   let release = () => {};
   let blocked = false;
   let failLimit = false;
+  const failedReads = new Map<string, number>();
   await page.route("http://localhost:8080/api/v1**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -34,6 +35,9 @@ async function mockMatches(page: Page, hold = false, destinationReaction: "empty
       return respond({ token, user: { id, email: request.postDataJSON().email, displayName: "", emailVerified: true }, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
     }
     if (!preferences.has(token)) return respond({ error: "unauthorized" }, 401);
+    if (request.method() === "GET" && failedReads.has(path)) {
+      return respond({ error: "synthetic_failed_request" }, failedReads.get(path));
+    }
     if (path === "/auth/logout") return route.fulfill({ status: 204, headers });
     if (path === "/preferences") return respond({ items: [{ key: "synthetic.mystery", name: "Synthetic mystery", category: "Synthetic story", weight: preferences.get(token) }] });
     if (path === "/preferences/synthetic.mystery") {
@@ -123,7 +127,7 @@ async function mockMatches(page: Page, hold = false, destinationReaction: "empty
     }
     return respond({}, 404);
   });
-  return { calls, failNextLimit: () => { failLimit = true; }, blocked: () => blocked, release: () => release() };
+  return { calls, failRead: (path: string, status = 503) => failedReads.set(path, status), recoverRead: (path: string) => failedReads.delete(path), failNextLimit: () => { failLimit = true; }, blocked: () => blocked, release: () => release() };
 }
 async function login(page: Page, email: string) {
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -384,4 +388,59 @@ test("owners can correct which title is hidden after reviewing the destination",
   await expect(hidden.getByRole("button", { name: "Restore match Synthetic corrected title" })).toBeVisible();
   await expect(hidden.getByRole("button", { name: "Restore match Synthetic account match" })).toHaveCount(0);
   expect(moves().map(call => call.body)).toEqual([{ targetAnimeId: "synthetic-corrected" }]);
+});
+
+test("available matches survive a failed Discovery read and a saved preference stays saved", async ({ page }) => {
+  const api = await mockMatches(page);
+  await page.goto("/");
+  await login(page, "partial-match@example.test");
+  const panel = page.getByRole("region", { name: "Personal Match", exact: true });
+  await panel.getByRole("button", { name: "Personal Match settings" }).click();
+  await panel.getByRole("button", { name: "Explore titles" }).click();
+  const discovery = panel.getByRole("region", { name: "Discovery titles" });
+  await expect(discovery.getByText("Synthetic account match")).toBeVisible();
+
+  api.failRead("/recommendations/discovery");
+  await panel.getByLabel("Preference Synthetic mystery", { exact: true }).fill("1");
+  await panel.getByRole("button", { name: "Save preference Synthetic mystery" }).click();
+  await expect(panel.getByText("Preference saved. Some sections could not refresh.")).toBeVisible();
+  await expect(panel.getByText("Discovery couldn’t refresh. Showing the last loaded results.")).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Personal match results" }).getByText("Synthetic account match")).toBeVisible();
+  await expect(discovery.getByText("Synthetic account match")).toBeVisible();
+  expect(api.calls.filter(call => call.path === "/preferences/synthetic.mystery")).toHaveLength(1);
+
+  api.recoverRead("/recommendations/discovery");
+  await panel.getByRole("button", { name: "Refresh Personal Match" }).click();
+  await expect(panel.getByText(/Discovery couldn’t refresh/)).toHaveCount(0);
+  await expect(discovery.getByText("Synthetic account match")).toBeVisible();
+});
+
+test("first match outage does not look like empty evidence and Discovery can still open", async ({ page }) => {
+  const api = await mockMatches(page);
+  api.failRead("/recommendations");
+  await page.goto("/");
+  await login(page, "unavailable-match@example.test");
+  const panel = page.getByRole("region", { name: "Personal Match", exact: true });
+  await panel.getByRole("button", { name: "Personal Match settings" }).click();
+  await expect(panel.getByText("Personal matches are unavailable. Try refreshing.")).toBeVisible();
+  await expect(panel.getByLabel("Preference Synthetic mystery", { exact: true })).toBeVisible();
+  await expect(panel.getByText(/No supported matches yet/)).toHaveCount(0);
+  await panel.getByRole("button", { name: "Explore titles" }).click();
+  await expect(panel.getByRole("region", { name: "Discovery titles" }).getByText("Synthetic account match")).toBeVisible();
+  api.recoverRead("/recommendations");
+  await panel.getByRole("button", { name: "Refresh Personal Match" }).click();
+  await expect(panel.getByText(/No supported matches yet/)).toBeVisible();
+  await expect(panel.getByText(/Personal matches are unavailable/)).toHaveCount(0);
+});
+
+test("Personal Match honors session expiry even when a sibling read also fails", async ({ page }) => {
+  const api = await mockMatches(page);
+  api.failRead("/preferences");
+  api.failRead("/recommendations", 401);
+  await page.goto("/");
+  await login(page, "expired-match@example.test");
+  await page.getByRole("button", { name: "Personal Match settings" }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Personal Match", exact: true })).toHaveCount(0);
+  await expect(page.getByText("expired-match@example.test", { exact: true })).toHaveCount(0);
 });
