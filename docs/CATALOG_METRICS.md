@@ -307,3 +307,9 @@ fictional)**, **108/115** known real episode-format totals, **55/135** real
 editions with a genre, and **24/135** with a reviewed style. Historical
 coverage stays at 89 calendar days across 18 works; there are five recorded
 premiere plans and zero timed confirmations or scheduled delivery work.
+
+The two original fantasy TV editions also have [source-backed style
+observations](evidence/preview-fantasy-franchises/README.md#reviewed-first-season-styles),
+raising fresh-preview style coverage from **24/135 to 26/135**. The HTTP
+sweep counts the exact editions once each. It does not measure representative
+recommendation quality; the release and count totals above are unchanged.
