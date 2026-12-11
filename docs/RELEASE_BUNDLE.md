@@ -63,6 +63,28 @@ go test -race -count=1 -v ./internal/platform/postgres \
 This checks API replica recovery against a single disposable PostgreSQL cluster,
 not database failover, real traffic or delivery.
 
+### Rehearse a database restart with the stock API still running
+
+```sh
+LOCAL_PREVIEW_INTEGRATION=1 go test -count=1 -v   -run '^TestStockPrivateBetaDatabaseRestart$' ./cmd/local-preview
+```
+
+This drill builds the stock API and starts its own disposable PostgreSQL 17
+cluster with two synthetic owners. It stops that database without restarting
+the API. Health stays live, readiness reports PostgreSQL unavailable, and
+private reads and writes fail without returning account data or falsely
+rejecting the bearers. The same API process reconnects to the same restarted
+database. Still-valid sessions recover their own distinct lists and follows;
+the revoked session stays unusable. A new owner-scoped progress write succeeds
+only after recovery. The eligible owner's previously read fictional notice
+keeps its ID and read state with no duplicate, cross-account notice or
+outgoing work. CI runs this alongside the stock private-beta browser rehearsal.
+
+This is a graceful local database restart, not failover, crash durability,
+a capacity claim, or a recovery-time objective. The command creates its own
+numeric loopback connections; it does not use a supplied database or send mail
+or push notifications.
+
 ## Rehearse the stock private-beta path
 
 From the repository root with Go and PostgreSQL 17 tools on PATH, run:
