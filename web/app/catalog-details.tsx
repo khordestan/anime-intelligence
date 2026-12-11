@@ -95,6 +95,9 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
             </p>
           )}
           {details.premierePlan && <PremierePlanEvidence plan={details.premierePlan} />}
+          {details.anime.status === "ANNOUNCED" && !details.premierePlan && (
+            <p className="text-xs text-slate-400">Announced · Premiere date unknown</p>
+          )}
           <p className="text-xs">Genres: {details.genres.join(", ") || "Not available"}</p>
           <p className="text-xs">Demographics: {details.demographics?.join(", ") || "Not available"}</p>
           <p className="text-xs">Studios: {details.studios.join(", ") || "Not available"}</p>

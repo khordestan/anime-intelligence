@@ -135,7 +135,7 @@ starts a preview, builds the dashboard or reads the database directly.
 ```sh
 go run ./cmd/local-preview -audit-catalog -api-port=8080
 # Optional: require the separately verified count for this exact seed.
-go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=149
+go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=155
 ```
 
 The command walks anonymous keyset pages through the same public routes as
@@ -367,3 +367,13 @@ Known episode-format totals are **117/127**, genres **68/147** (**59/121 TV**),
 and reviewed styles **26/147**. The six records add five exact regular totals
 and one undated announcement, not a calendar observation. The 91 historical
 days, seven plans and zero timed confirmations/predictions are unchanged.
+
+
+The [theatrical and extra editions](evidence/preview-theatrical-continuations/README.md)
+bring fresh-preview coverage to **155 editions (153 real and 2 fictional)**.
+Known episode-format totals are **119/129**, genres **68/153** (**59/121 TV**),
+and reviewed styles **26/153**. There are **93 historical calendar days
+across 22 editions** and eight title-level plans (four year-only, three
+month-only, one exact day). The plan for the Kaiju No. 8 film is not a
+season or a confirmed release; the Solo Leveling film remains undated.
+The six new exact editions add no timed predictions or confirmations.

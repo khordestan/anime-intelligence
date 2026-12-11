@@ -65,6 +65,8 @@ func TestFreshPreviewPremierePlansAreNotEpisodeEvidence(t *testing.T) {
 		{numberedSeasonsProvider, "mashle-s3", "2027-01", mashleSeasonNews, "When will the third season of Mashle premiere?"},
 		{dandadanPreviewProvider, "season-3", "2027", dandadanPremiereSource, "فصل سوم داندادان کی پخش می‌شه؟"},
 		{eminencePreviewProvider, "lost-echoes", "2027-05", lostEchoesPremiereSource, "When will The Eminence in Shadow: Lost Echoes premiere?"},
+		{kaijuTheatricalProvider, "final-chapter", "2027", kaijuFilmPlanSource, "When will Kaiju No. 8 Final Chapter premiere?"},
+		{soloTheatricalProvider, "beyond-the-system", "", "", "When will Solo Leveling: Beyond the System premiere?"},
 	} {
 		id := previewTitleID(c.provider, c.key).String()
 		var d struct {
