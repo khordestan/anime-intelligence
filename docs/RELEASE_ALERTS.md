@@ -37,6 +37,17 @@ PUT follows now accepts scope=ANIME (default, this title/season) or FRANCHISE (a
 
 After a provider's initial baseline, a newly observed ANNOUNCED title (or UNKNOWN-to-ANNOUNCED transition) creates one durable canonical SEASON_ANNOUNCED event. First provider baselines do not generate announcement floods. Franchise followers receive eligible linked announcements and confirmed matching-track episode releases, including transitive sequels. Single-season followers do not expand scope. Other relation types do not establish franchise membership.
 
+A newly announced theatrical continuation linked by PREQUEL/SEQUEL appears
+as **New movie announced**, not a new season or a confirmed release. The
+event records the movie format at import. Later catalog edits cannot
+reclassify that notice, and older untyped events retain their wording.
+The event keeps the existing key and announcement filter, follow window
+and scope. A recap linked only by SUMMARY does not notify franchise
+followers. No release is implied by a premiere plan or a film announcement.
+The narrow reviewed season-announcement merge still accepts only its
+existing untyped season events; moving typed movie announcements is not
+part of that workflow.
+
 Polling deduplicates events reachable through multiple follows/paths. Per-account advisory locks serialize subscription changes/materialization after account/session locks. A two-second database statement timeout bounds polling query work. An account may follow up to 1000 titles; existing track/scope preferences can still change at that limit. Notification times reflect event occurrence.
 
 Graph corrections can change membership; historical notices remain. Announcement text reflects source claims, not guaranteed production or release dates. Explicit franchise curation, cancellations and production-scale performance evaluation remain pending. A synthetic PostgreSQL fixture exercises 80 overlapping follows through a 128-title chain. Calendar traversal coalesces equivalent title/track paths, and alert matching uses the earliest qualifying follow and consent boundaries per reachable title, track and scope.

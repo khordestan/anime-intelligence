@@ -264,14 +264,16 @@ func (r *Repository) readNotificationPage(ctx context.Context, cursor string, un
  // the schema ensures that consent cannot precede its own follow.
  err=tx.QueryRow(ctx,releaseTargetsSQL+`, eligible AS MATERIALIZED (
 SELECT DISTINCT e.id AS event_id,
-CASE WHEN e.event_type='SEASON_ANNOUNCED' THEN 'New season announced'
+CASE WHEN e.event_type='SEASON_ANNOUNCED' AND e.payload->>'mediaType'='MOVIE' THEN 'New movie announced'
+     WHEN e.event_type='SEASON_ANNOUNCED' THEN 'New season announced'
      WHEN e.event_type='TITLE_CANCELLED' THEN 'Title cancelled'
      WHEN e.event_type='TITLE_CANCELLATION_CORRECTED' THEN 'Cancellation corrected'
      WHEN e.event_type='EPISODE_DELAY_REPORTED' THEN 'Release delayed'
      WHEN kind.movie_release THEN 'Movie released'
      WHEN e.event_type='SCHEDULE_CHANGED' AND e.payload->>'direction'='LATER' THEN 'Schedule moved later'
      WHEN e.event_type='SCHEDULE_CHANGED' THEN 'Schedule moved earlier' ELSE 'New episode released' END AS notice_title,
-CASE WHEN e.event_type='SEASON_ANNOUNCED' THEN a.canonical_title || ' · A new linked season has been announced.'
+CASE WHEN e.event_type='SEASON_ANNOUNCED' AND e.payload->>'mediaType'='MOVIE' THEN a.canonical_title || ' · A new linked movie has been announced.'
+     WHEN e.event_type='SEASON_ANNOUNCED' THEN a.canonical_title || ' · A new linked season has been announced.'
      WHEN e.event_type='TITLE_CANCELLED' THEN a.canonical_title || ' · The catalog source reported a cancellation.'
      WHEN e.event_type='TITLE_CANCELLATION_CORRECTED' THEN a.canonical_title || ' · The catalog source updated the title status to ' || LOWER(e.payload->>'status') || '.'
      WHEN e.event_type='EPISODE_DELAY_REPORTED' THEN a.canonical_title || ' · The source reported a delay for episode ' ||

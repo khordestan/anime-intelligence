@@ -141,8 +141,13 @@ ON CONFLICT(anime_id) DO UPDATE SET observed_at=excluded.observed_at,payload=exc
 		if _,err=tx.Exec(ctx,`UPDATE anime SET canonical_title=$2,native_title=NULLIF($3,''),synopsis=NULLIF($4,''),media_type=$5,status=$6,release_year=NULLIF($7,0),season_name=NULLIF($8,''),episode_count=$9,updated_at=now() WHERE id=$1`,
 			id,effective.Title,effective.NativeTitle,effective.Synopsis,effective.MediaType,effective.Status,effective.ReleaseYear,effective.Season,effective.EpisodeCount);err!=nil {return out,err}
 		if !previous.IsZero() && title.Status=="ANNOUNCED" && (!known || priorStatus=="UNKNOWN") {
+			// Keep the event key and the existing season payload: deduplication
+			// and the reviewed season-retention path still use that contract.
+			// Classify a theatrical continuation now, not at notification read.
 			tag,err:=tx.Exec(ctx,`INSERT INTO domain_events(event_key,event_type,aggregate_type,aggregate_id,payload,occurred_at)
-VALUES($1,'SEASON_ANNOUNCED','ANIME',$2,'{}'::jsonb,$3) ON CONFLICT(event_key) DO NOTHING`,"season-announced:"+id,id,s.ObservedAt)
+VALUES($1,'SEASON_ANNOUNCED','ANIME',$2,
+ CASE WHEN $4::text='MOVIE' THEN '{"mediaType":"MOVIE"}'::jsonb ELSE '{}'::jsonb END,$3)
+ON CONFLICT(event_key) DO NOTHING`,"season-announced:"+id,id,s.ObservedAt,effective.MediaType)
 			if err!=nil {return out,err}
 			out.SeasonAnnouncements+=int(tag.RowsAffected())
 		}

@@ -860,7 +860,7 @@ paths:
         "404": { description: No owned subscription for this anime }
     put:
       summary: Follow a season or its linked franchise and choose a release track
-      description: Retains the original subscription time on updates and replaces the previous scope for this title. FRANCHISE follows traverse prequel/sequel links and include new-season announcements. Does not replay events before a new subscription.
+      description: Retains the original subscription time on updates and replaces the previous scope for this title. FRANCHISE follows traverse prequel/sequel links and include season and theatrical continuation announcements. Does not replay events before a new subscription.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -993,7 +993,7 @@ paths:
     get:
       summary: Poll owned in-app release notifications
       description: >-
-        Returns confirmed episode and movie releases, eligible linked-season announcements, and approved
+        Returns confirmed episode and movie releases, eligible linked season and movie announcements, and approved
         schedule moves, delay reports, cancellations and cancellation corrections for followers who opted into schedule notices.
         Without a cursor, materializes up to 100 eligible notices and returns the latest owner page.
         A cursor reads already-materialized history. Every page rechecks the verified owner.
