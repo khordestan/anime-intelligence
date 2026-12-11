@@ -2,8 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 
 const anime = "10000000-0000-4000-8000-000000000001";
 const correctedAnime = "10000000-0000-4000-8000-000000000002";
+const film = "10000000-0000-4000-8000-000000000003";
 const followCreatedAt = "2026-01-02T00:00:00Z";
-async function mockReleases(page: Page, holdFirst = false, history = false, backlog = false, pagedFollows = false, typedNotices = false, destination: "unused" | "matching" | "differing" = "unused") {
+async function mockReleases(page: Page, holdFirst = false, history = false, backlog = false, pagedFollows = false, typedNotices = false, destination: "unused" | "matching" | "differing" = "unused", catalogFilm = false) {
   let issued = 0;
   let release = () => {};
   let blocked = false;
@@ -11,6 +12,7 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
   let latestChecks = 0;
   let followPageFailed = false;
   let rejectCorrection = true;
+  let rejectFilmLookup = catalogFilm;
   const calls: { path: string; query: string; method: string; token: string; body: unknown }[] = [];
   const follows = new Map<string, { animeId: string; title: string; track: string; scope?: string; scheduleNotices?: boolean; createdAt?: string }[]>();
   const emailConsent = new Map<string, string | null>();
@@ -45,6 +47,14 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
         id: "notice-schedule", title: "Release delayed", body: "Synthetic reviewed delay", createdAt: new Date().toISOString(),
       });
       return respond({ token, user: { id, email: request.postDataJSON().email, displayName: "", emailVerified: true }, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+    }
+    if (catalogFilm && ["/anime/" + anime + "/details", "/anime/" + film + "/details"].includes(path)) {
+      const movie = path.includes(film);
+      return respond({
+        anime: { id: movie ? film : anime, title: movie ? "Synthetic Movie Sequel" : "Synthetic Release Sky", mediaType: movie ? "MOVIE" : "TV" },
+        genres: [], studios: [], synonyms: [], tags: [], externalIds: [], episodes: [],
+        relations: movie ? [] : [{ animeId: film, title: "Synthetic Movie Sequel", type: "SEQUEL", mediaType: "MOVIE", status: "ANNOUNCED" }],
+      });
     }
     if (!follows.has(token)) return respond({ error: "unauthorized" }, 401);
     if (path === "/auth/logout") return route.fulfill({ status: 204, headers });
@@ -91,6 +101,20 @@ async function mockReleases(page: Page, holdFirst = false, history = false, back
     if (path === "/follows/" + correctedAnime && request.method() === "GET") {
       const destination = follows.get(token)?.find(item => item.animeId === correctedAnime);
       return destination ? respond(destination) : respond({ error: "follow_not_found" }, 404);
+    }
+    if (catalogFilm && path === "/follows/" + film) {
+      if (request.method() === "GET") {
+        if (rejectFilmLookup) {
+          rejectFilmLookup = false;
+          return respond({ error: "unavailable" }, 503);
+        }
+        const follow = follows.get(token)?.find(item => item.animeId === film);
+        return follow ? respond(follow) : respond({ error: "follow_not_found" }, 404);
+      }
+      const other = follows.get(token)?.filter(item => item.animeId !== film) ?? [];
+      if (request.method() === "PUT") other.push({ animeId: film, title: "Synthetic Movie Sequel", createdAt: followCreatedAt, ...request.postDataJSON() });
+      follows.set(token, other);
+      return route.fulfill({ status: 204, headers });
     }
     if (path === "/follows/" + anime) {
       if (request.method() === "GET") {
@@ -469,7 +493,7 @@ test("paged follows retain the current page on error and resolve off-page librar
   await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Release Sky", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Newest follows", exact: true }).click();
   await expect(panel.getByText("Newest synthetic follow")).toBeVisible();
-  await panel.getByLabel("Release settings for a library title").selectOption(anime);
+  await panel.getByLabel("Release settings for a title").selectOption(anime);
   await expect(panel.getByLabel("Release track Synthetic Release Sky", { exact: true })).toHaveValue("DUB");
   await expect(panel.getByLabel("Release scope Synthetic Release Sky", { exact: true })).toHaveValue("FRANCHISE");
   expect(api.calls.filter(call => call.path === "/notifications")).toHaveLength(1);
@@ -600,4 +624,62 @@ test("library title shortcut opens exact existing settings outside the first pag
   await expect(scope).toHaveValue("ANIME");
   await expect(panel.getByRole("button", { name: "Follow releases Synthetic Release Sky", exact: true })).toBeVisible();
   expect(api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET")).toEqual([]);
+});
+
+test("catalog sequel can be followed without adding it to the library", async ({ page }) => {
+  const api = await mockReleases(page, false, false, false, true, false, "unused", true);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Create an account", exact: true })).toBeVisible();
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  const library = page.getByRole("region", { name: "My Library", exact: true });
+  const filmDetails = catalog.getByRole("region", { name: "Catalog details Synthetic Movie Sequel", exact: true });
+  const shortcut = filmDetails.getByRole("button", { name: "Open catalog release settings for Synthetic Movie Sequel", exact: true });
+  const openFilm = async () => {
+    await catalog.getByPlaceholder("Search starter catalog…").fill("Synthetic Release Sky");
+    const root = catalog.getByRole("button", { name: "View catalog details Synthetic Release Sky", exact: true });
+    await expect(root).toBeVisible();
+    await root.click();
+    await catalog.getByRole("button", { name: /^View sequel: Synthetic Movie Sequel/ }).click();
+    await expect(filmDetails.getByRole("heading", { name: "Synthetic Movie Sequel" })).toBeVisible();
+  };
+  await openFilm();
+  await expect(shortcut).toHaveCount(0);
+  expect(api.calls.filter(call => call.path.startsWith("/follows"))).toEqual([]);
+
+  await login(page, "catalog-follow-one@example.test");
+  await openFilm();
+  const followFilm = panel.getByRole("button", { name: "Follow releases Synthetic Movie Sequel", exact: true });
+  await expect(shortcut).toBeVisible();
+  await shortcut.click();
+  await expect(panel.getByText("Could not load release subscriptions. Try again.", { exact: true })).toBeVisible();
+  await expect(followFilm).toHaveCount(0);
+  await shortcut.click();
+  const track = panel.getByLabel("Release track Synthetic Movie Sequel", { exact: true });
+  const row = panel.getByRole("listitem").filter({ has: page.getByLabel("Release track Synthetic Movie Sequel", { exact: true }) });
+  await expect(row).toBeFocused();
+  await expect(followFilm).toBeVisible();
+  expect(api.calls.filter(call => call.path === "/follows/" + film).map(call => call.method)).toEqual(["GET", "GET"]);
+  expect(api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET")).toEqual([]);
+
+  await panel.getByLabel("Release scope Synthetic Movie Sequel", { exact: true }).selectOption({ label: "Only this title" });
+  await track.selectOption("DUB");
+  await followFilm.click();
+  await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Movie Sequel", exact: true })).toBeVisible();
+  const writes = api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET");
+  expect(writes.map(({path, method, body}) => ({path, method, body}))).toEqual([
+    { path: "/follows/" + film, method: "PUT", body: { track: "DUB", scope: "ANIME", scheduleNotices: false } },
+  ]);
+  expect(api.calls.filter(call => call.path.startsWith("/tracker") && call.method !== "GET")).toEqual([]);
+  await expect(library.getByRole("heading", { name: "Synthetic Movie Sequel", exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await login(page, "catalog-follow-two@example.test");
+  await openFilm();
+  await shortcut.click();
+  await expect(followFilm).toBeVisible();
+  await expect(track).toHaveValue("SUB");
+  await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Movie Sequel", exact: true })).toHaveCount(0);
+  expect(api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET")).toHaveLength(1);
 });
