@@ -94,6 +94,8 @@ export default function Home() {
     [filter, setFilter] = useState("ALL"),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
+  const [libraryUnavailable, setLibraryUnavailable] = useState(false);
   const trackedEntries = new Map(library.map(entry => [entry.animeId, entry]));
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryRating, setLibraryRating] = useState("ALL");
@@ -151,6 +153,8 @@ export default function Home() {
       client.setSession(next);
       setSession(next);
       setLibrary([]);
+      setLibraryUnavailable(false);
+      setLoading(true);
       setNotice("");
       setPassword("");
       setEmail("");
@@ -265,19 +269,36 @@ export default function Home() {
     if (mode === null) return;
     const revision = ++refreshRevision.current;
     setLoading(true);
+    // Invalidate immediately on a 401, without waiting for a slow or
+    // already failed sibling. changeSession fences both pending responses.
+    const honorRevocation = (reason: unknown): never => {
+      if (session && revision === refreshRevision.current &&
+          reason instanceof ApiError && reason.status === 401)
+        handleError(reason);
+      throw reason;
+    };
+    const [c, l] = await Promise.allSettled([
+      client.request<{ items: Anime[] }>("/anime").catch(honorRevocation),
+      mode === "local" || session?.user.emailVerified
+        ? client.request<{ items: Entry[] }>("/tracker").catch(honorRevocation)
+        : Promise.resolve({ items: [] as Entry[] }),
+    ]);
+    if (revision !== refreshRevision.current) return;
     try {
-      const [c, l] = await Promise.all([
-        client.request<{ items: Anime[] }>("/anime"),
-        mode === "local" || session?.user.emailVerified
-          ? client.request<{ items: Entry[] }>("/tracker")
-          : Promise.resolve({ items: [] as Entry[] }),
-      ]);
-      if (revision !== refreshRevision.current) return;
-      setCatalog(c.items ?? []);
-      setLibrary(l.items ?? []);
-      setError("");
-    } catch (e) {
-      if (revision === refreshRevision.current) handleError(e);
+      setCatalogUnavailable(c.status === "rejected");
+      setCatalog(c.status === "fulfilled" ? c.value.items ?? [] : []);
+
+      setLibraryUnavailable(l.status === "rejected");
+      setLibrary(l.status === "fulfilled" ? l.value.items ?? [] : []);
+      if (l.status === "rejected") {
+        setRemoval(null);
+        setBulkEntries(null);
+        setReviewBulkRemoval(false);
+        setBulkStatus("");
+        setBulkRating("");
+        if (l.reason instanceof ApiError && l.reason.code === "email_verification_required")
+          handleError(l.reason);
+      }
     } finally {
       if (revision === refreshRevision.current) setLoading(false);
     }
@@ -704,16 +725,19 @@ export default function Home() {
       {mode === "postgres" && session?.user.emailVerified && <ReleaseCalendar key={`calendar:${session.user.id}`} client={client} onError={handleError} assistedAnalysis={assistedAnalysisAvailable} />}
       {essentialsAvailable && <GlobalEssentials baseURL={API} />}
       {mode === "postgres" && session?.user.emailVerified && <PersonalMatches key={`matches:${session.user.id}`} client={client} onError={handleError} onLibraryChange={refresh} />}
-      <section className="mt-8 grid gap-4 sm:grid-cols-3">
+      {!libraryUnavailable && <section className="mt-8 grid gap-4 sm:grid-cols-3">
         <Stat label="In your library" value={library.length} />
         <Stat
           label="Currently watching"
           value={library.filter((e) => e.watchStatus === "WATCHING").length}
         />
         <Stat label="Episodes watched" value={episodes} />
-      </section>
+      </section>}
       <section aria-labelledby="catalog-heading" className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
         <h2 id="catalog-heading" className="font-semibold">Catalog</h2>
+        {catalogUnavailable && searchedCatalog === null && !catalogSearchBusy && !catalogSearchError && (
+          <p role="alert" className="mt-3 text-sm text-rose-200">Could not load catalog suggestions. Search or browse the catalog to try again.</p>
+        )}
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -743,7 +767,7 @@ export default function Home() {
                   <span className="rounded-lg bg-white/10 px-3 py-2 text-sm text-slate-200">In My Library</span>
                 ) : (
                   <button
-                    disabled={!canEdit || busy || loading}
+                    disabled={!canEdit || busy || loading || libraryUnavailable}
                     onClick={() => void add(a)}
                     className="rounded-lg bg-violet-400/20 px-3 py-2 text-sm text-violet-200 disabled:opacity-50"
                   >
@@ -793,7 +817,7 @@ export default function Home() {
             </button>
           )}
           <button
-            onClick={() => void refresh()}
+            onClick={() => { setError(""); void refresh(); }}
             className="text-sm text-slate-400 underline"
           >
             Refresh
@@ -871,8 +895,8 @@ export default function Home() {
           </label>
           <button onClick={() => {setFilter("ALL");setLibraryQuery("");setLibraryRating("ALL");setLibrarySort("DEFAULT");setLibraryProgress("ALL");}}
             className="text-sm text-violet-200 underline">Clear library filters</button>
-          {!loading && <p role="status" className="text-sm text-slate-400">Showing {filtered.length} of {library.length} library titles.</p>}
-          {!loading && filtered.length === 0 && <p className="text-sm text-slate-400">{library.length ? "No library titles match these filters." : "Your library is empty. Add anime from the catalog above."}</p>}
+          {!loading && !libraryUnavailable && <p role="status" className="text-sm text-slate-400">Showing {filtered.length} of {library.length} library titles.</p>}
+          {!loading && !libraryUnavailable && filtered.length === 0 && <p className="text-sm text-slate-400">{library.length ? "No library titles match these filters." : "Your library is empty. Add anime from the catalog above."}</p>}
         </div>}
         {mode === "postgres" && canEdit && library.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
@@ -962,6 +986,10 @@ export default function Home() {
         )}
         {loading ? (
           <p className="mt-6 text-slate-500">Loading…</p>
+        ) : libraryUnavailable ? (
+          <p role="alert" className="mt-4 rounded-xl border border-rose-400/30 p-3 text-sm text-rose-300">
+            Could not load your library. Use Refresh to try again.
+          </p>
         ) : (
           <div className="mt-5 grid gap-3 md:grid-cols-2">
             {filtered.map((e) => (
