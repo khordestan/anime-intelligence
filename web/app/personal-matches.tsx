@@ -35,28 +35,46 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
   const [hidden, setHidden] = useState<HiddenMatches | null>(null);
   const [matchLimit, setMatchLimit] = useState(defaultMatchLimit);
   const [matches, setMatches] = useState<Match[]>([]);
+  const [hasLoadedMatches, setHasLoadedMatches] = useState(false);
+  const [failedReads, setFailedReads] = useState({ preferences: false, matches: false, hidden: false, discovery: false });
   const [profile, setProfile] = useState<Signal[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const alive = useRef(true), revision = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; revision.current++; }; }, []);
+  function applyMatchResults(result: MatchResults) {
+    setMatches(result.items);
+    setProfile(result.profile ?? []);
+    setHasLoadedMatches(true);
+    setFailedReads(previous => ({ ...previous, matches: false }));
+  }
   async function read(current: number, includeHidden = hidden !== null, includeDiscovery = discovery !== null) {
-    const [p, m, h, d] = await Promise.all([
+    const [p, m, h, d] = await Promise.allSettled([
       client.request<{ items: Preference[] }>("/preferences"),
       client.request<MatchResults>(matchResultsPath(matchLimit)),
       includeHidden ? client.request<HiddenMatches>("/recommendations/dismissals") : Promise.resolve(null),
       includeDiscovery ? client.request<DiscoveryPage>(discoveryPath(discoveryFeature)) : Promise.resolve(null),
     ]);
     if (!alive.current || current !== revision.current) return;
-    setHidden(h);
-    setDiscovery(d);
-    setPreferences(p.items); setMatches(m.items); setProfile(m.profile ?? []);
+    const failures = [p, m, h, d].flatMap(result => result.status === "rejected" ? [result.reason] : []);
+    const accountError = failures.find(error => error instanceof ApiError &&
+      (error.status === 401 || error.code === "email_verification_required"));
+    if (accountError) throw accountError;
+    // Do not infer empty results from a failed request, or discard a
+    // successful section because another independent read failed.
+    setFailedReads({ preferences: p.status === "rejected", matches: m.status === "rejected",
+      hidden: h.status === "rejected", discovery: d.status === "rejected" });
+    if (p.status === "fulfilled") setPreferences(p.value.items);
+    if (m.status === "fulfilled") applyMatchResults(m.value);
+    if (h.status === "fulfilled") setHidden(h.value);
+    if (d.status === "fulfilled") setDiscovery(d.value);
+    if (failures.length) throw failures[0];
   }
   async function load(includeHidden = hidden !== null, includeDiscovery = discovery !== null) {
     const current = ++revision.current;
     setOpen(true); setBusy(true); setMessage("");
     try { await read(current, includeHidden, includeDiscovery); }
-    catch (error) { if (alive.current && current === revision.current) { setMessage("Could not load Personal Match. Try again."); onError(error); } }
+    catch (error) { if (alive.current && current === revision.current) { setMessage("Some Personal Match sections could not refresh."); onError(error); } }
     finally { if (alive.current && current === revision.current) setBusy(false); }
   }
   async function changeMatchLimit(limit: number) {
@@ -67,8 +85,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       const result = await client.request<MatchResults>(matchResultsPath(limit));
       if (!alive.current || current !== revision.current) return;
       setMatchLimit(limit);
-      setMatches(result.items);
-      setProfile(result.profile ?? []);
+      applyMatchResults(result);
     } catch (error) {
       if (alive.current && current === revision.current) {
         setMessage("Could not change the results limit. Try again.");
@@ -86,6 +103,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
     if (!reset && (!value.trim() || !Number.isFinite(weight) || weight < -1 || weight > 1)) { setMessage("Use a preference weight between -1 and 1."); return; }
     const current = ++revision.current;
     setBusy(true); setMessage("");
+    let saved = false;
     try {
       await client.request("/preferences/" + encodeURIComponent(preference.key), {
         method: reset ? "DELETE" : "PUT",
@@ -93,12 +111,17 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
         body: reset ? undefined : JSON.stringify({ weight }),
       });
       if (!alive.current || current !== revision.current) return;
+      saved = true;
+      setDrafts(existing => { const next = { ...existing }; delete next[preference.key]; return next; });
+      setPreferences(items => items.map(item => item.key === preference.key ? { ...item, weight: reset ? null : weight } : item));
       await read(current);
+      if (alive.current && current === revision.current) setMessage("Preference updated.");
+    } catch (error) {
       if (alive.current && current === revision.current) {
-        setDrafts(existing => { const next = { ...existing }; delete next[preference.key]; return next; });
-        setMessage("Preference updated.");
+        setMessage(saved ? "Preference saved. Some sections could not refresh." : "Could not save preference. Try again.");
+        onError(error);
       }
-    } catch (error) { if (alive.current && current === revision.current) { setMessage("Could not save preference. Try again."); onError(error); } }
+    }
     finally { if (alive.current && current === revision.current) setBusy(false); }
   }
   async function setDismissed(match: HiddenMatch, dismissed: boolean) {
@@ -245,8 +268,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
     try {
       const result = await client.request<MatchResults>(matchResultsPath(matchLimit));
       if (alive.current && current === revision.current) {
-        setMatches(result.items);
-        setProfile(result.profile ?? []);
+        applyMatchResults(result);
         setMessage("Discovery feedback updated.");
       }
     } catch (error) {
@@ -285,8 +307,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       ]);
       if (alive.current && current === revision.current) {
         setSavedFeedback(page);
-        setMatches(matches.items);
-        setProfile(matches.profile ?? []);
+        applyMatchResults(matches);
         setMessage(retainedReaction?.direction === item.direction ? "Duplicate Discovery feedback removed."
           : retainedReaction ? "Destination Discovery feedback kept." : "Discovery feedback moved.");
       }
@@ -336,6 +357,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
         setDiscoveryFeature(featureKey);
         setDiscoveryUnfamiliar(unfamiliar);
         setDiscovery(page);
+        setFailedReads(previous => ({ ...previous, discovery: false }));
       }
     } catch (error) {
       if (alive.current && current === revision.current) {
@@ -381,6 +403,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       <p className="mt-2 text-sm text-slate-400">Use -1 to avoid a feature, 0 for neutral and +1 to prefer it. Reset removes only your declared preference; your ratings can still contribute when evidence supports them.</p>
       <button disabled={busy} onClick={() => void load()} className="mt-3 text-xs underline disabled:opacity-50">Refresh Personal Match</button>
       <p role="status" className="mt-2 text-sm text-slate-400">{busy ? "Loading Personal Match…" : message}</p>
+      {failedReads.preferences && <p className="mt-2 text-sm text-slate-400">Feature preferences couldn’t refresh. Try refreshing.</p>}
       <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Feature preferences">
         {preferences.map(p => <li key={p.key} className="rounded-xl bg-white/5 p-3">
           <label className="text-sm">{p.name}
@@ -429,12 +452,14 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
         </select>
       </label>
       <button type="button" disabled={busy} aria-expanded={hidden !== null}
-        onClick={() => { if (hidden) setHidden(null); else void load(true); }}
+        onClick={() => { if (hidden) { setHidden(null); setFailedReads(previous => ({ ...previous, hidden: false })); } else void load(true); }}
         className="mt-2 mr-4 text-xs underline disabled:opacity-50">{hidden ? "Close hidden matches" : "Manage hidden matches"}</button>
       {lastDismissed && <button type="button" disabled={busy} onClick={() => void setDismissed(lastDismissed, false)} className="mt-2 text-xs underline disabled:opacity-50">Undo hiding {lastDismissed.title}</button>}
+      {failedReads.hidden && <p className="mt-2 text-sm text-slate-400">{hidden
+        ? "Hidden matches couldn’t refresh. Showing the last loaded list." : "Hidden matches are unavailable. Try again."}</p>}
       {hidden && (
         <section aria-label="Hidden Personal Matches" className="mt-3 rounded-xl bg-white/5 p-3">
-          {hidden.items.length === 0 && <p className="text-sm text-slate-400">No hidden matches.</p>}
+          {!failedReads.hidden && hidden.items.length === 0 && <p className="text-sm text-slate-400">No hidden matches.</p>}
           <ul className="space-y-2">
             {hidden.items.map(match => (
               <li key={match.animeId} className="flex flex-wrap items-center gap-3 text-sm">
@@ -450,7 +475,9 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
             className="mt-2 text-xs underline disabled:opacity-50">Load more hidden matches</button>}
         </section>
       )}
-      {!busy && matches.length === 0 && <p className="mt-2 text-sm text-slate-400">No supported matches yet. Curated catalog evidence and your preferences or ratings are needed.</p>}
+      {failedReads.matches && <p className="mt-2 text-sm text-slate-400">{hasLoadedMatches
+        ? "Personal matches couldn’t refresh. Showing the last loaded results." : "Personal matches are unavailable. Try refreshing."}</p>}
+      {!busy && !failedReads.matches && hasLoadedMatches && matches.length === 0 && <p className="mt-2 text-sm text-slate-400">No supported matches yet. Curated catalog evidence and your preferences or ratings are needed.</p>}
       <ul className="mt-3 space-y-3" aria-label="Personal match results">
         {matches.map(match => <li key={match.animeId} className="rounded-xl bg-white/5 p-3">
           <p className="text-sm font-medium">{match.title} <span className="text-violet-200">{match.score.toFixed(2)} / 100</span></p>
@@ -463,7 +490,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       <div className="mt-5 border-t border-white/10 pt-4">
         <h3 className="font-semibold">Discovery</h3>
         <button type="button" disabled={busy} aria-expanded={discovery !== null}
-          onClick={() => { if (discovery !== null) setDiscovery(null); else void load(hidden !== null, true); }}
+          onClick={() => { if (discovery !== null) { setDiscovery(null); setFailedReads(previous => ({ ...previous, discovery: false })); } else void load(hidden !== null, true); }}
           className="mt-2 text-xs underline disabled:opacity-50">{discovery !== null ? "Close Discovery" : "Explore titles"}</button>
         <button type="button" disabled={busy} aria-expanded={savedFeedback !== null}
           onClick={() => savedFeedback ? setSavedFeedback(null) : void loadSavedFeedback()}
@@ -497,6 +524,8 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
             </button>}
           </section>
         )}
+        {failedReads.discovery && <p className="mt-2 text-sm text-slate-400">{discovery
+          ? "Discovery couldn’t refresh. Showing the last loaded results." : "Discovery is unavailable. Try again."}</p>}
         {discovery !== null && (
           <section aria-label="Discovery titles" className="mt-3">
             <label className="mt-2 flex items-center gap-2 text-sm">
@@ -526,7 +555,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
                 )}
               </div>
             )}
-            {discovery.items.length === 0 && <p className="mt-2 text-sm text-slate-400">No eligible discovery titles yet.</p>}
+            {!failedReads.discovery && discovery.items.length === 0 && <p className="mt-2 text-sm text-slate-400">No eligible discovery titles yet.</p>}
             <ul className="mt-3 space-y-2">
               {discovery.items.map(title => <li key={title.animeId} className="rounded-xl bg-white/5 p-3">
                 <p className="text-sm font-medium">{title.title}</p>

@@ -14,6 +14,14 @@ Without supported evidence the result is empty. No real user history or fabricat
 
 Verified PostgreSQL accounts can open Personal Match settings to edit/reset declared feature weights and inspect supported matches with feature-key evidence. Empty evidence is stated explicitly. Inputs and results stay in memory; keyed remounts, unmount guards and session/request revisions prevent late results crossing accounts. The panel distinguishes declared input from own-rating-derived direction/strength, explains that scores and strengths are not probabilities, and shows computation limits. It never calls an LLM.
 
+If a refresh of preferences, matches, hidden titles or Discovery fails,
+sections that loaded successfully stay usable. The failed section is marked
+unavailable or shows its last loaded results, not a new empty result. A
+confirmed preference change is still saved if a follow-up read fails. Refresh
+to retry the reads rather than submitting the change again. A session expiry
+or verification error still applies to the whole private panel, even if a
+different section failed at the same time.
+
 Consistent preference/ranking reads retry at most three times for PostgreSQL serialization/deadlock conflicts, rechecking session/owner/verification on every attempt. Cancellation and other failures are not retried. Mutations are not part of this retry wrapper. This avoids transient failures when a concurrent session-row update invalidates a repeatable-read snapshot.
 
 ## Offline ranking evaluation
