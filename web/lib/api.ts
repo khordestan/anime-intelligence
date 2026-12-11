@@ -78,7 +78,9 @@ export class ApiClient {
         }
         if (
           (response.status === 409 &&
-            (body?.error === "follow_limit_reached" ||
+            ((body?.error === "rewatch_state_changed" && init.method === "PUT" &&
+                /^\/tracker\/[^/]+\/episodes$/.test(path)) ||
+              body?.error === "follow_limit_reached" ||
               body?.error === "planning_destination_progress_incompatible" ||
               body?.error === "watching_destination_progress_incompatible" ||
               body?.error === "rewatch_destination_progress_incompatible" ||

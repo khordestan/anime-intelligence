@@ -338,6 +338,12 @@ test("real PostgreSQL exact episode editor and franchise preferences stay owner 
   await article.getByLabel("Rating Solo Leveling", { exact: true }).selectOption("5");
   await expect(article.getByLabel("Rating Solo Leveling", { exact: true })).toHaveValue("5");
   await article.getByRole("combobox").first().selectOption("COMPLETED");
+  await article.getByRole("button", { name: "Edit watched episodes Solo Leveling", exact: true }).click();
+  const episodePanel = article.getByRole("group", { name: "Episode selection Solo Leveling", exact: true });
+  const episodeInput = episodePanel.getByLabel("Watched episode numbers Solo Leveling", { exact: true });
+  const submitEpisodes = episodePanel.getByRole("button", { name: "Replace episode selection", exact: true });
+  await expect(episodeInput).toHaveValue("1, 3");
+  await episodeInput.fill("4, 6");
   await article.getByRole("button", { name: "Viewing history Solo Leveling", exact: true }).click();
   const passes = article.getByRole("region", { name: "Viewing history Solo Leveling", exact: true });
   await passes.getByRole("button", { name: "Start rewatch", exact: true }).click();
@@ -352,6 +358,22 @@ test("real PostgreSQL exact episode editor and franchise preferences stay owner 
   expect((await request.post(historyPath, { headers: headers(sessions[1].token), data: { expectedCycle: 2 } })).status()).toBe(404);
   expect((await request.post(historyPath, { headers: headers(sessions[0].token), data: { expectedCycle: 1 } })).status()).toBe(409);
   expect((await request.put(path, { headers: headers(sessions[0].token), data: { numbers: [12], expectedCycle: 1 } })).status()).toBe(409);
+  await submitEpisodes.click();
+  await expect(episodePanel.getByRole("alert")).toHaveText("The viewing pass changed. Your selection was not saved.");
+  await expect(episodePanel.getByText("Previous unsaved selection: 4, 6", { exact: true })).toBeVisible();
+  expect(await (await request.get(path, { headers: headers(sessions[0].token) })).json()).toMatchObject({
+    watchCycle: 2, count: 0, mode: "COUNT", numbers: null,
+  });
+  await episodePanel.getByRole("button", { name: "Load current viewing progress", exact: true }).click();
+  await expect(episodePanel.getByText("Editing viewing pass 2", { exact: true })).toBeVisible();
+  await expect(episodeInput).toHaveValue("");
+  await expect(submitEpisodes).toBeDisabled();
+  await episodeInput.fill("2, 5");
+  await submitEpisodes.click();
+  await expect(episodePanel).toHaveCount(0);
+  expect(await (await request.get(path, { headers: headers(sessions[0].token) })).json()).toMatchObject({
+    watchCycle: 2, count: 2, mode: "EXACT", numbers: [2, 5],
+  });
   const passHistory = await request.get(historyPath, { headers: headers(sessions[0].token) });
   const passData = await passHistory.json();
   expect(passData.currentCycle).toBe(2);
