@@ -2070,7 +2070,7 @@ components:
           items: { type: string }
         editionScopeMismatch:
           type: boolean
-          description: True only when relevant season, part, cour, film, TV-special, or explicit directly related title wording prevents attributing this episode total, release year, release evidence, genres, or reviewed styles to the exact selected edition. Values, typed evidence, and attribution remain empty.
+          description: True when a specifically different season, part, cour, or directly related title prevents attributing the fact to the selected edition. A film or TV-special wording conflict alone withholds non-format and non-continuity evidence. Withheld facts have empty values, typed evidence, and attribution.
         episodeCountContext:
           type: string
           enum: [film]

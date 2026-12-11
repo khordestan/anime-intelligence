@@ -129,10 +129,11 @@ func analysisQuestionEditionMedia(question string) (mediaType string, ambiguous 
 	}
 }
 
-func (scope analysisEditionScope) conflicts(details store.CatalogDetails) bool {
-	if scope.mediaConflict || scope.mediaType != "" && details.Anime.MediaType != scope.mediaType {
-		return true
-	}
+func (scope analysisEditionScope) conflictsMedia(details store.CatalogDetails) bool {
+	return scope.mediaConflict || scope.mediaType != "" && details.Anime.MediaType != scope.mediaType
+}
+
+func (scope analysisEditionScope) conflictsNumberedEdition(details store.CatalogDetails) bool {
 	// A broadcast cour is not a recorded catalog part.
 	if scope.cour || scope.season < 0 || scope.part < 0 {
 		return true

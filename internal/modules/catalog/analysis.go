@@ -251,9 +251,15 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 	items := make([]catalogAnalysisTitle, 0, len(detailsList))
 	for _, details := range detailsList {
 		item := catalogAnalysisTitle{AnimeID: details.Anime.ID, Title: details.Anime.Title}
-		editionConflict := editionScope.conflicts(details) || analysisNamedRelatedEditionMismatch(namedEditionQuestion, details)
+		wrongEdition := editionScope.conflictsNumberedEdition(details) ||
+			analysisNamedRelatedEditionMismatch(namedEditionQuestion, details)
+		wrongMedia := editionScope.conflictsMedia(details)
 		for _, field := range fields {
-			if editionConflict && analysisFieldRequiresMatchingEdition(field) {
+			// A question about a specifically different edition cannot
+			// borrow any evidence. With only media wording, the selected
+			// format and its direct links still answer self-classification
+			// and questions such as "Does it have a movie sequel?".
+			if wrongEdition || (wrongMedia && field != "mediaType" && field != "continuity") {
 				item.Evidence = append(item.Evidence, catalogAnalysisFact{Field: field, Values: []string{}, EditionScopeMismatch: true})
 				continue
 			}
@@ -288,14 +294,6 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 		Comparisons    []catalogComparison     `json:"comparisons,omitempty"`
 		SharedEvidence []catalogSharedEvidence `json:"sharedEvidence,omitempty"`
 	}{Engine: engine, Model: model, TopicMatched: matched, Items: items, Comparisons: compareAnalysisFacts(items), SharedEvidence: sharedAnalysisEvidence(items)})
-}
-
-// Genre labels and curated observations are scoped to one reviewed edition
-// just like temporal evidence. A caller selecting a different edition must
-// not receive its labels merely because the same franchise is in view.
-func analysisFieldRequiresMatchingEdition(field string) bool {
-	return isReleaseEvidenceField(field) || field == "episodeCount" || field == "releaseYear" ||
-		field == "genres" || field == "curatedFeatures"
 }
 
 func isReleaseEvidenceField(field string) bool {
