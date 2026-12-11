@@ -90,6 +90,9 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 	if err := seedClassicBatch(ctx, admin, now); err != nil {
 		return err
 	}
+	if err := seedReviewedCodeGeass(ctx, admin, now); err != nil {
+		return err
+	}
 
 	if err := seedBleachContinuation(ctx, admin, now); err != nil {
 		return err

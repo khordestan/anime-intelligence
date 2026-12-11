@@ -28,6 +28,7 @@ type Review = Citation & {
   // A starter title can have a reviewed relation mapping without primary
   // imported metadata. Do not treat the mapping as that primary source.
   starter?: true;
+  mediaType?: "ONA";
 };
 
 const jujutsu = "offline-preview-reviewed-jujutsu-kaisen";
@@ -38,12 +39,18 @@ const eminence = "offline-preview-reviewed-eminence-in-shadow";
 const misfit = "offline-preview-reviewed-misfit";
 const tsukimichi = "offline-preview-reviewed-tsukimichi";
 
+const codeGeass = "offline-preview-reviewed-code-geass";
 const swordArtOnline = "offline-preview-reviewed-sword-art-online";
 
 // Fixed links from the bounded reviews in docs/evidence. The exact stable
 // preview UUID, provider mapping and visible fact must agree. These are count
 // citations only, not a provider policy, streaming location or schedule.
 const reviewed = new Map<string, Review>([
+  ["0dce9cd7-4b0d-821b-8752-fc77fd8f8dd9", {
+    title: "Code Geass: Rozé of the Recapture", year: 2024, total: 12, mediaType: "ONA",
+    provider: codeGeass, key: "roze-online",
+    label: "Official Rozé of the Recapture episode archive", href: "https://geass.jp/roze/story/",
+  }],
   ["ccf5bfd6-708e-8527-92a2-8137c4346cc2", {
     title: "Jujutsu Kaisen", year: 2020, total: 24, season: 1, provider: jujutsu, key: "season-1",
     label: "Official Jujutsu Kaisen Season 1 archive", href: "https://jujutsukaisen.jp/episodes/index_1st.php",
@@ -154,7 +161,7 @@ export function reviewedEpisodeTotalCitation(details: DetailsForEpisodeTotal, re
   const id = anime.id.toLowerCase();
   const review = reviewed.get(id);
   if (!review || id !== requestedId.toLowerCase() || anime.title !== review.title ||
-    anime.mediaType !== "TV" || anime.status !== "FINISHED" || anime.releaseYear !== review.year ||
+    anime.mediaType !== (review.mediaType ?? "TV") || anime.status !== "FINISHED" || anime.releaseYear !== review.year ||
     !anime.episodeCountKnown || anime.episodeCount !== review.total ||
     details.seasonNumber !== review.season || details.partNumber !== review.part) return;
 

@@ -59,6 +59,8 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 			switch b.snapshot.Provider {
 			case alternateAdaptationProvider:
 				anchors, anchorErr = reviewedAlternateAdaptationAnchors(ctx, tx)
+			case codeGeassPreviewProvider:
+				anchors, anchorErr = codeGeassTVAnchor(ctx, tx)
 			case overlordPreviewProvider:
 				anchors, anchorErr = reviewedOverlordAnchors(ctx, tx)
 			case shieldReturnProvider:
