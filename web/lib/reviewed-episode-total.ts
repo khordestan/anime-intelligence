@@ -38,6 +38,8 @@ const eminence = "offline-preview-reviewed-eminence-in-shadow";
 const misfit = "offline-preview-reviewed-misfit";
 const tsukimichi = "offline-preview-reviewed-tsukimichi";
 
+const swordArtOnline = "offline-preview-reviewed-sword-art-online";
+
 // Fixed links from the bounded reviews in docs/evidence. The exact stable
 // preview UUID, provider mapping and visible fact must agree. These are count
 // citations only, not a provider policy, streaming location or schedule.
@@ -124,6 +126,26 @@ const reviewed = new Map<string, Review>([
   ["d444cd56-314f-8f10-a39e-06e82ad946bd", {
     title: "Tsukimichi: Moonlit Fantasy Season 2", year: 2024, total: 25, season: 2, provider: tsukimichi, key: "season-2",
     label: "Official Tsukimichi Season 2 final volume", href: "https://tsukimichi.com/bd/vol4/",
+  }],
+  ["f5251da9-9cac-8154-8299-2236703fba82", {
+    title: "Sword Art Online", year: 2012, total: 25, season: 1,
+    provider: swordArtOnline, key: "original-tv",
+    label: "Official Sword Art Online first-season box", href: "https://www.swordart-online.net/package/box.html",
+  }],
+  ["072bd6cc-1b41-823d-bbe5-72f81df41d77", {
+    title: "Sword Art Online II", year: 2014, total: 24, season: 2,
+    provider: swordArtOnline, key: "second-tv",
+    label: "Official Sword Art Online II episode archive", href: "https://www.swordart-online.net/mothers/story/",
+  }],
+  ["20e6c8bb-c1e8-8d2c-92fa-20285274fb44", {
+    title: "Sword Art Online: Alicization", year: 2018, total: 24, season: 3, part: 1,
+    provider: swordArtOnline, key: "alicization",
+    label: "Official Alicization final volume", href: "https://sao-alicization.net/1st/bddvd/08.html",
+  }],
+  ["5dc04d55-aacd-8b64-889c-8f9f43c443ea", {
+    title: "Sword Art Online: Alicization - War of Underworld", year: 2019, total: 23, season: 3, part: 2,
+    provider: swordArtOnline, key: "war-of-underworld",
+    label: "Official War of Underworld final volume", href: "https://sao-alicization.net/bddvd/08.html",
   }],
 ]);
 

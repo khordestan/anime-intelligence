@@ -59,6 +59,8 @@ try {
         await verifyJujutsuKaisenEditions(page);
         phase = "separate alternate adaptations";
         await verifyAlternateAdaptations(page);
+        phase = "Sword Art Online season parts and separate films";
+        await verifySwordArtOnline(page);
       }
       phase = "private library";
       const library = page.getByRole("region", { name: "My Library", exact: true });
@@ -509,6 +511,51 @@ async function verifyEpisodeTotalSource(panel, href) {
   } else {
     await expect(link).toHaveCount(0);
   }
+}
+
+async function verifySwordArtOnline(page) {
+  const catalog = page.getByRole("region", { name: "Catalog", exact: true });
+  const search = catalog.getByPlaceholder("Search starter catalog…");
+  const open = name => catalog.getByRole("button", { name: "View catalog details " + name, exact: true }).click();
+  const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
+  const close = name => panel(name).getByRole("button", { name: "Close catalog details", exact: true }).click();
+  const tv = [
+    ["Sword Art Online", "2012 · 25 episodes", "Season 1", "https://www.swordart-online.net/package/box.html"],
+    ["Sword Art Online II", "2014 · 24 episodes", "Season 2", "https://www.swordart-online.net/mothers/story/"],
+    ["Sword Art Online: Alicization", "2018 · 24 episodes", "Season 3 · Part 1", "https://sao-alicization.net/1st/bddvd/08.html"],
+    ["Sword Art Online: Alicization - War of Underworld", "2019 · 23 episodes", "Season 3 · Part 2", "https://sao-alicization.net/bddvd/08.html"],
+  ];
+  const aria = "Sword Art Online the Movie: Progressive - Aria of a Starless Night";
+  const scherzo = "Sword Art Online the Movie: Progressive - Scherzo of Deep Night";
+  const relation = (from, type, to, format) =>
+    panel(from).getByRole("button", { name: "View " + type + ": " + to + " · " + format + " · FINISHED", exact: true });
+  const exactSearch = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/v1/anime" && url.searchParams.get("q") === "Sword Art Online";
+  });
+  await search.fill("Sword Art Online");
+  assert.equal((await (await exactSearch).json()).items.length, 9);
+  const original = catalog.getByRole("button", { name: "View catalog details " + tv[0][0], exact: true });
+  const more = catalog.getByRole("button", { name: "Show more catalog matches", exact: true });
+  await expect.poll(async () => await original.isVisible() || await more.isVisible()).toBe(true);
+  if (!await original.isVisible()) await more.click();
+  await open(tv[0][0]);
+  for (const [index, [name, facts, scope, source]] of tv.entries()) {
+    await expect(panel(name).getByText(facts)).toBeVisible();
+    await expect(panel(name).getByText(scope, { exact: true })).toBeVisible();
+    await verifyEpisodeTotalSource(panel(name), source);
+    await expect(panel(name).getByText("No episode schedule is available.", { exact: true })).toBeVisible();
+    if (tv[index + 1]) await relation(name, "sequel", tv[index + 1][0], "TV").click();
+  }
+  await panel(tv.at(-1)[0]).getByRole("button", { name: "Back to " + tv[0][0], exact: true }).click();
+  await expect(relation(tv[0][0], "sequel", aria, "MOVIE")).toHaveCount(0);
+  await relation(tv[0][0], "alternative", aria, "MOVIE").click();
+  await verifyEpisodeTotalSource(panel(aria));
+  await relation(aria, "sequel", scherzo, "MOVIE").click();
+  await expect(panel(scherzo).getByText(/2022 · No episode total is recorded for this film/)).toBeVisible();
+  await verifyEpisodeTotalSource(panel(scherzo));
+  await close(scherzo);
+  await search.fill("");
 }
 
 async function verifyAlternateAdaptations(page) {

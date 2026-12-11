@@ -85,7 +85,7 @@ go run ./cmd/local-preview -audit-catalog -api-port=8080
 This returns aggregate coverage without signing in or starting another
 preview. Use the same API port as the running preview. To reject a count
 different from a separately checked baseline, also pass
-`-expect-catalog-editions=155` for the December 11 fresh seed. Run
+`-expect-catalog-editions=164` for the December 11 fresh seed. Run
 `go run ./cmd/local-preview -audit-reviewed-cohort -api-port=8080` for
 a separate [frozen ten-edition public evidence check](docs/evidence/private-beta-offline-cohort/README.md).
 It does not start or enable a private beta.
@@ -239,6 +239,8 @@ theatrical plan has no confirmed day and is not an episode release.
 The refresh also adds [Misfit and Tsukimichi TV editions](docs/evidence/preview-misfit-tsukimichi/README.md).
 Misfit Season 2 has two separately tracked 12-episode parts. Tsukimichi's
 third season is listed as announced, without a year or count.
+The [Sword Art Online pack](docs/evidence/preview-sword-art-online/README.md)
+keeps the two named Alicization parts, three films, and two specials distinct.
 It accepts a complete, exact previously installed or richer fresh
 pack without reimporting or rewriting it. A new Demon Slayer pack includes
 [reviewed genres](docs/evidence/preview-demon-slayer/README.md#reviewed-genres);
