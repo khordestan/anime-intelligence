@@ -30,7 +30,9 @@ the separately verified edition totals.
 The TV continuity graph excludes films and specials. Aria is a reworked
 Aincrad telling, not a TV sequel. Scherzo continues Aria in the theatrical
 branch. Ordinal Scale is linked as a separate franchise film without a
-prescribed watch order. No story prose, genres, style profiles, artwork, exact
-days, release tracks, forecasts or streaming availability were imported.
+prescribed watch order. The metadata pack itself imports no story prose, genres, style profiles,
+artwork, exact days, release tracks, forecasts or streaming availability.
+The fresh preview separately records [two reviewed game-progression traits
+on the exact Ordinal Scale film](../personal-match-leveling-context/README.md).
 Neither fresh setup nor the additive retained refresh starts a provider
 process or creates release events or notices.

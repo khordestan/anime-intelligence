@@ -5,7 +5,7 @@ Offline checkpoint updated 2026-12-11. Use [ROADMAP.md](ROADMAP.md) for the full
 ## Current offline beta checkpoint
 
 The disposable catalog now has 162 real editions, with 125 known totals
-across 135 episode-format editions, 68 editions with a genre, and 26 with a
+across 135 episode-format editions, 68 editions with a genre, and 27 with a
 reviewed style. The [Sword Art Online editions](docs/evidence/preview-sword-art-online/README.md)
 add four independently trackable TV entries (25/24/24/23), two specials and
 three movies. The Progressive films form their own branch; no release

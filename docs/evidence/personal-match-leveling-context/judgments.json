@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "k": 5,
+  "works": [
+    {"provider":"editorial-progression-sample","externalId":"bofuri-s1","fixedId":"66ac28af-3b0c-46c6-8193-cd21a24bcbd5","title":"BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense.","format":"TV","year":2020,"context":"in-game","source":"https://www.disneyplus.com/browse/entity-c4ae49ae-5f29-45b1-b886-2440457a3897"},
+    {"provider":"editorial-progression-sample","externalId":"shangri-la-frontier-s1","fixedId":"47a42743-31f7-461d-bcc5-9b0af6cc8d56","title":"Shangri-La Frontier","format":"TV","year":2023,"context":"in-game","source":"https://www.crunchyroll.com/watch/GK9U3MQGE/a-trash-game-realignment-of-elevated-tastes"},
+    {"provider":"offline-preview-reviewed-sword-art-online","externalId":"ordinal-scale","title":"Sword Art Online the Movie: Ordinal Scale","format":"MOVIE","year":2017,"context":"in-game","source":"https://sao-movie.net/special/interview/ito/"},
+    {"provider":"editorial-progression-sample","externalId":"solo-leveling-s1","fixedId":"10000000-0000-4000-8000-000000000001","title":"Solo Leveling","format":"TV","year":2024,"context":"outside-game","source":"https://www.crunchyroll.com/news/features/2024/1/23/solo-leveling-episode-3-recap"},
+    {"provider":"editorial-progression-sample","externalId":"shield-hero-s1","fixedId":"7a99a543-b460-4fd0-abb6-763df31e76a9","title":"The Rising of the Shield Hero","format":"TV","year":2019,"context":"outside-game","source":"https://www.crunchyroll.com/watch/G6XJGJ0PR/in-the-midst-of-turmoil"},
+    {"provider":"editorial-setting-s1","externalId":"danmachi-s1","fixedId":"33100000-0000-4000-8000-000000000004","title":"Is It Wrong to Try to Pick Up Girls in a Dungeon?","format":"TV","year":2015,"context":"outside-game","source":"https://danmachi.com/danmachi/story/episode9.html"},
+    {"provider":"offline-preview-reviewed-sword-art-online","externalId":"aria","title":"Sword Art Online the Movie: Progressive - Aria of a Starless Night","format":"MOVIE","year":2021,"context":"unjudged","source":"https://sao-p.net/aria/story-character/story/"},
+    {"provider":"offline-preview-reviewed-sword-art-online","externalId":"war-of-underworld","title":"Sword Art Online: Alicization - War of Underworld","format":"TV","year":2019,"context":"unjudged","source":"https://sao-alicization.net/intro/"},
+    {"provider":"offline-preview-reviewed-sword-art-online","externalId":"original-tv","title":"Sword Art Online","format":"TV","year":2012,"context":"unjudged","source":"https://www.crunchyroll.com/de/watch/G619Q9XEY/red-nosed-reindeer"}
+  ]
+}

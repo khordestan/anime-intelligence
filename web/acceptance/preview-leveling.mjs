@@ -30,6 +30,9 @@ const cases = [
   ["The Rising of the Shield Hero Season 2", "offline-preview-progression-continuations", "shield-hero-s2", 2, [outside, broad]],
   ["The Rising of the Shield Hero Season 3", "offline-preview-progression-continuations", "shield-hero-s3", 3, []],
   ["Shangri-La Frontier Season 3", "offline-preview-progression-continuations", "shangri-la-frontier-s3", 3, []],
+  ["Sword Art Online the Movie: Ordinal Scale", "offline-preview-reviewed-sword-art-online", "ordinal-scale", undefined, [inside, broad]],
+  ["Sword Art Online the Movie: Progressive - Aria of a Starless Night", "offline-preview-reviewed-sword-art-online", "aria", undefined, []],
+  ["Sword Art Online: Alicization - War of Underworld", "offline-preview-reviewed-sword-art-online", "war-of-underworld", 3, []],
 ];
 const sourceByKey = new Map([
   ["infinite-dendrogram-tv", "https://dendro-anime.jp/special/words/"],
@@ -40,6 +43,7 @@ const sourceByKey = new Map([
   ["solo-leveling-s2", "https://www.aniplex.co.jp/lineup/sololeveling-2/story/"],
   ["bofuri-s2", "https://bofuri.jp/story/episode.html"],
   ["shield-hero-s2", "https://shieldhero-anime.jp/2nd/"],
+  ["ordinal-scale", "https://sao-movie.net/sp/story/ordinal-scale.html"],
 ]);
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 try {
@@ -66,6 +70,17 @@ try {
   await expect(bofuri).toBeVisible();
   await expect(shield).toHaveCount(0);
   await expect(titleButton("Shangri-La Frontier Season 3")).toHaveCount(0);
+  // The focused franchise query avoids first-page rank and checks the
+  // public filter for the reviewed film and the unreviewed alternate.
+  const movie = titleButton("Sword Art Online the Movie: Ordinal Scale");
+  const alternate = titleButton("Sword Art Online the Movie: Progressive - Aria of a Starless Night");
+  await page.getByPlaceholder("Search starter catalog…").fill("Sword Art Online");
+  await expect(movie).toBeVisible();
+  await expect(alternate).toHaveCount(0);
+  await style.fill("Leveling outside a game");
+  await apply.click();
+  await expect(page.getByText("No matching anime.", { exact: true })).toBeVisible();
+  await expect(movie).toHaveCount(0);
   for (const [title, provider, externalId, season, positive] of cases) {
     await page.goto(dashboard);
     await page.getByPlaceholder("Search starter catalog…").fill(title);
