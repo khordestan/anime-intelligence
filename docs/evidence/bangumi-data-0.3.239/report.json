@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "sourceSHA256": "facc594292ce88a4fcd826ad7ad99890deff59d2030c565006a4bd59b4af50e6",
+  "referenceSHA256": "7afb4a29584f5ffbdcd4c596480796fd6d46d89188857ae62ec742516ed5c0f8",
+  "sourceCaseCount": 16,
+  "totals": {
+    "identity": {
+      "combined-cour-scope-unverified": 1,
+      "missing-label": 9,
+      "unique-label-only": 6
+    },
+    "format": {
+      "agrees": 5,
+      "differs": 1,
+      "identity-withheld": 10
+    },
+    "beginYear": {
+      "agrees": 6,
+      "identity-withheld": 10
+    }
+  },
+  "unsupported": [
+    "regular-episode-total",
+    "episode-local-schedule",
+    "confirmed-release",
+    "language-track",
+    "territory-availability"
+  ],
+  "cases": [
+    {
+      "id": "bb73c19f-0b71-8762-83b1-a3d59fddf51c",
+      "title": "Dorohedoro",
+      "status": "FINISHED",
+      "labelCandidates": 1,
+      "identity": "unique-label-only",
+      "format": "agrees",
+      "beginYear": "agrees"
+    },
+    {
+      "id": "4fa88146-aab6-8122-ae84-427bdb2c35f9",
+      "title": "Dorohedoro Season 2",
+      "status": "FINISHED",
+      "labelCandidates": 1,
+      "identity": "unique-label-only",
+      "format": "agrees",
+      "beginYear": "agrees"
+    },
+    {
+      "id": "82a2ed06-3752-8632-b714-213cb0debf94",
+      "title": "Dorohedoro Season 3",
+      "status": "ANNOUNCED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "58b58ab0-7398-8992-882a-45b483517288",
+      "title": "86 Eighty-Six",
+      "status": "FINISHED",
+      "labelCandidates": 1,
+      "identity": "combined-cour-scope-unverified"
+    },
+    {
+      "id": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "title": "Kaiju No. 8 Season 2",
+      "status": "FINISHED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "title": "Frieren: Beyond Journey's End Season 2",
+      "status": "FINISHED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "750cce62-710f-8d24-9f0b-36cfc4a2e4b6",
+      "title": "Frieren: Beyond Journey's End Season 3",
+      "status": "ANNOUNCED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "b63cb7d0-8ec4-8e9f-9011-d641a0dadb06",
+      "title": "Solo Leveling Season 2: Arise from the Shadow",
+      "status": "FINISHED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "410351eb-3f58-8bc5-826c-9e471969addf",
+      "title": "Shangri-La Frontier Season 2",
+      "status": "FINISHED",
+      "labelCandidates": 1,
+      "identity": "unique-label-only",
+      "format": "agrees",
+      "beginYear": "agrees"
+    },
+    {
+      "id": "12e9dd22-de52-85eb-97b2-b202181e5d51",
+      "title": "Shangri-La Frontier Season 3",
+      "status": "ANNOUNCED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "solo-recap",
+      "title": "Solo Leveling: ReAwakening",
+      "status": "FINISHED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "solo-film",
+      "title": "Solo Leveling: Beyond the System",
+      "status": "ANNOUNCED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "kaiju-recap",
+      "title": "Kaiju No. 8: Mission Recon",
+      "status": "FINISHED",
+      "labelCandidates": 1,
+      "identity": "unique-label-only",
+      "format": "agrees",
+      "beginYear": "agrees"
+    },
+    {
+      "id": "kaiju-film",
+      "title": "Kaiju No. 8 Final Chapter",
+      "status": "ANNOUNCED",
+      "labelCandidates": 0,
+      "identity": "missing-label"
+    },
+    {
+      "id": "kaiju-special",
+      "title": "Kaiju No. 8: Hoshina's Day Off",
+      "status": "FINISHED",
+      "labelCandidates": 1,
+      "identity": "unique-label-only",
+      "format": "differs",
+      "beginYear": "agrees"
+    },
+    {
+      "id": "kaiju-short",
+      "title": "Kaiju No. 8: Narumi's Week at Work",
+      "status": "FINISHED",
+      "labelCandidates": 1,
+      "identity": "unique-label-only",
+      "format": "agrees",
+      "beginYear": "agrees"
+    }
+  ]
+}

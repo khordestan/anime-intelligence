@@ -53,6 +53,47 @@ Record approval scope, policy URL/review date, required attribution, permitted f
 
 The [availability source evaluation](AVAILABILITY_SOURCES.md) records Iran as the pilot market for the deferred where-to-watch feature. Movie of the Night omits Iran from its published coverage. Namava and Filimo are local candidates for an authorized feed or a manually reviewed pilot.
 
+## Additional metadata sources screened on 2026-12-11
+
+These are scope reviews, not production approvals. No live endpoint,
+account, vendor contact or data collection is needed to reproduce the
+bounded static review.
+
+- **bangumi-data (standalone export):** [data license](https://github.com/bangumi-data/bangumi-data/blob/v0.3.239/README.md#license)
+  is CC BY 4.0. The [pinned offline comparison](evidence/bangumi-data-0.3.239/README.md)
+  found six unique frozen labels across sixteen editions and one format
+  disagreement. The shape does not provide authoritative per-episode
+  completion observations. Recurrence, site links and a past start do not
+  confirm distribution. Keep it as a bounded comparison candidate only.
+- **Bangumi Wiki Archive and API:** the [publisher's terms](https://bgm.tv/about/copyright)
+  allow building apps with the platform and state share-alike terms for
+  user-contributed entries. They also restrict unauthorized provision to
+  third parties and specify deletion on termination. Resolve the specific
+  storage, derived catalog distribution, third-party material, attribution
+  and deletion scope before reuse; do not extend the standalone
+  bangumi-data license to this platform. The [archive schema](https://github.com/bangumi/Archive)
+  distinguishes regular and special episode rows but does not document a
+  confirmed distribution event, track or region. No archive or API data
+  from that platform were used in the audit.
+- **Annict:** the [current API terms](https://annict.com/terms/api)
+  took effect on 2026-11-25. They permit work display and storage within
+  terms, including ordinary commercial apps. They distinguish in-app display
+  from publishing retrieved data as a dataset or through an extractable API,
+  and require separate authorization for commercial AI use. Our public
+  paginated catalog and model path are not assumed to be compliant uses.
+  A future limited lookup would have to keep source data out of public
+  bulk routes, extracts, fixtures and model requests unless those uses
+  are specifically cleared. The documented [REST program records](https://wikino.app/s/annict/pages/366)
+  concern schedules and replay status, not proof of actual releases; this
+  endpoint is account-scoped and not a public confirmed-release feed.
+  No Annict token, user data or API records were obtained.
+
+For a real release pilot, still require a permitted observation that
+explicitly confirms distribution occurred, with the exact canonical
+installment, episode/film, language track and applicable region. Keep
+schedule suggestions private/offline until separately approved. None of the
+sources above clears live release, model use, availability or deployment.
+
 ## Manually reviewed release evidence
 
 Use an official broadcaster or distributor release record for the exact title, season, or episodes. Crunchyroll's published announcements are a candidate for individual review. An announcement of a future release is schedule evidence. A confirmation needs a source that records the release as having occurred. TVmaze airstamps remain schedule evidence. [TVmaze adapter scope](TVMAZE.md)
