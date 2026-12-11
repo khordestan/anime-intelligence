@@ -44,3 +44,15 @@ For the two-account browser check, start a new local synthetic rehearsal with
 the documented `-rehearsal-state` option, then pass that rehearsal's
 `synthetic-accounts.txt` path to `node web/acceptance/movie-library.mjs`.
 The script acts only on the two synthetic accounts and loopback addresses.
+
+## If a dashboard read fails
+
+Catalog suggestions and your library are separate. A failed suggestions
+request does not hide a successful library response. Search and Browse catalog
+use the usual catalog request, independent of suggestions. If the library
+cannot be loaded, the dashboard shows a retry message instead of an empty
+library or zero counts. Catalog details remain usable, but adding a title from
+the catalog waits for a successful library refresh so the dashboard can tell
+which titles are already tracked. An expired session still clears the private
+view even when the catalog request also fails. This changes presentation only,
+not tracker data, permissions, or alert delivery.
