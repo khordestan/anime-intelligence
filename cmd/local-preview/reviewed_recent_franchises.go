@@ -63,6 +63,14 @@ func reviewedRecentFranchiseBatches(now time.Time) []reviewedPreviewBatch {
 }
 
 func seedReviewedRecentFranchises(ctx context.Context, admin *pgx.Conn, now time.Time) error {
-	_, err := applyReviewedPreviewBatches(ctx, admin, now, reviewedRecentFranchiseBatches(now), errPreviewRecentFranchises)
+	batches := reviewedRecentFranchiseBatches(now)
+	for i, b := range batches {
+		snapshot, err := withPreviewContinuationGenres(b.snapshot)
+		if err != nil {
+			return err
+		}
+		batches[i].snapshot = snapshot
+	}
+	_, err := applyReviewedPreviewBatches(ctx, admin, now, batches, errPreviewRecentFranchises)
 	return err
 }

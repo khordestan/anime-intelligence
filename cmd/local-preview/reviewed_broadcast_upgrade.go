@@ -143,6 +143,14 @@ func reviewedPreviewAlternateBatches(b reviewedPreviewBatch, now time.Time) ([]r
 			return nil, err
 		}
 		return []reviewedPreviewBatch{with(frierenOriginalSnapshot(now), 15), with(fresh, 15)}, nil
+	case fireForcePreviewProvider, drStonePreviewProvider:
+		// A fresh preview may have the exact genre projection. A retained
+		// refresh recognizes it without relabelling an older installation.
+		fresh, err := withPreviewContinuationGenres(b.snapshot)
+		if err != nil {
+			return nil, err
+		}
+		return []reviewedPreviewBatch{with(fresh, b.dates)}, nil
 	case demonSlayerProvider:
 		return []reviewedPreviewBatch{with(demonSlayerSnapshot(now), 0)}, nil
 	case reviewedTVNumberingProvider:
