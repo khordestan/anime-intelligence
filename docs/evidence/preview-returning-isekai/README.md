@@ -1,10 +1,13 @@
 # Reviewed returning fantasy TV editions
 
 These six manually reviewed editions are available in a **fresh disposable
-preview**. The previously reviewed Shield Hero seasons keep their identities.
-No retained upgrade is implied; an older rehearsal keeps its saved catalog and
-watch history. The seed has no provider network request, worker, release
-prediction, live confirmation, or delivery action.
+preview** and as an [explicit add-only update for compatible retained
+rehearsals](../../../README.md#disposable-postgresql-preview). The previously
+reviewed Shield Hero seasons keep their identities. The update requires the
+existing exact Shield Hero Season 3 anchor, preserves both synthetic
+accounts' data, and rolls both additions back if either conflicts. Neither
+path makes a provider network request, starts a worker, predicts a release,
+confirms a live release, or delivers a notice.
 
 ## The Rising of the Shield Hero
 
@@ -31,8 +34,8 @@ and the second-season episode 0 are not added as separate tracker editions in
 this pack. No publication assets, dialogue, synopsis, genre/style inheritance,
 streaming claim or additional release data are copied.
 
-From a fresh local preview, the browser check uses only public read routes on
-numeric loopback. Install the pinned dashboard dependencies and Chromium in
+From a fresh or successfully updated local preview, the browser check uses
+only public read routes on numeric loopback. Install the pinned dashboard dependencies and Chromium in
 the checkout as described in the README, then run:
 
 ```sh

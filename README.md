@@ -188,6 +188,23 @@ If the original cannot be verified or the pack conflicts or is partial,
 it refuses without changing the catalog. Use the flag on its own with an
 existing rehearsal, not on a new path. No schedules or notices are created.
 
+To add six [reviewed Shield Hero and Mushoku Tensei editions](docs/evidence/preview-returning-isekai/README.md)
+without starting a new synthetic rehearsal, stop the preview and restart it
+with the same state path and this flag:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-returning-isekai
+```
+
+This separate update requires the exact reviewed Shield Hero Season 3 entry.
+If an older rehearsal has never received that entry, first run
+`-add-reviewed-continuations` separately and stop that preview. The two
+franchise packs are added together and existing accounts, progress, ratings,
+notes and follows are kept. Missing anchors, partial or conflicting packs
+refuse the whole update; an exact repeat is a no-op. No release schedules,
+notifications, provider fetches or delivery jobs are created. Do not combine
+this flag with another catalog update or use it on a fresh directory.
+
 To bring an existing synthetic rehearsal up to date with the bundled review
 packs in one run, stop it and start the updated checkout with the same path:
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
 
 const [dashboardPort = "3000", apiPort = "8080", ...extra] = process.argv.slice(2);
-assert.equal(extra.length, 0, "Use only the dashboard and API ports of a fresh local preview.");
+assert.equal(extra.length, 0, "Use only the dashboard and API ports of a local preview.");
 function loopback(port) {
   assert.match(port, /^[1-9][0-9]{3,4}$/);
   assert.ok(Number(port) > 1023 && Number(port) < 65536);
@@ -27,7 +27,7 @@ try {
     return route.abort();
   });
   await page.goto(ui);
-  await expect(page.getByRole("complementary", { name: "Disposable local preview", exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: /^(Disposable local preview|Retained local rehearsal)$/ })).toBeVisible();
   const catalog = page.getByRole("region", { name: "Catalog", exact: true });
   const search = catalog.getByPlaceholder("Search starter catalog…");
   const panel = name => catalog.getByRole("region", { name: "Catalog details " + name, exact: true });
