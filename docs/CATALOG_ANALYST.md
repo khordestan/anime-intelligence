@@ -81,6 +81,17 @@ still see the facts of both when both are selected. This check is bounded
 to distinct canonical titles already in the selected title's direct
 relations; it does not search for unrecognized titles, aliases or remote
 results, follow chains, or choose another title for the viewer.
+The same guard protects genre labels and reviewed styles. If **Dr. Stone:
+New World** is open, a question naming **Dr. Stone: Science Future** cannot
+borrow New World's Adventure label. Select Science Future to see its scoped
+Sci-Fi evidence. A Persian question about in-game progression in season two
+doesn't reuse the first season's review or citation. With the exact later
+edition selected, its own cited observation can be shown. An explicit
+comparison of the two named Dr. Stone editions still shows their shared
+reviewed genre. The deterministic and assisted field-selection paths both
+enforce the same evidence guard; no external model is needed for the
+deterministic behavior.
+
 The dashboard asks for the exact edition. A direct evidence topic still
 reports the selected edition without using question wording. Direct topics and unqualified
 questions keep their existing behavior. This is a fixed-scope guard, not
