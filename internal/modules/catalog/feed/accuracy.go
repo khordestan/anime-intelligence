@@ -18,6 +18,7 @@ type JudgedField struct {
 type FieldTitleCoverage struct {
 	Reviewed     int `json:"reviewed"`
 	WithEvidence int `json:"withEvidence"`
+	FullyCorrect int `json:"fullyCorrect"`
 }
 
 type FieldAccuracy struct {
@@ -77,10 +78,13 @@ func compareReviewedFields(candidate, reference Snapshot, now time.Time, review 
 		if found {
 			result.MatchedTitles++
 		}
-		seen := map[string]bool{}
+		seen := map[string]struct{ present, allCorrect bool }{}
 		score := func(key string, present, equal bool, discrepancy FieldDiscrepancy) {
 			scoreField(result.Fields, key, present, equal, review, discrepancy)
-			seen[key] = seen[key] || present
+			count, alreadyJudged := seen[key]
+			count.present = count.present || present
+			count.allCorrect = present && equal && (!alreadyJudged || count.allCorrect)
+			seen[key] = count
 		}
 		actualFields, expectedFields := judgmentFields(actual), judgmentFields(title)
 		for _, key := range slices.Sorted(maps.Keys(expectedFields)) {
@@ -93,11 +97,14 @@ func compareReviewedFields(candidate, reference Snapshot, now time.Time, review 
 		}
 		compareEpisodeJudgments(actual.Episodes, title, score)
 		compareConfirmedDateJudgments(actual.ConfirmedEpisodeDates, title, score)
-		for field, present := range seen {
+		for field, judgments := range seen {
 			count := result.FieldTitleCoverage[field]
 			count.Reviewed++
-			if present {
+			if judgments.present {
 				count.WithEvidence++
+			}
+			if judgments.allCorrect {
+				count.FullyCorrect++
 			}
 			result.FieldTitleCoverage[field] = count
 		}

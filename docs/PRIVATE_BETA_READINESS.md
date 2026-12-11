@@ -32,9 +32,12 @@ recommendation quality, or public launch readiness.
    independently reviewed reference to the exact candidate IDs and comparable
    observation dates. Include complete, split, returning and undated season
    cases, and record mismatches and missing rows rather than selecting only
-   successful examples. Keep historical days and forecasts distinct from
-   timed confirmations. For any live-alert claim, require an approved source
-   with confirmed event observations and scope, and verify replay, correction,
+   successful examples. For episode fields, consider a minimum rate of fully
+   correct reviewed editions as well as a per-episode rate, so a long show
+   cannot hide a failure on a short or returning season. Keep historical days
+   and forecasts distinct from timed confirmations. For any live-alert claim,
+   require an approved source with confirmed event observations and scope,
+   and verify replay, correction,
    and no alert on absence or ambiguity. Existing guards and dry runs do not
    authorize activation. [Source policy](DATA_SOURCE_POLICY.md) ·
    [Offline comparison](CATALOG_METRICS.md#offline-field-accuracy)
