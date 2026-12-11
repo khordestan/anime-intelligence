@@ -113,6 +113,18 @@ export default function Home() {
   const [catalogPage, setCatalogPage] = useState<{ trail: string[]; next?: string }>({ trail: [] });
   const retryPage = useRef<string[] | null>(null);
   const catalogSearchRevision = useRef(0);
+  const catalogRequest = useRef<AbortController | null>(null);
+  const cancelCatalogRequest = useCallback(() => {
+    catalogSearchRevision.current++;
+    catalogRequest.current?.abort();
+    catalogRequest.current = null;
+  }, []);
+  const beginCatalogRequest = useCallback(() => {
+    cancelCatalogRequest();
+    const controller = new AbortController();
+    catalogRequest.current = controller;
+    return { controller, revision: catalogSearchRevision.current };
+  }, [cancelCatalogRequest]);
   const [client] = useState(() => new ApiClient(API));
   const [assistedAnalysisAvailable, setAssistedAnalysisAvailable] = useState(false);
   const [essentialsAvailable, setEssentialsAvailable] = useState(false);
@@ -138,7 +150,7 @@ export default function Home() {
   const changeSession = useCallback(
     (next: Session | null) => {
       accountRevision.current++;
-      catalogSearchRevision.current++;
+      cancelCatalogRequest();
       setSearchedCatalog(null);
       setCatalogFilters(emptyCatalogFilters); setCatalogSearchBusy(false); setCatalogSearchError("");
       refreshRevision.current++;
@@ -165,7 +177,7 @@ export default function Home() {
       setLibraryQuery(""); setLibraryRating("ALL"); setLibrarySort("DEFAULT"); setLibraryProgress("ALL");
       setBusy(false);
     },
-    [client],
+    [client, cancelCatalogRequest],
   );
   const handleError = useCallback(
     (e: unknown) => {
@@ -215,31 +227,37 @@ export default function Home() {
     };
   }, [client, handleError]);
   useEffect(() => {
-    const revision = ++catalogSearchRevision.current;
     setSearchedCatalog(null); setCatalogSearchError(""); setCatalogSearchBusy(false); setCatalogResultLimit(8); setCatalogPage({ trail: [] }); retryPage.current=null;
     if (!showCatalogResults || mode === null) return;
+    const { controller, revision } = beginCatalogRequest();
     setCatalogSearchBusy(true);
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ q: query.trim(), limit: "100", cursor: "start" });
       for (const [key, value] of Object.entries(catalogFilters)) if (value) params.set(key, value);
-      client.request<{ items: Anime[]; nextCursor?: string }>("/anime?" + params.toString())
+      if (controller.signal.aborted) return;
+      client.request<{ items: Anime[]; nextCursor?: string }>("/anime?" + params.toString(), { signal: controller.signal })
         .then(result => { if (revision === catalogSearchRevision.current) {setSearchedCatalog(result.items ?? []);setCatalogPage({ trail: ["start"], next: result.nextCursor });} })
         .catch(error => { if (revision === catalogSearchRevision.current) { setCatalogSearchError("Could not search catalog. Try again."); handleError(error); } })
-        .finally(() => { if (revision === catalogSearchRevision.current) setCatalogSearchBusy(false); });
+        .finally(() => {
+          if (revision === catalogSearchRevision.current) {
+            catalogRequest.current = null;
+            setCatalogSearchBusy(false);
+          }
+        });
     }, 250);
-    return () => { clearTimeout(timer); catalogSearchRevision.current++; };
-  }, [query, mode, client, handleError, catalogFilters, showCatalogResults]);
+    return () => { clearTimeout(timer); cancelCatalogRequest(); };
+  }, [query, mode, client, handleError, catalogFilters, showCatalogResults, beginCatalogRequest, cancelCatalogRequest]);
   async function catalogPageRequest(trail: string[]) {
     const cursor = trail.at(-1);
     if (catalogSearchBusy || !cursor) return;
-    const revision = ++catalogSearchRevision.current;
+    const { controller, revision } = beginCatalogRequest();
     setCatalogSearchBusy(true);
     setCatalogSearchError("");
     retryPage.current = trail;
     const params = new URLSearchParams({ q: query.trim(), limit: "100", cursor });
     for (const [key, value] of Object.entries(catalogFilters)) if (value) params.set(key, value);
     try {
-      const result = await client.request<{ items: Anime[]; nextCursor?: string }>("/anime?" + params);
+      const result = await client.request<{ items: Anime[]; nextCursor?: string }>("/anime?" + params, { signal: controller.signal });
       if (revision !== catalogSearchRevision.current) return;
       setSearchedCatalog(result.items ?? []);
       setCatalogPage({ trail, next: result.nextCursor });
@@ -251,7 +269,10 @@ export default function Home() {
         handleError(error);
       }
     } finally {
-      if (revision === catalogSearchRevision.current) setCatalogSearchBusy(false);
+      if (revision === catalogSearchRevision.current) {
+        catalogRequest.current = null;
+        setCatalogSearchBusy(false);
+      }
     }
   }
   async function refreshVerifiedUser() {
@@ -740,14 +761,17 @@ export default function Home() {
         )}
         <input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={e => {
+            if (e.target.value !== query) cancelCatalogRequest();
+            setQuery(e.target.value);
+          }}
           placeholder="Search starter catalog…"
           className="mt-3 w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 outline-none focus:border-violet-400"
         />
         <button type="button" aria-pressed={browseCatalog} onClick={() => setBrowseCatalog(current => !current)} className="mt-3 text-sm text-violet-200 underline">
           Browse catalog
         </button>
-        <CatalogFilters key={"catalog-filters:"+(session?.user.id??"public")} client={client} values={catalogFilters} onApply={values => { catalogSearchRevision.current++; setSearchedCatalog(null); setCatalogFilters({ ...values }); }} />
+        <CatalogFilters key={"catalog-filters:"+(session?.user.id??"public")} client={client} values={catalogFilters} onApply={values => { cancelCatalogRequest(); setSearchedCatalog(null); setCatalogFilters({ ...values }); }} />
         {showCatalogResults && catalogSearchBusy && <p role="status" className="mt-3 text-sm text-slate-400">Searching catalog…</p>}
         {catalogSearchError && <p role="alert" className="mt-3 text-sm text-rose-200">{catalogSearchError} <button onClick={() => retryPage.current!==null?void catalogPageRequest(retryPage.current):setCatalogFilters(current => ({ ...current }))} className="underline">Retry catalog search</button></p>}
         {showCatalogResults && searchedCatalog !== null && !catalogSearchBusy && results.length === 0 && <p className="mt-3 text-sm text-slate-400">No matching anime.</p>}

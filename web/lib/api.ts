@@ -53,7 +53,34 @@ export class ApiClient {
     return () => revision === this.revision;
   }
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const sessionSignal = this.controller.signal;
+    if (!init.signal || init.signal === sessionSignal)
+      return this.requestWithSignal<T>(path, init, sessionSignal);
+
+    // Keep the account and operation lifetimes independent. Forward both
+    // signals without depending on AbortSignal.any on older browsers.
+    const controller = new AbortController();
+    const sources = [sessionSignal, init.signal].map(signal => ({
+      signal, forward: () => controller.abort(signal.reason),
+    }));
+    for (const { signal, forward } of sources) {
+      if (signal.aborted) forward();
+      else signal.addEventListener("abort", forward, { once: true });
+    }
+    try {
+      return await this.requestWithSignal<T>(path, init, controller.signal);
+    } finally {
+      for (const { signal, forward } of sources) signal.removeEventListener("abort", forward);
+    }
+  }
+
+  private async requestWithSignal<T>(path: string, init: RequestInit, signal: AbortSignal): Promise<T> {
     const revision = this.revision;
+    const assertCurrent = () => {
+      if (revision !== this.revision) throw new StaleSessionError();
+      if (signal.aborted) throw signal.reason ?? new DOMException("Request cancelled", "AbortError");
+    };
+    assertCurrent();
     const headers = new Headers(init.headers);
     headers.delete("Authorization");
     if (this.session)
@@ -63,9 +90,9 @@ export class ApiClient {
       headers,
       cache: "no-store",
       credentials: "omit",
-      signal: this.controller.signal,
+      signal,
     });
-    if (revision !== this.revision) throw new StaleSessionError();
+    assertCurrent();
     if (!response.ok) {
       let code: string | undefined;
       let watchListMessage: string | undefined;
@@ -101,7 +128,7 @@ export class ApiClient {
       } catch {
         /* Non-JSON errors must not expose response internals. */
       }
-      if (revision !== this.revision) throw new StaleSessionError();
+      assertCurrent();
       let message = "Request failed. Please try again.";
       if (response.status === 401)
         message = "Your session ended. Sign in again.";
@@ -127,7 +154,7 @@ export class ApiClient {
       throw new ApiError(response.status, watchListMessage ?? message, code);
     }
     const body = response.status === 204 ? undefined : await response.json();
-    if (revision !== this.revision) throw new StaleSessionError();
+    assertCurrent();
     return body as T;
   }
 }
