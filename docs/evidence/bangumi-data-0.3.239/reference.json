@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "frozenAgainst": "b6a01a3346d76d0b563b664920165b01e9634185",
+  "cases": [
+    {
+      "id": "bb73c19f-0b71-8762-83b1-a3d59fddf51c",
+      "title": "Dorohedoro",
+      "labels": [
+        "ドロヘドロ"
+      ],
+      "format": "TV",
+      "year": 2020,
+      "status": "FINISHED"
+    },
+    {
+      "id": "4fa88146-aab6-8122-ae84-427bdb2c35f9",
+      "title": "Dorohedoro Season 2",
+      "labels": [
+        "ドロヘドロ Season2",
+        "ドロヘドロ Season 2",
+        "ドロヘドロ 第2期"
+      ],
+      "format": "ONA",
+      "year": 2026,
+      "status": "FINISHED"
+    },
+    {
+      "id": "82a2ed06-3752-8632-b714-213cb0debf94",
+      "title": "Dorohedoro Season 3",
+      "labels": [
+        "ドロヘドロ Season3",
+        "ドロヘドロ Season 3",
+        "ドロヘドロ 第3期"
+      ],
+      "format": "UNKNOWN",
+      "year": 0,
+      "status": "ANNOUNCED"
+    },
+    {
+      "id": "58b58ab0-7398-8992-882a-45b483517288",
+      "title": "86 Eighty-Six",
+      "labels": [
+        "86―エイティシックス―",
+        "86-エイティシックス-",
+        "86―エイティシックス― 第2クール"
+      ],
+      "format": "TV",
+      "year": 2021,
+      "status": "FINISHED"
+    },
+    {
+      "id": "9218804c-4421-892c-9bc1-2beb79bd00fa",
+      "title": "Kaiju No. 8 Season 2",
+      "labels": [
+        "怪獣8号 第2期",
+        "怪獣8号 Season 2",
+        "怪獣8号 (第2期)"
+      ],
+      "format": "TV",
+      "year": 2025,
+      "status": "FINISHED"
+    },
+    {
+      "id": "9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d",
+      "title": "Frieren: Beyond Journey's End Season 2",
+      "labels": [
+        "葬送のフリーレン 第2期",
+        "葬送のフリーレン Season 2"
+      ],
+      "format": "TV",
+      "year": 2026,
+      "status": "FINISHED"
+    },
+    {
+      "id": "750cce62-710f-8d24-9f0b-36cfc4a2e4b6",
+      "title": "Frieren: Beyond Journey's End Season 3",
+      "labels": [
+        "葬送のフリーレン 第3期",
+        "葬送のフリーレン Season 3"
+      ],
+      "format": "TV",
+      "year": 2027,
+      "status": "ANNOUNCED"
+    },
+    {
+      "id": "b63cb7d0-8ec4-8e9f-9011-d641a0dadb06",
+      "title": "Solo Leveling Season 2: Arise from the Shadow",
+      "labels": [
+        "俺だけレベルアップな件 Season 2 -Arise from the Shadow-",
+        "俺だけレベルアップな件 第2期"
+      ],
+      "format": "TV",
+      "year": 2025,
+      "status": "FINISHED"
+    },
+    {
+      "id": "410351eb-3f58-8bc5-826c-9e471969addf",
+      "title": "Shangri-La Frontier Season 2",
+      "labels": [
+        "シャングリラ・フロンティア 2nd Season",
+        "シャングリラ・フロンティア 第2期"
+      ],
+      "format": "TV",
+      "year": 2024,
+      "status": "FINISHED"
+    },
+    {
+      "id": "12e9dd22-de52-85eb-97b2-b202181e5d51",
+      "title": "Shangri-La Frontier Season 3",
+      "labels": [
+        "シャングリラ・フロンティア 3rd Season",
+        "シャングリラ・フロンティア 第3期"
+      ],
+      "format": "TV",
+      "year": 2027,
+      "status": "ANNOUNCED"
+    },
+    {
+      "id": "solo-recap",
+      "title": "Solo Leveling: ReAwakening",
+      "labels": [
+        "俺だけレベルアップな件 -ReAwakening-"
+      ],
+      "format": "MOVIE",
+      "year": 2024,
+      "status": "FINISHED"
+    },
+    {
+      "id": "solo-film",
+      "title": "Solo Leveling: Beyond the System",
+      "labels": [
+        "劇場版 俺だけレベルアップな件 -Beyond the System-",
+        "俺だけレベルアップな件 -Beyond the System-"
+      ],
+      "format": "MOVIE",
+      "year": 0,
+      "status": "ANNOUNCED"
+    },
+    {
+      "id": "kaiju-recap",
+      "title": "Kaiju No. 8: Mission Recon",
+      "labels": [
+        "怪獣8号 第1期総集編",
+        "怪獣8号 第1期総集編／同時上映「保科の休日」"
+      ],
+      "format": "MOVIE",
+      "year": 2025,
+      "status": "FINISHED"
+    },
+    {
+      "id": "kaiju-film",
+      "title": "Kaiju No. 8 Final Chapter",
+      "labels": [
+        "劇場版 怪獣8号",
+        "怪獣8号 完結編"
+      ],
+      "format": "MOVIE",
+      "year": 2027,
+      "status": "ANNOUNCED"
+    },
+    {
+      "id": "kaiju-special",
+      "title": "Kaiju No. 8: Hoshina's Day Off",
+      "labels": [
+        "保科の休日",
+        "怪獣8号 保科の休日"
+      ],
+      "format": "SPECIAL",
+      "year": 2025,
+      "status": "FINISHED"
+    },
+    {
+      "id": "kaiju-short",
+      "title": "Kaiju No. 8: Narumi's Week at Work",
+      "labels": [
+        "鳴海の平日",
+        "怪獣8号 鳴海の平日"
+      ],
+      "format": "ONA",
+      "year": 2026,
+      "status": "FINISHED"
+    }
+  ]
+}

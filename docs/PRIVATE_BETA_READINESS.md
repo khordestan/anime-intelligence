@@ -86,6 +86,13 @@ editions and on six preselected calendar-day fields. The three announced
 editions and the online edition were not evaluated there. The result
 corroborates that slice, not broad accuracy or a confirmed-release feed.
 
+The [separate bangumi-data export comparison](evidence/bangumi-data-0.3.239/README.md)
+found six unique label candidates among sixteen fixed editions and one
+special/movie format disagreement. The snapshot does not contain the
+episode evidence required here. Keep this as an offline cross-check; see
+the [other screened metadata sources](PROVIDERS.md#additional-metadata-sources-screened-on-2026-12-11)
+for storage and redistribution boundaries.
+
 A [separate historical alternate-TV check](evidence/madb-1.2.22-alternate-tv/README.md)
 could corroborate a regular episode total for just one of four frozen
 publisher-reviewed editions. The archive had one conflicting total, one
