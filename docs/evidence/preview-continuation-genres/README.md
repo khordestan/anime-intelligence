@@ -28,16 +28,23 @@ Terraforming entry or another adaptation. Genres remain separate from
 non-spoiler style, watch history, release counts and track availability.
 No review proves that an unlisted genre does not apply.
 
-The new labels seed only fresh local previews. The retained refresh accepts
-either kind of complete Fire Force or Dr. Stone pack verbatim; it does not
-rewrite earlier records or add missing genre labels to an existing rehearsal.
-The catalog and filters use the same normalized local observations, with
-no changes to series dimensions, dates, follows or alert events.
+Fresh previews already have the labels. The ordinary retained refresh
+still accepts either complete Fire Force or Dr. Stone pack as-is and does
+not add genres to an existing pack. The separate opt-in
+`-add-reviewed-tv-genres` can apply these labels to a compatible retained
+synthetic preview with the complete classic TV, Fire Force and Dr. Stone
+packs already installed. Start the updated CLI with that flag and the same
+`-rehearsal-state` path. It adds only genre arrays to the exact earlier
+editions, refuses conflicts including a late mismatched pack, and is a
+no-op on already-reviewed packs. It does not re-import snapshots, change
+observation timestamps or modify title identity, progress, notes, ratings,
+follows, dates or alert work. It does not repair other or partially
+installed packs.
 
 Reproduce tests with disposable PostgreSQL 17 tools:
 
 ```sh
 LOCAL_PREVIEW_INTEGRATION=1 go test -race -count=1 -v \
-  -run 'TestFreshPreviewReviewedGenres|TestReviewedCatalogRefreshIsAtomic|TestFreshPreviewCatalogCoverageAudit' \
+  -run 'TestFreshPreviewReviewedGenres|TestReviewedCatalogRefresh(RetainedTVGenres|IsAtomic)|TestFreshPreviewCatalogCoverageAudit' \
   ./cmd/local-preview
 ```
