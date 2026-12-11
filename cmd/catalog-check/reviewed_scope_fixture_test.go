@@ -36,8 +36,8 @@ func TestReviewedEpisodeScopeFixtureDoesNotAssertReleases(t *testing.T) {
 	}
 	wantBreadth := map[string]feed.FieldTitleCoverage{
 		"episodeCount": {Reviewed: 2, WithEvidence: 1},
-		"mediaType":    {Reviewed: 2, WithEvidence: 2},
-		"releaseYear":  {Reviewed: 2, WithEvidence: 2},
+		"mediaType":    {Reviewed: 2, WithEvidence: 2, FullyCorrect: 2},
+		"releaseYear":  {Reviewed: 2, WithEvidence: 2, FullyCorrect: 2},
 		"title":        {Reviewed: 2, WithEvidence: 2},
 	}
 	if !reflect.DeepEqual(accuracy.FieldTitleCoverage, wantBreadth) {

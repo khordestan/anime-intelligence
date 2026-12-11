@@ -257,8 +257,8 @@ func TestQualityGateRequiresDistinctTitlesWithEvidence(t *testing.T) {
 		return accuracy
 	}
 	got := compare()
-	if got.FieldTitleCoverage[field] != (FieldTitleCoverage{Reviewed: 3, WithEvidence: 1}) ||
-		got.FieldTitleCoverage[dateField] != (FieldTitleCoverage{Reviewed: 2, WithEvidence: 1}) ||
+	if got.FieldTitleCoverage[field] != (FieldTitleCoverage{Reviewed: 3, WithEvidence: 1, FullyCorrect: 1}) ||
+		got.FieldTitleCoverage[dateField] != (FieldTitleCoverage{Reviewed: 2, WithEvidence: 1, FullyCorrect: 1}) ||
 		got.FieldTitleCoverage["releasedAt.DUB"] != (FieldTitleCoverage{}) {
 		t.Fatalf("incorrect exact per-field/track breadth: %+v", got.FieldTitleCoverage)
 	}
@@ -293,5 +293,91 @@ func TestQualityGateRequiresDistinctTitlesWithEvidence(t *testing.T) {
 		if _, err := EvaluateQuality(policy, candidate.Coverage(), &got); err == nil {
 			t.Fatalf("bad breadth threshold accepted: %d", invalid)
 		}
+	}
+}
+
+func TestQualityGateRequiresFullyCorrectReviewedTitles(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	release := now.Add(-24 * time.Hour)
+	wrong := release.Add(time.Minute)
+	longRun := make([]Episode, 24)
+	for i := range longRun {
+		longRun[i] = Episode{Number: i + 1, Track: "SUB", ReleasedAt: &release}
+	}
+	shortRun := []Episode{
+		{Number: 1, Track: "SUB", ReleasedAt: &release},
+		{Number: 2, Track: "SUB", ReleasedAt: &release},
+		{Number: 1, Track: "DUB", ReleasedAt: &release},
+	}
+	reference := Snapshot{Version: 1, Provider: "synthetic", ObservedAt: now, Titles: []Title{
+		{ExternalID: "long", Title: "Synthetic original", MediaType: "TV", Status: "FINISHED", Episodes: longRun},
+		{ExternalID: "short", Title: "Synthetic returning season", MediaType: "TV", Status: "FINISHED", Episodes: shortRun},
+		{ExternalID: "missing", Title: "Synthetic missing installment", MediaType: "TV", Status: "FINISHED", Episodes: shortRun[:1]},
+		{ExternalID: "unjudged", Title: "Synthetic announced installment", MediaType: "TV", Status: "ANNOUNCED"},
+	}}
+	candidate := reference
+	candidate.Titles = []Title{reference.Titles[0], reference.Titles[1], reference.Titles[3]}
+	candidate.Titles[1].Episodes = slices.Clone(shortRun)
+	// The first SUB episode is wrong even though the
+	// later episode and the other track match.
+	candidate.Titles[1].Episodes[0].ReleasedAt = &wrong
+	const field, otherTrack = "releasedAt.SUB", "releasedAt.DUB"
+	policy, err := DecodeQualityPolicy(strings.NewReader(`{
+		"version":1,"minTitles":3,"accuracy":{
+			"releasedAt.SUB":{"minJudgments":27,"minCorrectRate":0.9,"minTitlesWithEvidence":2},
+			"releasedAt.DUB":{"minJudgments":1,"minCorrectRate":1,"minFullyCorrectTitleRate":1}
+		}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(candidate Snapshot) (FieldAccuracy, QualityReport) {
+		t.Helper()
+		accuracy, err := CompareReviewedFields(candidate, reference, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		report, err := EvaluateQuality(policy, candidate.Coverage(), &accuracy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return accuracy, report
+	}
+	accuracy, legacy := check(candidate)
+	if !legacy.Passed || legacy.Accuracy[field].FullyCorrectTitles != nil ||
+		accuracy.Fields[field] != (JudgedField{Correct: 25, Mismatch: 1, Missing: 1}) ||
+		accuracy.FieldTitleCoverage[field] != (FieldTitleCoverage{Reviewed: 3, WithEvidence: 2, FullyCorrect: 1}) ||
+		accuracy.FieldTitleCoverage[otherTrack] != (FieldTitleCoverage{Reviewed: 1, WithEvidence: 1, FullyCorrect: 1}) {
+		t.Fatalf("unexpected legacy result: %+v %+v", accuracy, legacy)
+	}
+
+	rule := policy.Accuracy[field]
+	bound := 0.75
+	rule.MinFullyCorrectTitleRate = &bound
+	policy.Accuracy[field] = rule
+	_, blocked := check(candidate)
+	r := blocked.Accuracy[field]
+	rc := r.FullyCorrectTitles
+	if blocked.Passed || r.Passed || r.Rate == nil || *r.Rate < 0.9 || r.TitleBreadth == nil || !r.TitleBreadth.Passed ||
+		rc == nil || rc.Reviewed != 3 || rc.FullyCorrect != 1 || rc.Rate == nil || *rc.Rate != 1.0/3 || rc.MinimumRate != 0.75 || rc.Passed ||
+		!blocked.Accuracy[otherTrack].Passed {
+		t.Fatalf("long series masked failures on other titles: %+v %+v", r, rc)
+	}
+	_, corrected := check(reference)
+	if !corrected.Passed || !corrected.Accuracy[field].FullyCorrectTitles.Passed ||
+		*corrected.Accuracy[field].FullyCorrectTitles.Rate != 1 {
+		t.Fatalf("fully correct reference did not pass: %+v", corrected)
+	}
+	for _, invalid := range []float64{-0.01, 1.01} {
+		bound = invalid
+		if _, err := EvaluateQuality(policy, candidate.Coverage(), &accuracy); err == nil {
+			t.Fatalf("accepted out-of-range minimum: %v", invalid)
+		}
+	}
+	bound = 0
+	delete(accuracy.FieldTitleCoverage, field)
+	absent, err := EvaluateQuality(policy, candidate.Coverage(), &accuracy)
+	if err != nil || absent.Passed || absent.Accuracy[field].FullyCorrectTitles.Rate != nil {
+		t.Fatalf("zero threshold with no scored titles should not pass: %+v %v", absent, err)
 	}
 }

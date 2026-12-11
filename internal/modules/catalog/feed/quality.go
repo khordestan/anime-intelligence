@@ -17,17 +17,19 @@ type QualityPolicy struct {
 }
 
 type AccuracyThreshold struct {
-	MinJudgments          int      `json:"minJudgments"`
-	MinCorrectRate        *float64 `json:"minCorrectRate"`
-	MinTitlesWithEvidence *int     `json:"minTitlesWithEvidence,omitempty"`
+	MinJudgments             int      `json:"minJudgments"`
+	MinCorrectRate           *float64 `json:"minCorrectRate"`
+	MinTitlesWithEvidence    *int     `json:"minTitlesWithEvidence,omitempty"`
+	MinFullyCorrectTitleRate *float64 `json:"minFullyCorrectTitleRate,omitempty"`
 }
 
 type QualityResult struct {
-	Numerator    int                 `json:"numerator"`
-	Denominator  int                 `json:"denominator"`
-	Rate         *float64            `json:"rate"`
-	Passed       bool                `json:"passed"`
-	TitleBreadth *TitleBreadthResult `json:"titleBreadth,omitempty"`
+	Numerator          int                  `json:"numerator"`
+	Denominator        int                  `json:"denominator"`
+	Rate               *float64             `json:"rate"`
+	Passed             bool                 `json:"passed"`
+	TitleBreadth       *TitleBreadthResult  `json:"titleBreadth,omitempty"`
+	FullyCorrectTitles *TitleAccuracyResult `json:"fullyCorrectTitles,omitempty"`
 }
 
 type TitleBreadthResult struct {
@@ -35,6 +37,14 @@ type TitleBreadthResult struct {
 	WithEvidence int  `json:"withEvidence"`
 	Minimum      int  `json:"minimum"`
 	Passed       bool `json:"passed"`
+}
+
+type TitleAccuracyResult struct {
+	Reviewed     int      `json:"reviewed"`
+	FullyCorrect int      `json:"fullyCorrect"`
+	Rate         *float64 `json:"rate"`
+	MinimumRate  float64  `json:"minimumRate"`
+	Passed       bool     `json:"passed"`
 }
 
 type ObservationSkewResult struct {
@@ -104,16 +114,27 @@ func EvaluateQuality(policy QualityPolicy, coverage SnapshotCoverage, reference 
 		}
 		scored := reference.Fields[field]
 		result := qualityRate(scored.Correct, scored.Correct+scored.Missing+scored.Mismatch, threshold.MinJudgments, *threshold.MinCorrectRate)
+		breadth := reference.FieldTitleCoverage[field]
 		if minimum := threshold.MinTitlesWithEvidence; minimum != nil {
 			if *minimum < 1 || *minimum > 10000 {
 				return QualityReport{}, ErrInvalid
 			}
-			breadth := reference.FieldTitleCoverage[field]
 			result.TitleBreadth = &TitleBreadthResult{
 				Reviewed: breadth.Reviewed, WithEvidence: breadth.WithEvidence, Minimum: *minimum,
 				Passed: breadth.WithEvidence >= *minimum,
 			}
 			result.Passed = result.Passed && result.TitleBreadth.Passed
+		}
+		if minimum := threshold.MinFullyCorrectTitleRate; minimum != nil {
+			if !validQualityRate(*minimum) {
+				return QualityReport{}, ErrInvalid
+			}
+			byTitle := qualityRate(breadth.FullyCorrect, breadth.Reviewed, 1, *minimum)
+			result.FullyCorrectTitles = &TitleAccuracyResult{
+				Reviewed: breadth.Reviewed, FullyCorrect: breadth.FullyCorrect,
+				Rate: byTitle.Rate, MinimumRate: *minimum, Passed: byTitle.Passed,
+			}
+			result.Passed = result.Passed && byTitle.Passed
 		}
 		out.Accuracy[field] = result
 		out.Passed = out.Passed && result.Passed

@@ -53,6 +53,18 @@ This blocks many reviewed episodes of just one long show from standing in for
 several titles. It does not show that the sample is representative, measure
 catalog-wide availability, or change existing policies without that field.
 
+For an equal-weight check, `fullyCorrect` counts only reviewed titles where
+every judgment for that field matches. Use the optional
+`minFullyCorrectTitleRate` (0–1) alongside the usual field rule. For example,
+the overall episode rate can pass with 25 of 27 correct judgments, while the
+title rate fails because only one of three reviewed titles has every judged
+value correct. A missing title or a single missing or conflicting judgment
+prevents that title from counting as fully correct. A title with no judgments
+for the field is outside the denominator, and zero judged titles cannot pass.
+A correct DUB record cannot repair a SUB judgment. The result appears under
+`quality.accuracy.<field>.fullyCorrectTitles`. This gate does not score
+unjudged episodes or establish representative accuracy on its own.
+
 Add `-review-discrepancies` to an offline comparison to locate individual missing or mismatched judgments. The optional `accuracyReview` lists the external title ID, field, outcome, and the episode and track for schedule fields. It lists up to 1,000 discrepancies in reference order and counts the rest in `omitted`. The aggregate accuracy report and quality thresholds still use all judgments. The review output excludes field values.
 
 ### Historical cross-source check for Detective Conan Episode “ONE”
