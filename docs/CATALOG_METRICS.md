@@ -135,7 +135,7 @@ starts a preview, builds the dashboard or reads the database directly.
 ```sh
 go run ./cmd/local-preview -audit-catalog -api-port=8080
 # Optional: require the separately verified count for this exact seed.
-go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=137
+go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=143
 ```
 
 The command walks anonymous keyset pages through the same public routes as
@@ -352,3 +352,11 @@ details audit also counts **59/109 TV** editions with a genre. The installed
 edition count, reviewed styles, historical dates, plans and zero timed
 confirmations are unchanged. This tests each exact edition's positive genre
 evidence and public filter, not representative genre accuracy.
+
+[Six returning fantasy TV editions](evidence/preview-returning-isekai/README.md)
+bring fresh-preview coverage to **143 editions (141 real and 2 fictional)**.
+Known real episode-format totals are **112/121**, genres **68/141**
+(**59/115 TV**), and reviewed styles **26/141**. Two studied broadcasts
+bring the historical total to **91 days across 20 works**. The seven plans
+are three year-only, three month-only, and one day-precision. There are
+still no timed episode predictions, confirmations or delivery work.

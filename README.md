@@ -85,7 +85,7 @@ go run ./cmd/local-preview -audit-catalog -api-port=8080
 This returns aggregate coverage without signing in or starting another
 preview. Use the same API port as the running preview. To reject a count
 different from a separately checked baseline, also pass
-`-expect-catalog-editions=137` for the December 11 fresh seed.
+`-expect-catalog-editions=143` for the December 11 fresh seed.
 [What the audit measures](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
 
 If another local service uses port 3000 or 8080, choose distinct unused ports above 1023, for example:
