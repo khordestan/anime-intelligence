@@ -334,7 +334,7 @@ Existing retained previews keep their original title IDs and progress. Files
 made with an older random-ID catalog can still mismatch a fresh preview.
 Keep the original rehearsal; do not delete it based on a watch-list download.
 
-For the alert walkthrough, add **Local Preview: Sample Season 1** to My Library, then choose **Manage release alerts** and follow it with **SUB** and **All linked seasons**. Type `release` in the preview terminal, then choose **Refresh alerts** in the dashboard. The fictional Season 2 episode is confirmed only in this disposable database and can notify only an eligible follow. Running `release` again does not create a duplicate. This is a local rehearsal, not a live availability feed or a public beta.
+For the alert walkthrough, open **Local Preview: Sample Season 1** in the catalog, choose **Release settings**, and select **Follow releases** with **SUB** and **All linked seasons and films**. Type `release` in the preview terminal, then choose **Refresh alerts** in the dashboard. The fictional Season 2 episode is confirmed only in this disposable database and can notify only an eligible follow. Running `release` again does not create a duplicate. This is a local rehearsal, not a live availability feed or a public beta.
 
 ### Single-user development
 

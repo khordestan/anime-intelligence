@@ -25,7 +25,7 @@ title is unfollowed when subscriptions could not be loaded. **Retry release
 subscriptions** only reloads those settings. Saving a follow does not check
 another inbox batch, and marking an alert read does not reload subscriptions.
 
-After importing a watch list, **Open release alert settings** in **My Library** opens and focuses the same panel. Use **Release settings** on a specific library entry to jump straight to that title, even when its existing follow is on a different settings page. Importing a watch list or opening either shortcut does not create or change a follow. Choose the title, track and season scope, then select **Follow releases** to opt in.
+After importing a watch list, **Open release alert settings** in **My Library** opens and focuses the same panel. Use **Release settings** on a specific library entry to jump straight to that title, even when its existing follow is on a different settings page. Importing a watch list or opening either shortcut does not create or change a follow. A verified account can also open a title's **Release settings** from catalog details, including after navigating to a linked film or season. This opens the exact current edition's settings without adding it to the watch list or starting a follow. Choose the title, track and scope, then select **Follow releases** to opt in.
 
 ## Remaining work
 
@@ -33,7 +33,7 @@ Operator backlog metrics, franchise curation/retractions, region/language availa
 
 ## Linked-season follows
 
-PUT follows now accepts scope=ANIME (default, this title/season) or FRANCHISE (all canonical titles connected through PREQUEL/SEQUEL relations). Changing scope replaces the previous scope for that title while retaining subscription time. DELETE accepts a matching scope query parameter; it defaults to ANIME for compatibility. The dashboard exposes This season / All linked seasons.
+PUT follows now accepts scope=ANIME (default, this title/season) or FRANCHISE (all canonical titles connected through PREQUEL/SEQUEL relations). Changing scope replaces the previous scope for that title while retaining subscription time. DELETE accepts a matching scope query parameter; it defaults to ANIME for compatibility. The dashboard exposes **Only this title** and **All linked seasons and films**.
 
 After a provider's initial baseline, a newly observed ANNOUNCED title (or UNKNOWN-to-ANNOUNCED transition) creates one durable canonical SEASON_ANNOUNCED event. First provider baselines do not generate announcement floods. Franchise followers receive eligible linked announcements and confirmed matching-track episode releases, including transitive sequels. Single-season followers do not expand scope. Other relation types do not establish franchise membership.
 

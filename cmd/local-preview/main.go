@@ -372,7 +372,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 		fmt.Fprintf(output, "Sign in: %s\nDisposable password: %s\n", previewEmail, state.keys.First)
 		fmt.Fprintln(output, "Use synthetic data only. Ctrl-C stops the preview and discards all of its changes.")
 	}
-	fmt.Fprintln(output, "To test an alert: add Local Preview: Sample Season 1 to My Library, follow it on SUB with All linked seasons, then type release here and press Enter.")
+	fmt.Fprintln(output, "To test an alert: open Local Preview: Sample Season 1 in the catalog, choose Release settings, follow it on SUB with All linked seasons and films, then type release here and press Enter.")
 	commands := make(chan string)
 	go func() {
 		reader := bufio.NewScanner(input)

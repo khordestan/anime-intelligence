@@ -775,7 +775,12 @@ export default function Home() {
                   </button>
                 )}
                 </div>
-                <CatalogDetails key={`search-catalog:${session?.user.id ?? "public"}:${a.id}`} client={client} id={a.id} title={a.title} onError={handleError} assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified} />
+                <CatalogDetails key={`search-catalog:${session?.user.id ?? "public"}:${a.id}`} client={client}
+                  id={a.id} title={a.title} onError={handleError}
+                  assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified}
+                  onOpenReleaseSettings={mode === "postgres" && session?.user.emailVerified
+                    ? target => releaseAlerts.current?.openSettings(target)
+                    : undefined} />
               </div>
             ))}
             {matchingCatalog.length > results.length && <button onClick={() => setCatalogResultLimit(current => current + 8)} className="text-sm text-violet-200 underline">Show more catalog matches</button>}
@@ -1095,7 +1100,7 @@ export default function Home() {
                 )}
                 {mode === "postgres" && session?.user.emailVerified && (
                   <button type="button" aria-label={"Open release settings for " + e.title}
-                    onClick={() => releaseAlerts.current?.openSettings(e.animeId)}
+                    onClick={() => releaseAlerts.current?.openSettings({ animeId: e.animeId, title: e.title })}
                     className="mt-2 text-xs text-violet-200 underline">Release settings</button>
                 )}
                 <CatalogDetails key={`catalog:${session?.user.id ?? "public"}:${e.animeId}`} client={client} id={e.animeId} title={e.title} onError={handleError} assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified} />

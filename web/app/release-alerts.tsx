@@ -30,11 +30,13 @@ async function followForTitle(client: ApiClient, id: string, signal?: AbortSigna
 
 const alertRefreshInterval = 60_000;
 
-export type ReleaseAlertsHandle = { openSettings: (animeId?: string) => void };
+type ReleaseSettingsTitle = { animeId: string; title: string };
+
+export type ReleaseAlertsHandle = { openSettings: (title?: ReleaseSettingsTitle) => void };
 
 export default function ReleaseAlerts({ client, library, onError, ref }: {
   client: ApiClient;
-  library: { animeId: string; title: string }[];
+  library: ReleaseSettingsTitle[];
   onError: (error: unknown) => void;
   ref?: Ref<ReleaseAlertsHandle>;
 }) {
@@ -43,13 +45,13 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   const heading = useRef<HTMLHeadingElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
   const visit = useRef(0);
-  const pendingTitle = useRef<{ animeId: string; visit: number } | null>(null);
+  const pendingTitle = useRef<{ target: ReleaseSettingsTitle; visit: number } | null>(null);
   const pendingFocus = useRef<number | null>(null);
   const [settingsVisit, setSettingsVisit] = useState(0);
   useImperativeHandle(ref, () => ({
-    openSettings(animeId) {
+    openSettings(target) {
       const currentVisit = ++visit.current;
-      pendingTitle.current = animeId ? { animeId, visit: currentVisit } : null;
+      pendingTitle.current = target ? { target, visit: currentVisit } : null;
       pendingFocus.current = null;
       setOpen(true);
       setSettingsVisit(currentVisit);
@@ -63,7 +65,8 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   const [followCursor, setFollowCursor] = useState("");
   const followPageCursor = useRef("");
   const [nextFollowCursor, setNextFollowCursor] = useState("");
-  const [selectedID, setSelectedID] = useState("");
+  const [selectedTitle, setSelectedTitle] = useState<ReleaseSettingsTitle | null>(null);
+  const selectedID = selectedTitle?.animeId ?? "";
   const selectedTitleID = useRef("");
   const [selectedFollow, setSelectedFollow] = useState<Follow | null>(null);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -197,7 +200,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       document.removeEventListener("visibilitychange", fetchSummary);
     };
   }, [client, open]);
-  const changeFollowView = useCallback(async (next: { cursor: string } | { animeId: string } | { retry: true }, focusVisit?: number) => {
+  const changeFollowView = useCallback(async (next: { cursor: string } | { title: ReleaseSettingsTitle | null } | { retry: true }, focusVisit?: number) => {
     if (inFlight.current) return;
     inFlight.current = true;
     const current = ++revision.current;
@@ -214,10 +217,10 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         setFollows(page.items);
         setNextFollowCursor(page.nextCursor ?? "");
       } else {
-        const follow = await followForTitle(client, next.animeId);
+        const follow = await followForTitle(client, next.title?.animeId ?? "");
         if (!alive.current || current !== revision.current || (focusVisit !== undefined && focusVisit !== visit.current)) return;
-        selectedTitleID.current = next.animeId;
-        setSelectedID(next.animeId);
+        selectedTitleID.current = next.title?.animeId ?? "";
+        setSelectedTitle(next.title);
         setSelectedFollow(follow);
         if (focusVisit !== undefined) pendingFocus.current = focusVisit;
       }
@@ -239,7 +242,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     if (!open || busy || followRead !== "ready" || inFlight.current || !pendingTitle.current) return;
     const target = pendingTitle.current;
     pendingTitle.current = null;
-    void changeFollowView({ animeId: target.animeId }, target.visit);
+    void changeFollowView({ title: target.target }, target.visit);
   }, [open, busy, followRead, settingsVisit, changeFollowView]);
   useEffect(() => {
     if (!open || busy || pendingFocus.current !== visit.current) return;
@@ -268,7 +271,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
         setFollows(items => items.filter(item => item.animeId !== followDraftID || (item.scope ?? "ANIME") !== correctedFollow));
         if (selectedTitleID.current === followDraftID) {
           selectedTitleID.current = "";
-          setSelectedID("");
+          setSelectedTitle(null);
           setSelectedFollow(null);
         }
       }
@@ -311,7 +314,10 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   for (const item of library) {
     if (!pagedFollows || item.animeId === selectedID) titles.set(item.animeId, item.title);
   }
+  if (selectedTitle) titles.set(selectedTitle.animeId, selectedTitle.title);
   for (const follow of displayedFollows.values()) titles.set(follow.animeId, follow.title);
+  const titleChoices = new Map(library.map(item => [item.animeId, item]));
+  if (selectedTitle && !titleChoices.has(selectedID)) titleChoices.set(selectedID, selectedTitle);
   return (
     <section aria-label="Release alerts" className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
       <button aria-expanded={open} aria-controls="release-alert-panel" onClick={() => {
@@ -330,7 +336,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       )}
       {open && <div id="release-alert-panel" className="mt-4">
         <h2 ref={heading} tabIndex={-1} className="font-semibold">Release alerts</h2>
-        <p className="mt-2 text-sm text-slate-400">Checks the unread badge while this tab is visible. An open history page stays in place without automatic refresh. Episode notices require confirmed releases; linked-season follows also include new announcements. Scheduled times can change.</p>
+        <p className="mt-2 text-sm text-slate-400">Checks the unread badge while this tab is visible. An open history page stays in place without automatic refresh. Release notices require confirmation. Franchise follows can include linked season and movie announcements. Scheduled times can change.</p>
         <button disabled={busy} onClick={() => void refresh()} className="mt-3 text-sm underline disabled:opacity-50">{cursor ? "Back to latest alerts" : "Refresh alerts"}</button>
         <p role="status" className="mt-2 text-sm text-slate-400">{busy ? "Loading release alerts…" : message}</p>
         {!cursor && catchingUp && <p className="mt-2 text-sm text-amber-200">More release alerts are waiting. {oldestPendingAt && <>The oldest pending release is from {new Date(oldestPendingAt).toLocaleString()}. </>}Refresh alerts to check the next batch.</p>}
@@ -342,17 +348,17 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
           <button type="button" disabled={busy} onClick={() => void changeFollowView({ retry: true })}
             className="mt-2 text-sm underline disabled:opacity-50">Retry release subscriptions</button>
         </>}
-        {showFollowRows && pagedFollows && library.length > 0 && (
+        {showFollowRows && pagedFollows && titleChoices.size > 0 && (
           <label className="mt-2 block text-sm">
-            Release settings for a library title
-            <select value={selectedID} disabled={busy} onChange={event => void changeFollowView({ animeId: event.target.value })}
+            Release settings for a title
+            <select value={selectedID} disabled={busy} onChange={event => void changeFollowView({ title: titleChoices.get(event.target.value) ?? null })}
               className="ml-2 rounded-lg border border-white/10 bg-slate-900 p-2 text-xs">
               <option value="">Choose a title</option>
-              {library.map(item => <option key={item.animeId} value={item.animeId}>{item.title}</option>)}
+              {Array.from(titleChoices.values(), item => <option key={item.animeId} value={item.animeId}>{item.title}</option>)}
             </select>
           </label>
         )}
-        {showFollowRows && titles.size === 0 && <p className="mt-2 text-sm text-slate-400">{pagedFollows ? "No followed releases on this page." : "Add an anime to your library to follow its releases."}</p>}
+        {showFollowRows && titles.size === 0 && <p className="mt-2 text-sm text-slate-400">{pagedFollows ? "No followed releases on this page." : "Open a title in the catalog to choose its release settings."}</p>}
         {showFollowRows && <ul className="mt-3 space-y-3">
           {Array.from(titles, ([id, title]) => {
             const follow = displayedFollows.get(id);
@@ -363,7 +369,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
               <select aria-label={"Release scope " + title} value={draft?.scope ?? follow?.scope ?? "ANIME"} disabled={busy}
                 onChange={e => setFollowDrafts(current => ({ ...current, [id]: { ...current[id], scope: e.target.value } }))}
                 className="rounded-lg border border-white/10 bg-slate-900 p-2 text-xs">
-                <option value="ANIME">This season</option><option value="FRANCHISE">All linked seasons</option>
+                <option value="ANIME">Only this title</option><option value="FRANCHISE">All linked seasons and films</option>
               </select>
               <select aria-label={"Release track " + title} value={draft?.track ?? follow?.track ?? "SUB"}
                 disabled={busy} onChange={e => setFollowDrafts(current => ({ ...current, [id]: { ...current[id], track: e.target.value } }))}
@@ -421,7 +427,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
             className="ml-2 rounded-lg border border-white/10 bg-slate-950 p-2">
             <option value="">All notifications</option>
             <option value="release">Confirmed releases</option>
-            <option value="announcement">Linked season announcements</option>
+            <option value="announcement">Linked season and film announcements</option>
             <option value="schedule">Schedule notices</option>
           </select>
         </label>

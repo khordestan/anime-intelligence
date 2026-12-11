@@ -27,8 +27,9 @@ type Details = {
   confirmedEpisodeDates?: { number: number; date: string; reference: string; provider?: string }[];
   episodes: { provider?: string; number: number; track: string; scheduledAt?: string; releasedAt?: string; revision: number }[];
 };
-export default function CatalogDetails({ client, id, title, onError, assistedAnalysis }: {
+export default function CatalogDetails({ client, id, title, onError, assistedAnalysis, onOpenReleaseSettings }: {
   client: ApiClient; id: string; title: string; assistedAnalysis?: boolean; onError?: (error: unknown) => void;
+  onOpenReleaseSettings?: (target: { animeId: string; title: string }) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [requestedId, setRequestedId] = useState(id);
@@ -74,6 +75,10 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
         {error && <div role="alert" className="mt-2 text-xs text-rose-200">{error} <button onClick={() => void load(requestedId)} className="underline">Retry catalog details</button></div>}
         {details && <div className="mt-3 space-y-2">
           <h4 className="font-semibold">{details.anime.title}</h4>
+          {onOpenReleaseSettings && <button type="button" disabled={busy}
+            aria-label={"Open catalog release settings for " + details.anime.title}
+            onClick={() => onOpenReleaseSettings({ animeId: details.anime.id, title: details.anime.title })}
+            className="text-xs text-violet-200 underline disabled:opacity-50">Release settings</button>}
           {details.anime.id.toLowerCase() !== requestedId.toLowerCase() && (
             <p className="text-xs text-slate-400">This link points to a merged title. Showing the current catalog record.</p>
           )}
