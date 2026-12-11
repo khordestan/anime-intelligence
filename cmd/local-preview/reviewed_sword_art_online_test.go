@@ -90,11 +90,25 @@ func TestFreshPreviewReviewedSwordArtOnline(t *testing.T) {
 			d.Anime.Status != "FINISHED" || d.Anime.ReleaseYear != tc.year ||
 			d.Anime.EpisodeCount != tc.total || d.Anime.EpisodeCountKnown != (tc.total != 0) ||
 			d.SeasonNumber != tc.season || d.PartNumber != tc.part || d.PremierePlan != nil ||
-			len(d.Episodes)+len(d.ConfirmedEpisodeDates)+len(d.CuratedFeatures) != 0 ||
+			len(d.Episodes)+len(d.ConfirmedEpisodeDates) != 0 ||
 			!slices.ContainsFunc(d.Relations, func(r store.CatalogRelation) bool {
 				return r.AnimeID == id(tc.link) && r.Type == tc.relation
 			}) {
 			t.Fatalf("incorrect exact evidence or relation for %s: %+v", tc.key, d)
+		}
+		wantStyles := 0
+		if tc.key == "ordinal-scale" {
+			wantStyles = 2
+			for _, key := range []string{generalLeveling, insideLeveling} {
+				if !slices.ContainsFunc(d.CuratedFeatures, func(f store.CuratedCatalogFeature) bool {
+					return f.Key == key && f.PublicReference == ordinalScaleStyleReference
+				}) {
+					t.Fatalf("the exact movie lacks the public reference for %s", key)
+				}
+			}
+		}
+		if len(d.CuratedFeatures) != wantStyles {
+			t.Fatalf("reviewed game evidence appeared on the wrong edition or with wrong scope: %s", tc.key)
 		}
 	}
 	for _, tc := range []struct {

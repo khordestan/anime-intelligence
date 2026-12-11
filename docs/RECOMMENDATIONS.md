@@ -67,6 +67,12 @@ This synthetic example scores one retrieved positive out of two reviewed
 positives, not 100% recall, and leaves one of four works unjudged. It does
 not measure model quality, viewer satisfaction or representative ranking.
 
+The [restricted-runtime progression probe](evidence/personal-match-leveling-context/README.md)
+scores actual Personal Match responses for two synthetic taste briefs and nine
+exact public editions. Review labels remain out of ranking inputs. An added
+review made one relevant film retrievable in the wider list, but did not
+improve top-five recall on this small sample.
+
 ### Publisher-premise quality probe
 
 ```sh

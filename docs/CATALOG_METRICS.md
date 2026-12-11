@@ -375,7 +375,8 @@ brought the December 11 snapshot to 155 editions. The separately reviewed
 editions without release evidence, bringing the fresh preview to **164 editions
 (162 real and 2 fictional)**.
 Known episode-format totals are **125/135**, genres **68/162** (**59/125 TV**),
-and reviewed styles **26/162**. There are **93 historical calendar days
+and reviewed styles **27/162**, after a separate [exact film progression
+review](evidence/personal-match-leveling-context/README.md). There are **93 historical calendar days
 across 22 editions** and eight title-level plans (four year-only, three
 month-only, one exact day). The plan for the Kaiju No. 8 film is not a
 season or a confirmed release; the Solo Leveling film remains undated.
