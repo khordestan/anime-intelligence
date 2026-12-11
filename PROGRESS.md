@@ -4,14 +4,14 @@ Offline checkpoint updated 2026-12-11. Use [ROADMAP.md](ROADMAP.md) for the full
 
 ## Current offline beta checkpoint
 
-The disposable catalog now has 141 real editions, with 112 known totals
-across 121 episode-format editions, 68 editions with a genre, and 26 with a
-reviewed style. The [returning fantasy TV pack](docs/evidence/preview-returning-isekai/README.md)
-adds Shield Hero Seasons 4 and 5 and Mushoku Tensei's first two seasons and
-third-season parts. It keeps two year-only plans separate from exact
-historical days and counts only season-local numbered regular episodes.
-A compatible retained rehearsal can opt into all six editions without
-starting a new catalog or resetting either synthetic account's progress.
+The disposable catalog now has 147 real editions, with 117 known totals
+across 127 episode-format editions, 68 editions with a genre, and 26 with a
+reviewed style. The [Misfit and Tsukimichi TV packs](docs/evidence/preview-misfit-tsukimichi/README.md)
+add six editions through the fresh seed and ordinary add-only refresh. Misfit
+Season 2's second part displays the publisher range 13–24 alongside the
+part-local range 1–12. Tsukimichi Season 3 is announced without a year,
+date, episode total or schedule. The [returning fantasy TV pack](docs/evidence/preview-returning-isekai/README.md)
+remains separately available for compatible retained rehearsals.
 [Coverage and verification](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
 covers the local sample, not the production catalog.
 

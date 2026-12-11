@@ -168,16 +168,16 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if err := admin.QueryRow(ctx, "SELECT xmin::text FROM anime WHERE id=$1", overlordOriginalID).Scan(&overlordVersion); err != nil {
 		t.Fatal(err)
 	}
-	// A pre-existing canonical title clashes with the final pack.
+	// A pre-existing canonical title clashes with the final Tsukimichi pack.
 	// Even the already-staged Fire Force pack must roll back.
-	const conflict = "The Eminence in Shadow: Lost Echoes"
+	const conflict = tsukimichiTitle + " Season 3"
 	if _, err := admin.Exec(ctx, "INSERT INTO anime(canonical_title) VALUES($1)", conflict); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 0 || !errors.Is(err, errPreviewRefresh) {
 		t.Fatalf("late conflict did not refuse the full batch: %d %v", added, err)
 	}
-	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider, jujutsuKaisenPreviewProvider, alternateAdaptationProvider, edgerunnersPreviewProvider, overlordPreviewProvider, eminencePreviewProvider} {
+	for _, p := range []string{frierenPreviewProvider, blackCloverProvider, reviewedTVNumberingProvider, fireForcePreviewProvider, drStonePreviewProvider, dandadanPreviewProvider, jujutsuKaisenPreviewProvider, alternateAdaptationProvider, edgerunnersPreviewProvider, overlordPreviewProvider, eminencePreviewProvider, misfitPreviewProvider, tsukimichiPreviewProvider} {
 		exist(p, 0)
 	}
 	exist(previewFilmProvider, 10)
@@ -185,7 +185,7 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	if _, err := admin.Exec(ctx, "DELETE FROM anime WHERE canonical_title=$1", conflict); err != nil {
 		t.Fatal(err)
 	}
-	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 41 || err != nil {
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Minute)); added != 47 || err != nil {
 		t.Fatalf("refresh missing packs: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(2*time.Minute)); added != 0 || err != nil {
@@ -204,6 +204,8 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	exist(edgerunnersPreviewProvider, 2)
 	exist(overlordPreviewProvider, 7)
 	exist(eminencePreviewProvider, 3)
+	exist(misfitPreviewProvider, 3)
+	exist(tsukimichiPreviewProvider, 3)
 	var appliedAnchorVersion string
 	if err := admin.QueryRow(ctx, "SELECT xmin::text FROM anime WHERE id=$1", hunter2011).Scan(&appliedAnchorVersion); err != nil || appliedAnchorVersion != anchorVersion {
 		t.Fatal("the starter row was rewritten during retained refresh")
@@ -314,8 +316,8 @@ func TestReviewedCatalogRefreshInstallsAllMissingPacks(t *testing.T) {
 	defer curator.Close(ctx)
 	defer db.Close()
 	now := time.Now().UTC()
-	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 57 || err != nil {
-		t.Fatalf("expected 57 exact added records: %d %v", added, err)
+	if added, err := refreshPreviewCatalog(ctx, admin, now); added != 63 || err != nil {
+		t.Fatalf("expected 63 exact added records: %d %v", added, err)
 	}
 	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Second)); added != 0 || err != nil {
 		t.Fatalf("refresh replay: %d %v", added, err)

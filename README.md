@@ -85,7 +85,7 @@ go run ./cmd/local-preview -audit-catalog -api-port=8080
 This returns aggregate coverage without signing in or starting another
 preview. Use the same API port as the running preview. To reject a count
 different from a separately checked baseline, also pass
-`-expect-catalog-editions=143` for the December 11 fresh seed.
+`-expect-catalog-editions=149` for the December 11 fresh seed.
 [What the audit measures](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
 
 If another local service uses port 3000 or 8080, choose distinct unused ports above 1023, for example:
@@ -233,6 +233,9 @@ links the existing Overlord TV entry to three more seasons and adds three
 separate films. It also adds both The Eminence in Shadow TV seasons and the
 Lost Echoes film. Its May 2027 Japanese
 theatrical plan has no confirmed day and is not an episode release.
+The refresh also adds [Misfit and Tsukimichi TV editions](docs/evidence/preview-misfit-tsukimichi/README.md).
+Misfit Season 2 has two separately tracked 12-episode parts. Tsukimichi's
+third season is listed as announced, without a year or count.
 It accepts a complete, exact previously installed or richer fresh
 pack without reimporting or rewriting it. A new Demon Slayer pack includes
 [reviewed genres](docs/evidence/preview-demon-slayer/README.md#reviewed-genres);

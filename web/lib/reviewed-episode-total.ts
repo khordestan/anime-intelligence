@@ -15,13 +15,14 @@ type DetailsForEpisodeTotal = {
   fieldSources?: ReadonlyArray<{ field: string; mode: string; provider: string }>;
 };
 
-type Citation = Readonly<{ label: string; href: string }>;
+type Citation = Readonly<{ label: string; href: string; numberingNote?: string }>;
 
 type Review = Citation & {
   title: string;
   year: number;
   total: number;
   season?: number;
+  part?: number;
   provider: string;
   key: string;
   // A starter title can have a reviewed relation mapping without primary
@@ -34,6 +35,8 @@ const dandadan = "offline-preview-reviewed-dandadan";
 const adaptations = "offline-preview-reviewed-alternate-adaptations";
 const overlord = "offline-preview-reviewed-overlord";
 const eminence = "offline-preview-reviewed-eminence-in-shadow";
+const misfit = "offline-preview-reviewed-misfit";
+const tsukimichi = "offline-preview-reviewed-tsukimichi";
 
 // Fixed links from the bounded reviews in docs/evidence. The exact stable
 // preview UUID, provider mapping and visible fact must agree. These are count
@@ -99,6 +102,29 @@ const reviewed = new Map<string, Review>([
     title: "The Eminence in Shadow Season 2", year: 2023, total: 12, season: 2, provider: eminence, key: "season-2",
     label: "Official The Eminence in Shadow Season 2 archive", href: "https://shadow-garden.jp/2nd/story/",
   }],
+  ["944b285f-3999-8472-9184-38c3ef82ca59", {
+    title: "The Misfit of Demon King Academy", year: 2020, total: 13, season: 1, provider: misfit, key: "season-1",
+    label: "Aniplex’s 13-episode Season 1 announcement", href: "https://www.aniplex.co.jp/lineup/maougakuin/news/detail/?id=54508",
+  }],
+  ["a351857f-3d59-8330-aac5-95cafd5786f1", {
+    title: "The Misfit of Demon King Academy Season 2 Part 1", year: 2023, total: 12, season: 2, part: 1,
+    provider: misfit, key: "season-2-part-1",
+    label: "Official Misfit Season 2 episode archive", href: "https://maohgakuin.com/",
+  }],
+  ["d9af5ec2-6a06-8843-a656-726487347f87", {
+    title: "The Misfit of Demon King Academy Season 2 Part 2", year: 2024, total: 12, season: 2, part: 2,
+    provider: misfit, key: "season-2-part-2",
+    label: "Official Misfit Season 2 episode archive", href: "https://maohgakuin.com/",
+    numberingNote: "The official Season 2 episodes 13–24 are episodes 1–12 in this part’s tracker.",
+  }],
+  ["9ed0eb67-d4ad-81e6-9883-5c9428c4963c", {
+    title: "Tsukimichi: Moonlit Fantasy", year: 2021, total: 12, season: 1, provider: tsukimichi, key: "season-1",
+    label: "Official Tsukimichi Season 1 episode archive", href: "https://tsukimichi.com/1st/story/",
+  }],
+  ["d444cd56-314f-8f10-a39e-06e82ad946bd", {
+    title: "Tsukimichi: Moonlit Fantasy Season 2", year: 2024, total: 25, season: 2, provider: tsukimichi, key: "season-2",
+    label: "Official Tsukimichi Season 2 final volume", href: "https://tsukimichi.com/bd/vol4/",
+  }],
 ]);
 
 export function reviewedEpisodeTotalCitation(details: DetailsForEpisodeTotal, requestedId: string): Citation | undefined {
@@ -108,7 +134,7 @@ export function reviewedEpisodeTotalCitation(details: DetailsForEpisodeTotal, re
   if (!review || id !== requestedId.toLowerCase() || anime.title !== review.title ||
     anime.mediaType !== "TV" || anime.status !== "FINISHED" || anime.releaseYear !== review.year ||
     !anime.episodeCountKnown || anime.episodeCount !== review.total ||
-    details.seasonNumber !== review.season || details.partNumber !== undefined) return;
+    details.seasonNumber !== review.season || details.partNumber !== review.part) return;
 
   const primary = review.starter ? undefined : review.provider;
   if (details.provider !== primary) return;
@@ -121,5 +147,5 @@ export function reviewedEpisodeTotalCitation(details: DetailsForEpisodeTotal, re
     if ((source.field === "episodeCount" || source.field === "mediaType" || source.field === "releaseYear") &&
       (source.mode !== "BASE" || source.provider !== (primary ?? ""))) return;
   }
-  return { label: review.label, href: review.href };
+  return { label: review.label, href: review.href, ...(review.numberingNote ? { numberingNote: review.numberingNote } : {}) };
 }

@@ -135,7 +135,7 @@ starts a preview, builds the dashboard or reads the database directly.
 ```sh
 go run ./cmd/local-preview -audit-catalog -api-port=8080
 # Optional: require the separately verified count for this exact seed.
-go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=143
+go run ./cmd/local-preview -audit-catalog -api-port=8080 -expect-catalog-editions=149
 ```
 
 The command walks anonymous keyset pages through the same public routes as
@@ -360,3 +360,10 @@ Known real episode-format totals are **112/121**, genres **68/141**
 bring the historical total to **91 days across 20 works**. The seven plans
 are three year-only, three month-only, and one day-precision. There are
 still no timed episode predictions, confirmations or delivery work.
+
+The [Misfit and Tsukimichi TV packs](evidence/preview-misfit-tsukimichi/README.md)
+bring fresh-preview coverage to **149 editions (147 real and 2 fictional)**.
+Known episode-format totals are **117/127**, genres **68/147** (**59/121 TV**),
+and reviewed styles **26/147**. The six records add five exact regular totals
+and one undated announcement, not a calendar observation. The 91 historical
+days, seven plans and zero timed confirmations/predictions are unchanged.

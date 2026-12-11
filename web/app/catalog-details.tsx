@@ -88,6 +88,7 @@ export default function CatalogDetails({ client, id, title, onError, assistedAna
               Episode total source: {countCitation.label}
             </a>
           </p>}
+          {countCitation?.numberingNote && <p className="text-xs text-slate-400">{countCitation.numberingNote}</p>}
           {details.seasonNumber !== undefined && (
             <p className="text-xs text-slate-300">
               Season {details.seasonNumber}{details.partNumber !== undefined && " · Part " + details.partNumber}

@@ -62,3 +62,31 @@ test("existing starter identities need the installed mapping without a different
   assert.equal(reviewedEpisodeTotalCitation({ ...starter, externalIds: [] }, anchor), undefined);
   assert.equal(reviewedEpisodeTotalCitation({ ...starter, provider }, anchor), undefined);
 });
+
+test("the Misfit publisher numbering hint applies only to the exact second part", () => {
+  const misfit = "offline-preview-reviewed-misfit";
+  const id = "d9af5ec2-6a06-8843-a656-726487347f87";
+  const partTwo = {
+    anime: {
+      id, title: "The Misfit of Demon King Academy Season 2 Part 2", status: "FINISHED",
+      mediaType: "TV", releaseYear: 2024, episodeCountKnown: true, episodeCount: 12,
+    },
+    provider: misfit, seasonNumber: 2, partNumber: 2, externalIds: [{ provider: misfit, externalId: "season-2-part-2" }],
+  };
+  assert.deepEqual(reviewedEpisodeTotalCitation(partTwo, id), {
+    label: "Official Misfit Season 2 episode archive", href: "https://maohgakuin.com/",
+    numberingNote: "The official Season 2 episodes 13–24 are episodes 1–12 in this part’s tracker.",
+  });
+  assert.equal(reviewedEpisodeTotalCitation({ ...partTwo, partNumber: 1 }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation({ ...partTwo, partNumber: undefined }, id), undefined);
+  assert.equal(reviewedEpisodeTotalCitation({ ...partTwo, anime: { ...partTwo.anime, episodeCount: 24 } }, id), undefined);
+  const tsukimichi = "offline-preview-reviewed-tsukimichi";
+  const undated = {
+    anime: {
+      id: "cab4766c-cc74-810d-b104-a92107a09efe", title: "Tsukimichi: Moonlit Fantasy Season 3",
+      status: "ANNOUNCED", mediaType: "TV", episodeCountKnown: false,
+    },
+    provider: tsukimichi, seasonNumber: 3, externalIds: [{ provider: tsukimichi, externalId: "season-3" }],
+  };
+  assert.equal(reviewedEpisodeTotalCitation(undated, undated.anime.id), undefined);
+});
