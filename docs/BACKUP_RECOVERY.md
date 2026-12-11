@@ -85,25 +85,37 @@ deleted accounts, outdated email ownership and queued mail. Database checksums
 and a green readiness probe cannot identify those later changes.
 
 Use a distinct database name for the isolated restore. Record the expected
-name separately before connecting, and independently verify the service's host
-and port against your recovery plan. Do not copy the expected name from an
-unverified connection. A name match alone cannot distinguish same-named
-databases on different servers.
+name and PostgreSQL system identifier separately from the service connection
+used to execute the recovery script. The recovery operator can record the
+identifier from the verified isolated cluster's provisioning metadata or,
+in a separately verified connection, from
+`SELECT system_identifier::text FROM pg_catalog.pg_control_system()`.
+Do not copy the expected values from an unverified connection. Verify the
+service host and port against the approved recovery plan and confirm the
+cluster is isolated from callers and outbound delivery. The same system
+identifier can appear on physical clones and replicas, so a database name
+and system identifier match is not proof of isolation.
 
-While all writers are stopped, set `EXPECTED_RESTORED_DATABASE` to that recorded
-name and run the manual script against the isolated target:
+While all writers are stopped, supply both independently recorded values:
 
 ```sh
 : "${EXPECTED_RESTORED_DATABASE:?set the independently recorded restore database name}"
-printf '%s\n' "SET app.recovery_expected_database TO :'expected_recovery_database';" |
+: "${EXPECTED_RESTORED_SYSTEM_ID:?set the independently recorded PostgreSQL system identifier}"
+printf '%s\n' \
+  "SET app.recovery_expected_database TO :'expected_recovery_database';" \
+  "SET app.recovery_expected_system_id TO :'expected_recovery_system_id';" |
   PGSERVICE=anime_isolated_restore psql -X --no-password -v ON_ERROR_STOP=1 \
     --set=expected_recovery_database="$EXPECTED_RESTORED_DATABASE" \
+    --set=expected_recovery_system_id="$EXPECTED_RESTORED_SYSTEM_ID" \
     --file=- --file=deployments/recovery-fence.sql
 ```
 
-The script refuses a missing or mismatched name before taking table locks or
-changing account/product data. A successful fence consumes the confirmation in
-that connection; deliberately set it again for an isolated retry.
+The script refuses either missing or mismatched value before taking table
+locks or changing account/product data. The administrator must also be able
+to read `pg_control_system()`; insufficient access fails closed rather than
+writing any changes. Do not grant that access to the application runtime.
+A successful fence consumes both confirmations in that connection;
+deliberately supply both again for an isolated retry.
 
 This administrator-only transaction takes exclusive locks, sets active accounts'
 `locked_until` to PostgreSQL infinity, revokes all sessions and unconsumed proofs,
@@ -173,7 +185,7 @@ CI's `recovery` job uses PostgreSQL 17 for both clients and server. It verifies:
   historical resurrection hazard after a later password change/account deletion.
 - Missing-key preservation, compatible-key inbox/mail resumption and single-use
   proof redemption, using an in-memory sender only.
-- Fencing privilege and target-name rejection, full rollback after an injected
+- Fencing privilege and target name/system-identifier rejection, full rollback after an injected
   mid-script error, deliberate psql retry, rejection of historical
   passwords/bearers/proofs, and notification queue/consent erasure,
   deletion reconciliation and disabled-account recovery rejection.

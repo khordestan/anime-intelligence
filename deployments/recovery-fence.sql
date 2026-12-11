@@ -3,14 +3,16 @@
 -- This blocks password login until a fresh reset, revokes sessions/proofs and
 -- discards ALL restored identity requests/mail. No queue keys are needed.
 -- Reconcile post-backup deletions/account changes before permitting recovery.
--- Set app.recovery_expected_database in this connection to the separately
--- recorded name of the isolated target. See docs/BACKUP_RECOVERY.md.
+-- Set both app.recovery_expected_database and app.recovery_expected_system_id
+-- to the separately verified identity of the isolated target. See docs/BACKUP_RECOVERY.md.
 -- This is deliberately not a migration.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 SET LOCAL search_path = pg_catalog, public;
 DO $guard$
+DECLARE
+  actual_system_id text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles
                  WHERE rolname = current_user AND (rolsuper OR rolbypassrls)) THEN
@@ -23,9 +25,19 @@ BEGIN
     RAISE EXCEPTION 'offline recovery requires an explicit matching target database name'
       USING ERRCODE = '55000';
   END IF;
-  -- Require a new explicit confirmation for another successful execution
-  -- on this same connection. Failures still roll back the whole transaction.
+  -- Identically named databases on independently initialized clusters must
+  -- not be interchangeable. Physical replicas/clones can share this ID:
+  -- independent endpoint and isolation checks are still required.
+  SELECT system_identifier::text INTO STRICT actual_system_id FROM pg_catalog.pg_control_system();
+  IF nullif(pg_catalog.current_setting('app.recovery_expected_system_id', true), '')
+       IS DISTINCT FROM actual_system_id THEN
+    RAISE EXCEPTION 'offline recovery requires an explicit matching PostgreSQL system identifier'
+      USING ERRCODE = '55000';
+  END IF;
+  -- Require both confirmations again for another successful execution on
+  -- this connection. Failures roll back the whole transaction.
   PERFORM pg_catalog.set_config('app.recovery_expected_database', '', false);
+  PERFORM pg_catalog.set_config('app.recovery_expected_system_id', '', false);
 END $guard$;
 
 LOCK TABLE public.users, public.auth_sessions, public.auth_challenges,
