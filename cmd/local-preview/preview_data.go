@@ -123,6 +123,10 @@ func seedPreviewCatalog(ctx context.Context, admin, curator *pgx.Conn, now time.
 		return err
 	}
 
+	if err := seedReviewedTheatricalContinuations(ctx, admin, now); err != nil {
+		return err
+	}
+
 	if err := seedReviewedDiscoveryStyles(ctx, admin, curator, now); err != nil {
 		return err
 	}

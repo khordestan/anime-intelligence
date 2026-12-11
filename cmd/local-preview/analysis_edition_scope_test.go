@@ -76,6 +76,7 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 		{"unnumbered edition does not prove a season", terraforming, "How many episodes are in season 5?", "episodeCount", "", true, 0, ""},
 		{"part wording cannot borrow a whole edition date", stone, "When did episode 37 of the third cour air?", "confirmedReleases", "", true, 37, ""},
 		{"same selected edition date", stone, "When did episode 37 of season 4 air?", "confirmedReleases", "", false, 37, "2026-06-25"},
+		{"theatrical year is not a TV season year", previewTitleID(kaijuTheatricalProvider, "final-chapter").String(), "What is the release year of Kaiju No. 8 Season 3?", "releaseYear", "", true, 0, ""},
 		{"Persian film cannot borrow TV year", mugenTV, "سال انتشار فیلم قطار موگن چیه؟", "releaseYear", "", true, 0, ""},
 		{"Persian film selected", mugenFilm, "سال انتشار فیلم قطار موگن چیه؟", "releaseYear", "2020", false, 0, ""},
 		{"film cannot borrow TV count", mugenTV, "How many episodes does the Mugen Train movie have?", "episodeCount", "", true, 0, ""},

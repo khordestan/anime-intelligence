@@ -62,6 +62,8 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 				anchors, anchorErr = reviewedOverlordAnchors(ctx, tx)
 			case shieldReturnProvider:
 				anchors, anchorErr = reviewedShieldReturnAnchors(ctx, tx)
+			case soloTheatricalProvider, kaijuTheatricalProvider:
+				anchors, anchorErr = reviewedTheatricalAnchors(ctx, tx, b.snapshot.Provider)
 			}
 			if anchorErr != nil {
 				return anchorErr
