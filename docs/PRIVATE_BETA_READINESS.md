@@ -100,6 +100,12 @@ publisher-reviewed editions. The archive had one conflicting total, one
 omitted total, and one unresolved collection identity. Keep the manual TV
 totals and do not use the archive to backfill missing totals automatically.
 
+A [separate Sword Art Online comparison](evidence/preview-sword-art-online/TVMAZE_COMPARISON.md)
+agrees on the four regular episode ranges but exposes a distinct source
+ordinal for War of Underworld. Keep that manually reviewed canonical part
+number and fail closed on aggregate or mismatched edition questions, rather
+than adopting another collection's season label.
+
 The [offline analyst evidence gate](CATALOG_ANALYST.md#verify-actual-bilingual-evidence-not-just-selected-topics)
 complements topic selection by checking exact values, citations and unknowns
 against the restricted PostgreSQL preview. Its 16 frozen questions are

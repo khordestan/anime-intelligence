@@ -36,3 +36,7 @@ The fresh preview separately records [two reviewed game-progression traits
 on the exact Ordinal Scale film](../personal-match-leveling-context/README.md).
 Neither fresh setup nor the additive retained refresh starts a provider
 process or creates release events or notices.
+
+The [separate television listing comparison](TVMAZE_COMPARISON.md) agrees
+on the four regular episode ranges, but calls War of Underworld “Season 4.”
+That provider's ordinal is not a canonical tracker alias.

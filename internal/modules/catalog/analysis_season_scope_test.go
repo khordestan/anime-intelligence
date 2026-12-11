@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
@@ -63,6 +64,17 @@ func TestAnalysisQuestionEditionPartsAndCours(t *testing.T) {
 		{"How many episodes in season 4 cour 3?", analysisEditionScope{season: 4, cour: true}},
 		{"کور دوم چند قسمته؟", analysisEditionScope{cour: true}},
 		{"How many episodes in both cours?", analysisEditionScope{cour: true}},
+		{"How many episodes across both parts?", analysisEditionScope{part: -1}},
+		{"How many episodes across the two parts?", analysisEditionScope{part: -1}},
+		{"How many episodes are in all three parts?", analysisEditionScope{part: -1}},
+		{"هر دو پارت چند قسمته؟", analysisEditionScope{part: -1}},
+		{"مجموع قسمت‌های هر دو بخش چقدره؟", analysisEditionScope{part: -1}},
+		{"هر دوبخش چند قسمته؟", analysisEditionScope{part: -1}},
+		{"هر دو فصل چند قسمته؟", analysisEditionScope{season: -1}},
+		{"How many episodes in both seasons?", analysisEditionScope{season: -1}},
+		{"How many episodes are in part two?", analysisEditionScope{part: 2}},
+		{"How many episodes about both partners?", analysisEditionScope{}},
+
 		{"How many episodes about the second course?", analysisEditionScope{}},
 		{"How many episodes about the first partnership?", analysisEditionScope{}},
 		{"What is the release year of the Mugen Train MOVIE?", analysisEditionScope{mediaType: "MOVIE"}},
@@ -151,9 +163,30 @@ func TestAnalyzeSeasonGuardPerEdition(t *testing.T) {
 	}
 }
 
-func TestAssistedSelectionDoesNotCompareWrongEditionCounts(t *testing.T) {
+func TestAssistedSelectionDoesNotCombineEditionCounts(t *testing.T) {
+	for _, tc := range []struct {
+		question   string
+		wantSecond []string
+	}{
+		{"How many episodes are in season 2?", []string{"13"}},
+		{"How many episodes are in both seasons?", nil},
+	} {
+		t.Run(tc.question, func(t *testing.T) {
+			checkAssistedEditionCounts(t, tc.question, tc.wantSecond)
+		})
+	}
+}
+
+func checkAssistedEditionCounts(t *testing.T, question string, wantSecond []string) {
+	t.Helper()
 	handler := NewHandler(seasonAnalysisCatalog{})
-	raw := []byte(`{"question":"How many episodes are in season 2?","animeIds":["10000000-0000-4000-8000-000000000001","10000000-0000-4000-8000-000000000002"]}`)
+	raw, err := json.Marshal(map[string]any{
+		"question": question,
+		"animeIds": []string{"10000000-0000-4000-8000-000000000001", "10000000-0000-4000-8000-000000000002"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/analysis/catalog/assisted", bytes.NewReader(raw))
 	handler.AnalyzeWithSelector(w, req, func(context.Context, string, []string) ([]string, string, error) {
@@ -168,8 +201,8 @@ func TestAssistedSelectionDoesNotCompareWrongEditionCounts(t *testing.T) {
 		t.Fatalf("unexpected assisted response: %s", w.Body)
 	}
 	first, second := got.Items[0].Evidence[0], got.Items[1].Evidence[0]
-	if !first.EditionScopeMismatch || len(first.Values) != 0 || second.EditionScopeMismatch ||
-		len(second.Values) != 1 || second.Values[0] != "13" || len(got.Comparisons) != 0 {
+	if !first.EditionScopeMismatch || len(first.Values) != 0 || second.EditionScopeMismatch != (wantSecond == nil) ||
+		!slices.Equal(second.Values, wantSecond) || len(got.Comparisons) != 0 {
 		t.Fatalf("another edition's count affected the result: %s", w.Body)
 	}
 }

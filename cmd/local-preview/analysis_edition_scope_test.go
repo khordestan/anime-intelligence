@@ -56,6 +56,9 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 	kaijuFilm := previewTitleID(kaijuTheatricalProvider, "final-chapter").String()
 	doroTwo := previewTitleID(doroProvider, "season-2").String()
 	doroThree := previewTitleID(doroProvider, "season-3").String()
+	saoAlice := previewTitleID(swordArtOnlineProvider, "alicization").String()
+	saoWar := previewTitleID(swordArtOnlineProvider, "war-of-underworld").String()
+	saoTwo := previewTitleID(swordArtOnlineProvider, "second-tv").String()
 
 	// Freeze the selected editions, wording and expected results before
 	// evaluating the candidate. A date row never implies a timestamp or track.
@@ -77,6 +80,15 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 		{"explicit cour is not a canonical part", titanPartTwo, "How many episodes are in the second cour?", "episodeCount", "", true, 0, ""},
 		{"combined cour is not an edition", stone, "How many episodes are in season 4 cour 3?", "episodeCount", "", true, 0, ""},
 		{"parts are ambiguous", titanPartTwo, "How many episodes are in part 1 or 2?", "episodeCount", "", true, 0, ""},
+		{"both parts do not inherit 24", saoAlice, "How many episodes are there across both parts?", "episodeCount", "", true, 0, ""},
+		{"both parts do not inherit 23", saoWar, "How many episodes are there across the two parts?", "episodeCount", "", true, 0, ""},
+		{"Persian both parts do not inherit 23", saoWar, "هر دو بخش چند قسمته؟", "episodeCount", "", true, 0, ""},
+		{"both seasons do not inherit 24", saoTwo, "How many episodes are in both seasons?", "episodeCount", "", true, 0, ""},
+		{"secondary guide calls this season 4", saoWar, "How many episodes are in season 4?", "episodeCount", "", true, 0, ""},
+		{"canonical part one remains 24", saoAlice, "How many episodes are in season 3 part 1?", "episodeCount", "24", false, 0, ""},
+		{"canonical part two remains 23", saoWar, "فصل سوم بخش دوم چند قسمته؟", "episodeCount", "23", false, 0, ""},
+		{"selected part without an aggregate remains 23", saoWar, "How many episodes does this anime have?", "episodeCount", "23", false, 0, ""},
+
 		{"unnumbered edition does not prove a season", terraforming, "How many episodes are in season 5?", "episodeCount", "", true, 0, ""},
 		{"part wording cannot borrow a whole edition date", stone, "When did episode 37 of the third cour air?", "confirmedReleases", "", true, 37, ""},
 		{"same selected edition date", stone, "When did episode 37 of season 4 air?", "confirmedReleases", "", false, 37, "2026-06-25"},
