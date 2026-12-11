@@ -75,11 +75,27 @@ func main() {
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	check := flag.Bool("check", false, "Check local tool prerequisites without starting a preview")
 	auditCatalog := flag.Bool("audit-catalog", false, "Audit the running local preview's public catalog without starting a preview")
+	auditReviewedCohort := flag.Bool("audit-reviewed-cohort", false, "Verify the running local preview against the frozen offline acceptance cohort")
 	expectCatalogEditions := flag.Int("expect-catalog-editions", 0, "In audit mode, require this exact nonzero edition count when supplied")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "unexpected local-preview argument")
 		os.Exit(2)
+	}
+	if *auditReviewedCohort {
+		valid := true
+		flag.Visit(func(f *flag.Flag) {
+			valid = valid && (f.Name == "audit-reviewed-cohort" || f.Name == "api-port")
+		})
+		if !valid {
+			fmt.Fprintln(os.Stderr, "-audit-reviewed-cohort accepts only -api-port")
+			os.Exit(2)
+		}
+		if err := auditPreviewCohort(ctx, os.Stdout, *apiPort); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	}
 	if *auditCatalog {
 		valid := true

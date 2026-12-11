@@ -6,66 +6,60 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
-	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	betacohort "github.com/khordestan/anime-intelligence/docs/evidence/private-beta-offline-cohort"
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
-	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
-	"github.com/khordestan/anime-intelligence/internal/publicref"
 )
 
-type betaOfflineEdition struct {
-	ID                     string
-	Title                  string
-	MediaType              string
-	Status                 string
-	Year                   int
-	Season                 int32
-	RegularEpisodes        *int
-	Review                 string
-	PrequelID              string
-	HistoricalDayRows      int
-	SelectedHistoricalDays map[int]string
-	PremierePlan           *premiere.Plan
-	ReviewedGenres         []string
-	ReviewedStyles         []string
+func TestPreviewCohortRejectsInvalidFrozenReference(t *testing.T) {
+	original, err := io.ReadAll(betacohort.Reader())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, input := range map[string]string{
+		"trailing JSON":       string(original) + "\ntrue",
+		"unsupported version": strings.Replace(string(original), `"version": 1`, `"version": 2`, 1),
+		"duplicate ID":        strings.Replace(string(original), `"id": "4fa88146-aab6-8122-ae84-427bdb2c35f9"`, `"id": "bb73c19f-0b71-8762-83b1-a3d59fddf51c"`, 1),
+		"invalid ID":          strings.Replace(string(original), "bb73c19f-0b71-8762-83b1-a3d59fddf51c", "bogus", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := decodePreviewCohort(strings.NewReader(input)); err == nil {
+				t.Fatal("invalid frozen reference accepted")
+			}
+		})
+	}
 }
 
-// Check a fixed set of release-scope and style cases through the anonymous
-// restricted runtime. The manifest is not a seeder or a production allowlist.
+// Exercise the compiled operator command against the anonymous restricted
+// PostgreSQL runtime, and ensure the read-only run does not generate work.
 func TestFreshPreviewPrivateBetaOfflineCohort(t *testing.T) {
 	if os.Getenv("LOCAL_PREVIEW_INTEGRATION") != "1" {
 		t.Skip("requires disposable PostgreSQL 17 tools")
 	}
 	t.Chdir("../..")
-	raw, err := os.ReadFile("docs/evidence/private-beta-offline-cohort/expected.json")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	ref, err := decodePreviewCohort(betacohort.Reader())
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cohort struct {
-		Version    int
-		RecordedOn string
-		Editions   []betaOfflineEdition
+	for _, edition := range ref.Editions {
+		if fi, err := os.Stat(edition.Review); err != nil || fi.IsDir() {
+			t.Fatalf("checked-in evidence review is missing for %s", edition.ID)
+		}
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&cohort); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := time.Parse(time.DateOnly, cohort.RecordedOn); err != nil || cohort.Version != 1 || len(cohort.Editions) != 10 {
-		t.Fatal("invalid frozen offline cohort header")
-	}
-
-	ctx := context.Background()
 	root := t.TempDir()
 	state, err := openRehearsal(root, "")
 	if err != nil {
@@ -83,110 +77,114 @@ func TestFreshPreviewPrivateBetaOfflineCohort(t *testing.T) {
 	if err := seedPreviewCatalog(ctx, admin, curator, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	h := httpapi.NewLocalPreviewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db, 3000)
-	counts := map[string]int{}
-	seen := map[string]bool{}
-	for _, e := range cohort.Editions {
-		t.Run(e.Title, func(t *testing.T) {
-			if e.ID == "" || seen[e.ID] || !filepath.IsLocal(e.Review) || !strings.HasPrefix(e.Review, "docs/evidence/") {
-				t.Fatal("missing or duplicate exact identity or invalid review path")
-			}
-			seen[e.ID] = true
-			if fi, err := os.Stat(e.Review); err != nil || fi.IsDir() {
-				t.Fatal("missing edition evidence review")
-			}
-			w := httptest.NewRecorder()
-			h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/anime/"+e.ID+"/details", nil))
-			var got store.CatalogDetails
-			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil {
-				t.Fatalf("public exact edition is missing: HTTP %d", w.Code)
-			}
-			a := got.Anime
-			if a.ID != e.ID || a.Title != e.Title || a.MediaType != e.MediaType || a.Status != e.Status ||
-				a.ReleaseYear != e.Year || got.SeasonNumber != e.Season || got.Provider == "" || got.Provider == demoProvider {
-				t.Errorf("exact edition did not match the reviewed identity: %+v", a)
-			}
-			if e.RegularEpisodes == nil {
-				counts["unknownRegularTotals"]++
-				if a.EpisodeCountKnown || a.EpisodeCount != 0 {
-					t.Errorf("unknown regular total became known: %v/%d", a.EpisodeCountKnown, a.EpisodeCount)
-				}
-			} else {
-				counts["knownRegularTotals"]++
-				if !a.EpisodeCountKnown || a.EpisodeCount != *e.RegularEpisodes {
-					t.Errorf("regular total = %v/%d, want %d", a.EpisodeCountKnown, a.EpisodeCount, *e.RegularEpisodes)
-				}
-			}
-			if e.PrequelID != "" && !slices.ContainsFunc(got.Relations, func(r store.CatalogRelation) bool {
-				return r.Type == "PREQUEL" && r.AnimeID == e.PrequelID
-			}) {
-				t.Error("reviewed prequel identity missing")
-			}
-			selected := map[int]string{}
-			for _, row := range got.ConfirmedEpisodeDates {
-				if e.RegularEpisodes == nil || row.Number < 1 || row.Number > *e.RegularEpisodes || !publicref.Valid(row.Reference) {
-					t.Errorf("historical row escaped its reviewed installment: %+v", row)
-				}
-				if _, check := e.SelectedHistoricalDays[row.Number]; check {
-					selected[row.Number] = row.Date
-				}
-			}
-			if len(got.ConfirmedEpisodeDates) != e.HistoricalDayRows || !maps.Equal(selected, e.SelectedHistoricalDays) {
-				t.Errorf("historical days = %d rows and %v selected; want %d and %v", len(got.ConfirmedEpisodeDates), selected, e.HistoricalDayRows, e.SelectedHistoricalDays)
-			}
-			counts["historicalDayRows"] += len(got.ConfirmedEpisodeDates)
-			if !reflect.DeepEqual(got.PremierePlan, e.PremierePlan) || len(got.Episodes) != 0 {
-				t.Error("premiere precision changed or calendar evidence became episode schedule/availability")
-			}
-			if got.PremierePlan != nil {
-				counts["premierePlans"]++
-			}
-			genres := slices.Clone(got.Genres)
-			slices.Sort(genres)
-			if e.ReviewedGenres == nil || !slices.Equal(genres, e.ReviewedGenres) {
-				t.Errorf("reviewed genres %v, want %v on exact edition", genres, e.ReviewedGenres)
-			}
-			if len(genres) != 0 {
-				counts["genreEditions"]++
-			}
-			if e.ReviewedStyles != nil {
-				keys := make([]string, 0, len(got.CuratedFeatures))
-				for _, feature := range got.CuratedFeatures {
-					keys = append(keys, feature.Key)
-					if !publicref.Valid(feature.PublicReference) {
-						t.Errorf("reviewed style lacks a public citation: %s", feature.Key)
-					}
-				}
-				slices.Sort(keys)
-				if !slices.Equal(keys, e.ReviewedStyles) || got.CuratedFeaturesTruncated {
-					t.Errorf("reviewed styles %v, want %v", keys, e.ReviewedStyles)
-				}
-			}
-		})
+	router := httpapi.NewLocalPreviewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db, 3000)
+	allowed := map[string]bool{}
+	for _, e := range ref.Editions {
+		allowed["/api/v1/anime/"+e.ID+"/details"] = true
 	}
-	for _, filter := range []struct {
-		query string
-		want  []string
+	var mutation atomic.Int32
+	var hits atomic.Int32
+	var badRequests atomic.Int32
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" ||
+			(path != "/readyz" && path != "/api/v1/anime" && !allowed[path]) {
+			badRequests.Add(1)
+			w.WriteHeader(403)
+			return
+		}
+		hits.Add(1)
+		mode := mutation.Load()
+		// Interpose on one late public result without changing the product
+		// or seeding invalid data. Even after other matches, stdout is empty.
+		if mode >= 1 && mode <= 3 && path == "/api/v1/anime/"+ref.Editions[9].ID+"/details" {
+			if mode == 3 {
+				http.Redirect(w, r, "/should-not-follow", http.StatusFound)
+				return
+			}
+			record := httptest.NewRecorder()
+			router.ServeHTTP(record, r)
+			var got store.CatalogDetails
+			if record.Code != 200 || json.Unmarshal(record.Body.Bytes(), &got) != nil {
+				w.WriteHeader(500)
+				return
+			}
+			switch mode {
+			case 1:
+				got.Anime.EpisodeCountKnown, got.Anime.EpisodeCount = true, 12
+			case 2:
+				release := time.Now().UTC()
+				got.Episodes = []store.CatalogEpisode{{Number: 1, Track: "SUB", ReleasedAt: &release}}
+			}
+			_ = json.NewEncoder(w).Encode(got)
+			return
+		}
+		if mode == 4 && path == "/api/v1/anime" && r.URL.Query().Get("style") != "" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"items": []store.Anime{}})
+			return
+		}
+		if mode == 5 && path == "/readyz" {
+			_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "storage": "json"})
+			return
+		}
+		router.ServeHTTP(w, r)
+	})
+	server := httptest.NewServer(h)
+	defer server.Close()
+	_, port, err := net.SplitHostPort(server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(root, "verify-preview")
+	if result, err := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin, "./cmd/local-preview").CombinedOutput(); err != nil {
+		t.Fatalf("build the preview audit command: %v\n%s", err, result)
+	}
+	run := func(args ...string) ([]byte, string, error) {
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Dir = root // The reference is compiled in, not reopened by path.
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		result, err := cmd.Output()
+		return result, stderr.String(), err
+	}
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
+	args := []string{"-audit-reviewed-cohort", "-api-port=" + port}
+	result, diagnostic, err := run(args...)
+	if err != nil {
+		t.Fatalf("run the cohort audit: %v: %s", err, diagnostic)
+	}
+	var report previewCohortReport
+	want := previewCohortReport{
+		Scope: "offline-preview-frozen-catalog-cohort", ReferenceVersion: 1, ReferenceRecordedOn: "2026-12-10",
+		ReferenceSHA256: "4db2a176703cc66ed3da2b4546c17ffcccee5dfc55a9f7678441f1a9610947f3",
+		ExactEditions:   10, KnownRegularTotals: 7, UnknownRegularTotals: 3, HistoricalDayRows: 34,
+		PremierePlans: 2, ReviewedGenreTitles: 7, StyleChecks: 3, ExactFilterChecks: 3, EpisodeScheduleRows: 0,
+	}
+	if err := json.Unmarshal(result, &report); err != nil || report != want || hits.Load() != 14 || badRequests.Load() != 0 {
+		t.Fatalf("unexpected offline cohort receipt: %+v", report)
+	}
+	for _, check := range []struct {
+		mode          int32
+		errorContains string
 	}{
-		{"q=Dorohedoro&genre=Fantasy", []string{"bb73c19f-0b71-8762-83b1-a3d59fddf51c", "4fa88146-aab6-8122-ae84-427bdb2c35f9"}},
-		{"q=Frieren&genre=Adventure", []string{"9bbb50d1-b3eb-85cb-83c0-28ab4ad8ac9d"}},
-		{"q=Shangri-La&genre=Action&style=In-game+progression", []string{"410351eb-3f58-8bc5-826c-9e471969addf"}},
+		{1, "regular episode total"}, {2, "episode schedule/confirmation"}, {3, "HTTP 302"},
+		{4, "different edition set"}, {5, "running PostgreSQL preview API"},
 	} {
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/anime?"+filter.query, nil))
-		var got struct{ Items []store.Anime }
-		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil {
-			t.Fatalf("public genre filter failed: %s (%d)", filter.query, w.Code)
+		mutation.Store(check.mode)
+		result, diagnostic, err := run(args...)
+		if err == nil || len(result) != 0 || !strings.Contains(diagnostic, check.errorContains) {
+			t.Fatalf("failed case %d emitted a receipt or wrong diagnostic: %v/%s", check.mode, err, diagnostic)
 		}
-		var ids []string
-		for _, row := range got.Items {
-			ids = append(ids, row.ID)
+	}
+	beforeInvalid := hits.Load()
+	for _, flag := range []string{"-audit-catalog", "-check", "-expect-catalog-editions=149", "-rehearsal-state=relative-unused", "-npm-offline"} {
+		result, diagnostic, err := run(append(slices.Clone(args), flag)...)
+		if err == nil || len(result) != 0 || !strings.Contains(diagnostic, "accepts only -api-port") {
+			t.Fatalf("mixed audit flag accepted: %s", flag)
 		}
-		slices.Sort(ids)
-		slices.Sort(filter.want)
-		if !slices.Equal(ids, filter.want) {
-			t.Errorf("genre filter crossed exact edition scope: %s: %v", filter.query, ids)
-		}
+	}
+	if badRequests.Load() != 0 || hits.Load() != beforeInvalid {
+		t.Fatal("cohort audit attempted a redirect, private request or mixed-command run")
 	}
 	var sideEffects int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule) + (SELECT count(*) FROM domain_events)
@@ -194,8 +192,5 @@ func TestFreshPreviewPrivateBetaOfflineCohort(t *testing.T) {
 	    + (SELECT count(*) FROM release_push_subscriptions) + (SELECT count(*) FROM catalog_fetch_jobs)`).Scan(&sideEffects); err != nil || sideEffects != 0 {
 		t.Fatal("offline public evidence created schedule, notification, delivery or provider work")
 	}
-	if !t.Failed() {
-		t.Logf("offline private beta cohort: %d exact editions; %d known and %d unknown totals; %d historical day rows, %d plans, %d reviewed genre editions, zero timed confirmations or delivery work",
-			len(seen), counts["knownRegularTotals"], counts["unknownRegularTotals"], counts["historicalDayRows"], counts["premierePlans"], counts["genreEditions"])
-	}
+	t.Logf("offline private beta cohort: %+v; zero delivery/provider work", report)
 }
