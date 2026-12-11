@@ -1,16 +1,15 @@
 # Anime Intelligence implementation status
 
-Updated 2026-12-08 through [main at e862ef9](https://github.com/khordestan/anime-intelligence/commit/e862ef96f35f4b248b2b9ff5499ff6f1714009c6). Use [ROADMAP.md](ROADMAP.md) for the full milestone checklist.
+Offline checkpoint updated 2026-12-11. Use [ROADMAP.md](ROADMAP.md) for the full milestone checklist.
 
 ## Current offline beta checkpoint
 
-The disposable catalog now has 135 real editions, with 108 known totals
-across 115 episode-format editions, 68 editions with a genre, and 26 with a
-reviewed style. The reviewed fantasy pack distinguishes TV seasons, recap
-films, a new theatrical story and a still-announced sequel film. The exact
-first TV seasons now have sourced style filters: Overlord for dark fantasy
-and The Eminence in Shadow for hidden identity. Both support overpowered
-protagonist and magic; no styles transfer to later editions.
+The disposable catalog now has 141 real editions, with 112 known totals
+across 121 episode-format editions, 68 editions with a genre, and 26 with a
+reviewed style. The [returning fantasy TV pack](docs/evidence/preview-returning-isekai/README.md)
+adds Shield Hero Seasons 4 and 5 and Mushoku Tensei's first two seasons and
+third-season parts. It keeps two year-only plans separate from exact
+historical days and counts only season-local numbered regular episodes.
 [Coverage and verification](docs/CATALOG_METRICS.md#audit-the-fresh-local-preview-catalog-readers-actually-see)
 covers the local sample, not the production catalog.
 

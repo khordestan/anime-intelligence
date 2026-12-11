@@ -59,6 +59,8 @@ func applyReviewedPreviewBatches(ctx context.Context, admin *pgx.Conn, now time.
 				anchors, anchorErr = reviewedAlternateAdaptationAnchors(ctx, tx)
 			case overlordPreviewProvider:
 				anchors, anchorErr = reviewedOverlordAnchors(ctx, tx)
+			case shieldReturnProvider:
+				anchors, anchorErr = reviewedShieldReturnAnchors(ctx, tx)
 			}
 			if anchorErr != nil {
 				return anchorErr
