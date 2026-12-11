@@ -87,7 +87,7 @@ jobs:
           LOCAL_PREVIEW_INTEGRATION: "1"
           STOCK_BETA_BROWSER: "1"
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/stock-beta-browsers
-        run: go test -count=1 -v -run '^TestStockPrivateBetaRehearsal$' ./cmd/local-preview
+        run: go test -count=1 -v -run '^TestStockPrivateBeta(Rehearsal|DatabaseRestart)$' ./cmd/local-preview
       - name: Rehearse loopback progress and synthetic alerts
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/stock-beta-browsers
