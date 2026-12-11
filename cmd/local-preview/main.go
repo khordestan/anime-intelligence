@@ -43,6 +43,7 @@ const (
 	refreshPreviewUpgrade   previewUpgrade = "refresh-reviewed-catalog"
 	broadcasterUpgrade      previewUpgrade = "add-reviewed-broadcaster-editions"
 	danmachiUpgrade         previewUpgrade = "add-reviewed-danmachi"
+	tvGenreUpgrade          previewUpgrade = "add-reviewed-tv-genres"
 )
 
 func main() {
@@ -67,6 +68,7 @@ func main() {
 	refreshReviewed := flag.Bool(string(refreshPreviewUpgrade), false, "Add missing bundled reviewed broadcast, film, and TV packs to an existing rehearsal")
 	addBroadcaster := flag.Bool(string(broadcasterUpgrade), false, "Add reviewed broadcaster editions to an existing synthetic rehearsal")
 	addDanmachi := flag.Bool(string(danmachiUpgrade), false, "Add reviewed DanMachi seasons and the side story to an existing synthetic rehearsal")
+	addTVGenres := flag.Bool(string(tvGenreUpgrade), false, "Add thirteen bundled TV genre reviews to an exact existing synthetic rehearsal")
 	npmCache := flag.String("npm-cache", "", "Reuse package downloads from this existing private directory (optional)")
 	npmOffline := flag.Bool("npm-offline", false, "Install from the selected npm cache without registry access")
 	check := flag.Bool("check", false, "Check local tool prerequisites without starting a preview")
@@ -117,7 +119,7 @@ func main() {
 		return
 	}
 	upgrade, err := selectedPreviewUpgrade(*addReviewedTitan, *addReviewedContinuations, *addReviewedFilms, *addReviewedBroadcast, *refreshReviewed, *addTitanFinale, *addBroadcaster,
-		previewUpgradeFlag{*addDanmachi, danmachiUpgrade})
+		previewUpgradeFlag{*addDanmachi, danmachiUpgrade}, previewUpgradeFlag{*addTVGenres, tvGenreUpgrade})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -192,7 +194,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 
 	// A temporary dashboard install or build failure must not create or
 	// lock the retained rehearsal. Touch it only once the dashboard is ready.
-	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade || upgrade == titanFinalUpgrade || upgrade == broadcasterUpgrade || upgrade == danmachiUpgrade)
+	state, err := openRehearsalState(dir, stateDir, upgrade == broadcastPreviewUpgrade || upgrade == refreshPreviewUpgrade || upgrade == titanFinalUpgrade || upgrade == broadcasterUpgrade || upgrade == danmachiUpgrade || upgrade == tvGenreUpgrade)
 	if err != nil {
 		return err
 	}
@@ -282,6 +284,16 @@ func run(ctx context.Context, input io.Reader, output io.Writer, stateDir string
 			fmt.Fprintln(output, "Added six reviewed DanMachi editions. Existing accounts, progress and follows were kept.")
 		} else {
 			fmt.Fprintln(output, "The six reviewed DanMachi editions are already present; no catalog changes were made.")
+		}
+	} else if upgrade == tvGenreUpgrade {
+		added, err := addRetainedPreviewTVGenres(ctx, admin, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if added > 0 {
+			fmt.Fprintf(output, "Added reviewed genres to %d existing TV editions. Existing accounts, progress and follows were kept.\n", added)
+		} else {
+			fmt.Fprintln(output, "The reviewed TV genres are already present; no catalog changes were made.")
 		}
 	} else if upgrade == refreshPreviewUpgrade {
 		added, err := refreshPreviewCatalog(ctx, admin, time.Now().UTC())

@@ -228,6 +228,22 @@ Do not combine this flag with another catalog update. The separate Attack
 on Titan and progression-continuation options keep their existing exact
 base-title requirements and are not part of this refresh.
 
+To add the [thirteen reviewed TV genre labels](docs/evidence/preview-continuation-genres/README.md)
+to an existing synthetic rehearsal without starting over:
+
+```sh
+go run ./cmd/local-preview -rehearsal-state "$HOME/anime-intelligence-rehearsal" -add-reviewed-tv-genres
+```
+
+Stop the old preview first. This separate opt-in updates only the genre
+arrays on the thirteen exact editions already in the classic TV, Fire Force
+and Dr. Stone packs. It does not create missing titles or relabel specials.
+If a pack is absent, partial, older than the supported fixture or otherwise
+different, the whole update is refused. Repeating an exact completed update
+makes no changes. Existing progress, notes, ratings, follows, observations
+and release records stay put. Do not combine with another update flag; the
+usual `-refresh-reviewed-catalog` still leaves existing packs untouched.
+
 To add [three Frieren seasons](docs/evidence/preview-frieren/README.md) and
 [two Black Clover installments](docs/evidence/preview-black-clover/README.md)
 to an existing retained synthetic rehearsal, stop it and run:

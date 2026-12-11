@@ -18,6 +18,7 @@ import (
 
 const classicBatchProvider = "offline-preview-classic-batch"
 const classicBatchPath = "docs/evidence/preview-classic-batch/catalog.json"
+const classicBatchName = "Offline preview: reviewed classic TV batch"
 const classicBatchReview = "https://github.com/khordestan/anime-intelligence/blob/main/docs/evidence/preview-classic-batch/README.md"
 
 var errClassicBatch = errors.New("could not load the reviewed classic TV batch into the fresh preview")
@@ -124,28 +125,41 @@ func classicKey(title string) string {
 	}, title)
 }
 
-func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error {
+// Keep the pre-genre and current fixture variants identical except for
+// the reviewed labels, so a retained rehearsal can recognize them exactly.
+func loadClassicPreviewBatch(now time.Time, continuationGenres bool) (reviewedPreviewBatch, []string, error) {
 	file, err := os.Open(classicBatchPath)
 	if err != nil {
-		return errClassicBatch
+		return reviewedPreviewBatch{}, nil, errClassicBatch
 	}
 	defer file.Close()
 	snapshot, anchors, err := decodeClassicBatch(file, now)
 	if err != nil {
-		return err
+		return reviewedPreviewBatch{}, nil, err
 	}
 	snapshot, err = withPreviewGenres(snapshot)
 	if err != nil {
-		return errClassicBatch
+		return reviewedPreviewBatch{}, nil, errClassicBatch
 	}
-	snapshot, err = withPreviewContinuationGenres(snapshot)
-	if err != nil {
-		return errClassicBatch
+	if continuationGenres {
+		snapshot, err = withPreviewContinuationGenres(snapshot)
+		if err != nil {
+			return reviewedPreviewBatch{}, nil, errClassicBatch
+		}
 	}
 	snapshot, dates, err := withReviewedFinaleDates(snapshot)
 	if err != nil {
-		return errClassicBatch
+		return reviewedPreviewBatch{}, nil, errClassicBatch
 	}
+	return reviewedPreviewBatch{snapshot, classicBatchName, classicBatchReview, dates}, anchors, nil
+}
+
+func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error {
+	batch, anchors, err := loadClassicPreviewBatch(now, true)
+	if err != nil {
+		return err
+	}
+	snapshot := batch.snapshot
 	tx, err := admin.Begin(ctx)
 	if err != nil {
 		return errClassicBatch
@@ -157,7 +171,7 @@ func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error
 	}()
 	// Register only a local factual snapshot, never a network provider.
 	if _, err := tx.Exec(ctx, `INSERT INTO data_sources(provider_key,display_name,enabled,policy_url)
-		VALUES($1,'Offline preview: reviewed classic TV batch',true,$2)`, classicBatchProvider, classicBatchReview); err != nil {
+		VALUES($1,$2,true,$3)`, classicBatchProvider, batch.name, batch.review); err != nil {
 		return errClassicBatch
 	}
 	for _, id := range anchors {
@@ -188,7 +202,7 @@ func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error
 	}
 	result, err := catalogsync.ImportInTransaction(ctx, tx, snapshot, now)
 	if err != nil || result.Titles != len(snapshot.Titles) || result.UnresolvedRelations != 0 ||
-		result.ScheduleRevisions != 0 || result.ConfirmedEpisodeDateRows != dates || result.SkippedConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
+		result.ScheduleRevisions != 0 || result.ConfirmedEpisodeDateRows != batch.dates || result.SkippedConfirmedEpisodeDateRows != 0 || result.ReleaseEvents != 0 || result.SeasonAnnouncements != 0 {
 		return errClassicBatch
 	}
 	if err := tx.Commit(ctx); err != nil {
