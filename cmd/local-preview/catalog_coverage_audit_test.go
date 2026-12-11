@@ -1,86 +1,37 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/khordestan/anime-intelligence/internal/httpapi"
+	"github.com/khordestan/anime-intelligence/internal/modules/catalog/premiere"
 	"github.com/khordestan/anime-intelligence/internal/platform/store"
 )
 
-type previewCoverageCounts struct {
-	Editions               int `json:"editions"`
-	WithMetadataSource     int `json:"withMetadataSource"`
-	WithReleaseYear        int `json:"withReleaseYear"`
-	EpisodeFormats         int `json:"episodeFormatEditions"`
-	KnownEpisodeTotals     int `json:"withKnownEpisodeTotal"`
-	WithGenres             int `json:"withGenres"`
-	WithReviewedStyles     int `json:"withReviewedStyles"`
-	WithHistoricalDays     int `json:"withHistoricalBroadcastDays"`
-	HistoricalDays         int `json:"historicalBroadcastDays"`
-	WithPremierePlans      int `json:"withRecordedPremierePlans"`
-	WithTimedConfirmations int `json:"withTimedConfirmations"`
-	TimedConfirmations     int `json:"timedConfirmations"`
-}
-
-func (c *previewCoverageCounts) observe(d store.CatalogDetails) (missingEpisodeTotal bool) {
-	c.Editions++
-	if d.Provider != "" {
-		c.WithMetadataSource++
-	}
-	if d.Anime.ReleaseYear > 0 {
-		c.WithReleaseYear++
-	}
-	switch d.Anime.MediaType {
-	case "TV", "OVA", "ONA", "SPECIAL":
-		c.EpisodeFormats++
-		if d.Anime.EpisodeCountKnown {
-			c.KnownEpisodeTotals++
-		} else {
-			missingEpisodeTotal = true
-		}
-	}
-	if len(d.Genres) > 0 {
-		c.WithGenres++
-	}
-	if len(d.CuratedFeatures) > 0 {
-		c.WithReviewedStyles++
-	}
-	if len(d.ConfirmedEpisodeDates) > 0 {
-		c.WithHistoricalDays++
-		c.HistoricalDays += len(d.ConfirmedEpisodeDates)
-	}
-	if d.PremierePlan != nil {
-		c.WithPremierePlans++
-	}
-	timed := 0
-	for _, episode := range d.Episodes {
-		if episode.ReleasedAt != nil {
-			timed++
-		}
-	}
-	if timed > 0 {
-		c.WithTimedConfirmations++
-		c.TimedConfirmations += timed
-	}
-	return missingEpisodeTotal
-}
-
-// Sweep the same anonymous, paginated catalog and exact details used by the
-// dashboard. The report is a denominator for this fresh offline fixture only.
+// Exercise the compiled operator command against the real loopback preview
+// API, using its restricted PostgreSQL role rather than reading raw rows.
 func TestFreshPreviewCatalogCoverageAudit(t *testing.T) {
 	if os.Getenv("LOCAL_PREVIEW_INTEGRATION") != "1" {
 		t.Skip("requires disposable PostgreSQL 17 tools")
 	}
 	t.Chdir("../..")
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
 	root := t.TempDir()
 	state, err := openRehearsal(root, "")
 	if err != nil {
@@ -99,82 +50,59 @@ func TestFreshPreviewCatalogCoverageAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := httpapi.NewLocalPreviewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), db, 3000)
-	get := func(path string, value any) {
-		t.Helper()
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), value) != nil {
-			t.Fatalf("anonymous catalog read failed: %d", w.Code)
-		}
+	server := httptest.NewServer(h)
+	defer server.Close()
+	_, port, err := net.SplitHostPort(server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	var databaseEditions int
 	if err := admin.QueryRow(ctx, "SELECT count(*) FROM anime").Scan(&databaseEditions); err != nil || databaseEditions < 1 {
 		t.Fatal("could not count the disposable seed independently")
 	}
-	report := struct {
-		Fixture               string                            `json:"fixture"`
-		PublicEditions        int                               `json:"publicEditions"`
-		Synthetic             previewCoverageCounts             `json:"synthetic"`
-		Real                  previewCoverageCounts             `json:"realWorks"`
-		ByFormat              map[string]*previewCoverageCounts `json:"realWorksByFormat"`
-		UnknownTotalsByStatus map[string]int                    `json:"realEpisodeFormatsUnknownTotalByStatus"`
-	}{
-		Fixture:               "fresh-offline-local-preview",
-		ByFormat:              make(map[string]*previewCoverageCounts),
-		UnknownTotalsByStatus: make(map[string]int),
+	bin := filepath.Join(root, "audit-preview")
+	if result, err := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin, "./cmd/local-preview").CombinedOutput(); err != nil {
+		t.Fatalf("build the preview audit command: %v\n%s", err, result)
 	}
-	const pageSize = 17
-	seenIDs, seenCursors := make(map[string]bool), make(map[string]bool)
-	for cursor := "start"; cursor != ""; {
-		if seenCursors[cursor] {
-			t.Fatal("the public catalog repeated a cursor")
-		}
-		seenCursors[cursor] = true
-		var page struct {
-			Items      []store.Anime
-			NextCursor string
-		}
-		query := url.Values{"limit": {"17"}, "cursor": {cursor}}
-		get("/api/v1/anime?"+query.Encode(), &page)
-		if len(page.Items) > pageSize || (len(page.Items) == 0 && page.NextCursor != "") {
-			t.Fatal("invalid public catalog page size")
-		}
-		for _, row := range page.Items {
-			if row.ID == "" || seenIDs[row.ID] || len(seenIDs) == databaseEditions {
-				t.Fatal("catalog pagination returned duplicate or unexpected edition IDs")
-			}
-			seenIDs[row.ID] = true
-			var detail store.CatalogDetails
-			get("/api/v1/anime/"+url.PathEscape(row.ID)+"/details", &detail)
-			if detail.Anime.ID != row.ID || detail.Anime.Title != row.Title || detail.Anime.MediaType != row.MediaType ||
-				detail.Anime.Status != row.Status || detail.Anime.ReleaseYear != row.ReleaseYear ||
-				detail.Anime.EpisodeCountKnown != row.EpisodeCountKnown || detail.Anime.EpisodeCount != row.EpisodeCount {
-				t.Fatal("catalog pagination and exact details disagree on identity or audited metadata")
-			}
-			if detail.Provider == demoProvider {
-				report.Synthetic.observe(detail)
-			} else {
-				if report.Real.observe(detail) {
-					report.UnknownTotalsByStatus[row.Status]++
-				}
-				group := report.ByFormat[row.MediaType]
-				if group == nil {
-					group = &previewCoverageCounts{}
-					report.ByFormat[row.MediaType] = group
-				}
-				group.observe(detail)
-			}
-		}
-		cursor = page.NextCursor
+	run := func(args ...string) ([]byte, string, error) {
+		cmd := exec.CommandContext(ctx, bin, args...)
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		result, err := cmd.Output()
+		return result, stderr.String(), err
 	}
-	report.PublicEditions = len(seenIDs)
-	if report.PublicEditions != databaseEditions || report.Real.Editions+report.Synthetic.Editions != databaseEditions ||
+	baseArgs := []string{"-audit-catalog", "-api-port=" + port}
+	result, diagnostic, err := run(append(baseArgs, "-expect-catalog-editions="+strconv.Itoa(databaseEditions))...)
+	if err != nil {
+		t.Fatalf("run the preview audit command: %v: %s", err, diagnostic)
+	}
+	var report previewCatalogReport
+	if err := json.Unmarshal(result, &report); err != nil {
+		t.Fatal("the public audit command did not return valid JSON")
+	}
+	if report.Scope != "local-postgresql-public-catalog" || report.PublicEditions != databaseEditions ||
+		report.Real.Editions+report.Synthetic.Editions != databaseEditions ||
 		report.Synthetic.Editions != 2 || report.Real.Editions < 1 {
 		t.Fatal("public pagination did not cover the fresh seed exactly")
 	}
-	if report.Real.TimedConfirmations != 0 || report.Synthetic.TimedConfirmations != 0 {
-		t.Fatal("the fresh preview reported timed release confirmations")
+	if report.Real.TimedConfirmations != 0 || report.Synthetic.TimedConfirmations != 0 ||
+		report.Real.Predictions != 0 || report.Synthetic.Predictions != 0 {
+		t.Fatal("the fresh preview reported timed episode evidence")
+	}
+	if report.Real.YearPlans+report.Real.MonthPlans+report.Real.DayPlans != report.Real.WithPremierePlans {
+		t.Fatal("the receipt did not separate the three title-level plan precisions")
+	}
+	for _, args := range [][]string{
+		append(baseArgs, "-expect-catalog-editions="+strconv.Itoa(databaseEditions+1)),
+		append(baseArgs, "-expect-catalog-editions=0"),
+		append(baseArgs, "-rehearsal-state="+filepath.Join(root, "no-rehearsal-access")),
+		{"-expect-catalog-editions=137"},
+	} {
+		result, diagnostic, err := run(args...)
+		if err == nil || len(result) != 0 || diagnostic == "" {
+			t.Fatal("invalid audit input emitted a receipt or did not fail clearly")
+		}
 	}
 	var outbound int
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM airing_schedule) + (SELECT count(*) FROM domain_events)
@@ -182,9 +110,154 @@ func TestFreshPreviewCatalogCoverageAudit(t *testing.T) {
 	    + (SELECT count(*) FROM release_push_subscriptions) + (SELECT count(*) FROM catalog_fetch_jobs)`).Scan(&outbound); err != nil || outbound != 0 {
 		t.Fatal("the fresh catalog audit created scheduling, delivery or provider work")
 	}
-	result, err := json.Marshal(report)
-	if err != nil {
-		t.Fatal("could not encode fresh preview audit")
-	}
 	t.Logf("public catalog coverage: %s", result)
+}
+
+func auditFixture(t *testing.T, handler http.HandlerFunc, expected int) ([]byte, error) {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	_, port, err := net.SplitHostPort(server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := strconv.Atoi(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result bytes.Buffer
+	err = auditPreviewCatalog(t.Context(), &result, number, expected)
+	return result.Bytes(), err
+}
+
+func TestPreviewAuditSeparateEvidenceAndPrivateValues(t *testing.T) {
+	tv := store.Anime{ID: "10000000-0000-4000-8000-000000000001", Title: "Internal title to omit", MediaType: "TV", Status: "ANNOUNCED", ReleaseYear: 2027}
+	film := store.Anime{ID: "10000000-0000-4000-8000-000000000002", Title: "Another title to omit", MediaType: "MOVIE", Status: "FINISHED", EpisodeCountKnown: true}
+	knownZero := store.Anime{ID: "10000000-0000-4000-8000-000000000003", Title: "Third title to omit", MediaType: "TV", Status: "FINISHED", EpisodeCountKnown: true}
+	at := time.Date(2026, 12, 12, 1, 0, 0, 0, time.UTC)
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
+	report, err := auditFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+			t.Error("audit used a private or writable request")
+			w.WriteHeader(400)
+			return
+		}
+		var payload any
+		switch r.URL.Path {
+		case "/readyz":
+			payload = map[string]string{"status": "ok", "storage": "postgresql"}
+		case "/api/v1/anime":
+			switch r.URL.Query().Get("cursor") {
+			case "start":
+				payload = map[string]any{"items": []store.Anime{tv}, "nextCursor": "later&opaque"}
+			case "later&opaque":
+				payload = map[string]any{"items": []store.Anime{film, knownZero}}
+			}
+		case "/api/v1/anime/" + tv.ID + "/details":
+			payload = store.CatalogDetails{Anime: tv, Provider: "private-provider-label", PremierePlan: &premiere.Plan{Period: "2027-05", Reference: "https://example.org/plan"},
+				Episodes: []store.CatalogEpisode{{Number: 1, Track: "SUB", ScheduledAt: &at}}}
+		case "/api/v1/anime/" + film.ID + "/details":
+			payload = store.CatalogDetails{Anime: film, Genres: []string{"fantasy"},
+				ConfirmedEpisodeDates: []store.CatalogConfirmedEpisodeDate{{Number: 1, Date: "2020-01-01"}}}
+		case "/api/v1/anime/" + knownZero.ID + "/details":
+			payload = store.CatalogDetails{Anime: knownZero}
+		}
+		if payload == nil {
+			t.Error("audit used an unexpected route")
+			w.WriteHeader(404)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(payload)
+	}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed previewCatalogReport
+	if err := json.Unmarshal(report, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Real.Editions != 3 || parsed.Real.EpisodeFormats != 2 ||
+		parsed.Real.KnownEpisodeTotals != 1 || parsed.Real.HistoricalDays != 1 ||
+		parsed.Real.MonthPlans != 1 || parsed.Real.Predictions != 1 ||
+		parsed.Real.TimedConfirmations != 0 || parsed.UnknownTotalsByStatus["ANNOUNCED"] != 1 ||
+		parsed.ByFormat["MOVIE"].EpisodeFormats != 0 || parsed.ByFormat["TV"].KnownEpisodeTotals != 1 {
+		t.Fatal("audit combined unrelated release evidence or counted a film as an episode-format edition")
+	}
+	for _, value := range []string{tv.ID, film.ID, knownZero.ID, tv.Title, film.Title, "private-provider-label", "later&opaque", "2020-01-01"} {
+		if strings.Contains(string(report), value) {
+			t.Fatal("audit emitted per-title, source or cursor data instead of aggregates")
+		}
+	}
+}
+
+func TestPreviewAuditRejectsIncompleteOrMisdirectedScan(t *testing.T) {
+	row := store.Anime{ID: "10000000-0000-4000-8000-000000000001", Title: "Title omitted from errors", MediaType: "TV", Status: "FINISHED"}
+	for _, tc := range []struct {
+		name, diagnostic string
+	}{
+		{"looping cursor", "invalid or repeated cursor"},
+		{"duplicate edition", "duplicate, invalid or unexpected edition"},
+		{"missing edition", "does not match the expected nonempty scope"},
+		{"changed details", "list and exact details disagree"},
+		{"wrong storage", "requires the running PostgreSQL preview API"},
+		{"redirection", "returned HTTP 307"},
+		{"oversized page", "invalid or oversized JSON"},
+		{"unexpected grouping", "duplicate, invalid or unexpected edition"},
+		{"invalid plan", "invalid title premiere plan"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			expected := 0
+			if tc.name == "missing edition" {
+				expected = 2
+			}
+			var redirected atomic.Bool
+			got, err := auditFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/readyz":
+					storage := "postgresql"
+					if tc.name == "wrong storage" {
+						storage = "local-file"
+					}
+					_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "storage": storage})
+				case "/api/v1/anime":
+					if tc.name == "redirection" {
+						http.Redirect(w, r, "/unexpected", http.StatusTemporaryRedirect)
+						return
+					}
+					if tc.name == "oversized page" {
+						_, _ = io.WriteString(w, strings.Repeat("x", (4<<20)+1))
+						return
+					}
+					items := []store.Anime{row}
+					if tc.name == "unexpected grouping" {
+						items[0].MediaType = "private format value"
+					}
+					if tc.name == "duplicate edition" {
+						items = append(items, row)
+					}
+					next := ""
+					if tc.name == "looping cursor" {
+						next = "start"
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"items": items, "nextCursor": next})
+				case "/api/v1/anime/" + row.ID + "/details":
+					detail := store.CatalogDetails{Anime: row}
+					if tc.name == "invalid plan" {
+						detail.PremierePlan = &premiere.Plan{Period: "2027-05", Reference: "https://example.org/plan"}
+					}
+					if tc.name == "changed details" {
+						detail.Anime.EpisodeCountKnown, detail.Anime.EpisodeCount = true, 12
+					}
+					_ = json.NewEncoder(w).Encode(detail)
+				default:
+					redirected.Store(true)
+					w.WriteHeader(404)
+				}
+			}, expected)
+			if err == nil || !strings.Contains(err.Error(), tc.diagnostic) || len(got) != 0 ||
+				strings.Contains(err.Error(), row.Title) || redirected.Load() {
+				t.Fatalf("audit accepted an invalid receipt or exposed failure details: %v", err)
+			}
+		})
+	}
 }
