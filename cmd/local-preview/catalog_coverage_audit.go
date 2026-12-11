@@ -102,6 +102,23 @@ func auditPreviewCatalog(ctx context.Context, output io.Writer, port, expected i
 	if port < 1024 || port >= 65536 || expected < 0 || expected > maxAuditedEditions {
 		return errors.New("choose a local API port from 1024 through 65535 and an expected edition count between 0 and 2000")
 	}
+	return withPreviewReadAPI(ctx, port, func(get previewRead) error {
+		report, err := collectPreviewCatalog(get, expected)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(output).Encode(report)
+	})
+}
+
+type previewRead func(string, any) error
+
+// Both audit commands use the same bounded anonymous transport. They do
+// not start the preview or read any operator settings or database state.
+func withPreviewReadAPI(ctx context.Context, port int, check func(previewRead) error) error {
+	if port < 1024 || port >= 65536 {
+		return errors.New("choose a local API port from 1024 through 65535")
+	}
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	// The audit runs against a separately started loopback preview. Never
@@ -115,7 +132,7 @@ func auditPreviewCatalog(ctx context.Context, output io.Writer, port, expected i
 		const maxBody = 4 << 20
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+path, nil)
 		if err != nil {
-			return errors.New("could not form local catalog audit request")
+			return errors.New("could not form local preview audit request")
 		}
 		resp, err := client.Do(req)
 		if err != nil {
@@ -138,11 +155,7 @@ func auditPreviewCatalog(ctx context.Context, output io.Writer, port, expected i
 	if ready.Status != "ok" || ready.Storage != "postgresql" {
 		return errors.New("catalog audit requires the running PostgreSQL preview API")
 	}
-	report, err := collectPreviewCatalog(get, expected)
-	if err != nil {
-		return err
-	}
-	return json.NewEncoder(output).Encode(report)
+	return check(get)
 }
 
 // Collect the same exact anonymous view the dashboard uses. Do not output

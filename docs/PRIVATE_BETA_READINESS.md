@@ -69,7 +69,9 @@ live alerts. Where-to-watch and the Iran pilot remain deferred.
 ## Reproduce the offline starting point
 
 The [frozen ten-edition offline cohort](evidence/private-beta-offline-cohort/README.md)
-checks the restricted PostgreSQL details route against existing reviewed
+can be run against the disposable preview already running on your machine
+with `go run ./cmd/local-preview -audit-reviewed-cohort -api-port=8080`.
+It checks anonymous restricted PostgreSQL details and filters against existing reviewed
 observations. The sample covers split numbering, returning seasons, day and
 month plans, and explicit unknowns. It does not clear production source
 rights, independent accuracy or the real-account gate.

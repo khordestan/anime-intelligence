@@ -28,6 +28,24 @@ LOCAL_PREVIEW_INTEGRATION=1 go test -race -v -count=1 ./cmd/local-preview \
   -run '^TestFreshPreviewPrivateBetaOfflineCohort$'
 ```
 
+To check a running disposable PostgreSQL preview without reseeding or
+opening its files, run the embedded reference against its numeric loopback
+API in a separate terminal:
+
+```sh
+go run ./cmd/local-preview -audit-reviewed-cohort -api-port=8080
+```
+
+This separate mode makes at most fourteen anonymous read requests (readiness,
+ten exact detail records, and three genre/style filters). It accepts only the
+API port and does not start a preview, use a proxy, follow redirects, or access
+any private routes. It prints a JSON receipt with the exact reference SHA-256 only after all
+checks pass; an unavailable record, wrong episode scope, changed evidence or different filter
+result exits non-zero without a partial receipt. Use a quiet disposable preview:
+these reads do not share a database snapshot. The receipt concerns only the
+public frozen cohort. It does not inspect delivery tables; the integration
+test above independently checks those disposable tables for side effects.
+
 The expected result is 10 exact editions, seven known totals and three
 unknown, 34 historical day rows, two plans, genres on the [seven finished editions](GENRES.md), and zero timed confirmations
 or delivery work. The test compares the checked-in reference to the
