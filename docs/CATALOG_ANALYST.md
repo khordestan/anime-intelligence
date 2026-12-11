@@ -92,6 +92,16 @@ reviewed genre. The deterministic and assisted field-selection paths both
 enforce the same evidence guard; no external model is needed for the
 deterministic behavior.
 
+A mismatched named or numbered edition cannot borrow any of the selected
+title's facts, including format, airing status, native title, staff or
+installment numbering. With Kaiju No. 8 Season 2 open, asking whether
+**Kaiju No. 8 Final Chapter** is a movie withholds the TV classification;
+on the exact film the answer is Movie. A Persian question about the third
+Dorohedoro season cannot reuse the second season's finished status. On the
+exact third season, the answer is Announced. Media wording alone does not
+hide the selected format or its direct links: “Is this a movie?” can still
+identify the currently open TV entry as TV.
+
 The dashboard asks for the exact edition. A direct evidence topic still
 reports the selected edition without using question wording. Direct topics and unqualified
 questions keep their existing behavior. This is a fixed-scope guard, not

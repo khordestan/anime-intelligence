@@ -52,6 +52,10 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 	cyberOriginal := previewTitleID(edgerunnersPreviewProvider, "original-2022").String()
 	cyberFollowup := previewTitleID(edgerunnersPreviewProvider, "followup-2026").String()
 	hunter2011 := "10000000-0000-4000-8000-000000000005"
+	kaijuTV := previewTitleID(reviewedTVNumberingProvider, "kaiju-no-8-2025-tv").String()
+	kaijuFilm := previewTitleID(kaijuTheatricalProvider, "final-chapter").String()
+	doroTwo := previewTitleID(doroProvider, "season-2").String()
+	doroThree := previewTitleID(doroProvider, "season-3").String()
 
 	// Freeze the selected editions, wording and expected results before
 	// evaluating the candidate. A date row never implies a timestamp or track.
@@ -77,6 +81,13 @@ func TestFreshPreviewAnalysisEditionScope(t *testing.T) {
 		{"part wording cannot borrow a whole edition date", stone, "When did episode 37 of the third cour air?", "confirmedReleases", "", true, 37, ""},
 		{"same selected edition date", stone, "When did episode 37 of season 4 air?", "confirmedReleases", "", false, 37, "2026-06-25"},
 		{"theatrical year is not a TV season year", previewTitleID(kaijuTheatricalProvider, "final-chapter").String(), "What is the release year of Kaiju No. 8 Season 3?", "releaseYear", "", true, 0, ""},
+		{"named film format cannot borrow TV classification", kaijuTV, "Is Kaiju No. 8 Final Chapter a movie?", "mediaType", "", true, 0, ""},
+		{"selected film reports its actual format", kaijuFilm, "Is Kaiju No. 8 Final Chapter a movie?", "mediaType", "MOVIE", false, 0, ""},
+		{"selected TV format check does not imply a different edition", kaijuTV, "Is this a movie?", "mediaType", "TV", false, 0, ""},
+		{"named film cannot borrow the TV native title", kaijuTV, "What is the Japanese title of Kaiju No. 8 Final Chapter?", "nativeTitle", "", true, 0, ""},
+		{"selected film reports its own native title", kaijuFilm, "What is the Japanese title of Kaiju No. 8 Final Chapter?", "nativeTitle", "劇場版 怪獣８号", false, 0, ""},
+		{"Persian third-season status cannot borrow a finished run", doroTwo, "وضعیت پخش فصل سوم Dorohedoro چیه؟", "status", "", true, 0, ""},
+		{"Persian third-season status uses the announced edition", doroThree, "وضعیت پخش فصل سوم Dorohedoro چیه؟", "status", "ANNOUNCED", false, 0, ""},
 		{"Persian film cannot borrow TV year", mugenTV, "سال انتشار فیلم قطار موگن چیه؟", "releaseYear", "", true, 0, ""},
 		{"Persian film selected", mugenFilm, "سال انتشار فیلم قطار موگن چیه؟", "releaseYear", "2020", false, 0, ""},
 		{"film cannot borrow TV count", mugenTV, "How many episodes does the Mugen Train movie have?", "episodeCount", "", true, 0, ""},
