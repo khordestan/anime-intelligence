@@ -77,6 +77,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [noticeRead, setNoticeRead] = useState<"pending" | "ready" | "failed">("pending");
   const [cursor, setCursor] = useState("");
+  const noticePageCursor = useRef("");
   const [nextCursor, setNextCursor] = useState("");
   const [catchingUp, setCatchingUp] = useState(false);
   const [oldestPendingAt, setOldestPendingAt] = useState<string | undefined>();
@@ -88,6 +89,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
   const inFlight = useRef(false);
   const summaryInFlight = useRef(false);
   const lastSummaryRequest = useRef<number | null>(null);
+  const lastLatestRequest = useRef<number | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; revision.current++; };
@@ -114,6 +116,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     if (onlyUnread) params.set("unreadOnly", "true");
     if (kind) params.set("kind", kind);
     const query = params.toString();
+    if (!pageCursor) lastLatestRequest.current = Date.now();
     try {
       const page = await client.request<{ items: Notice[]; unreadCount?: number; nextCursor?: string; materialization?: { created: number; hasMore: boolean; oldestPendingAt?: string } }>("/notifications" + (query ? "?" + query : ""));
       if (!alive.current || current !== revision.current) return;
@@ -123,6 +126,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       setUnreadOnly(onlyUnread);
       setNotices(page.items);
       setUnreadCount(page.unreadCount ?? null);
+      noticePageCursor.current = pageCursor;
       setCursor(pageCursor);
       setNextCursor(page.nextCursor ?? "");
       setCatchingUp(!pageCursor && page.materialization?.hasMore === true);
@@ -163,13 +167,24 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
     const opening = open && !wasOpen.current;
     wasOpen.current = open;
     if (!open || cursor) return;
-    // Returning from history already checked the latest page. Resume only
-    // the timer so the same click cannot materialize another batch.
-    if (opening) void refresh();
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, alertRefreshInterval);
-    return () => clearInterval(timer);
+    // Returning from history already checked the latest page. Install only
+    // automatic checks so the same click cannot materialize another batch.
+    if (opening && document.visibilityState === "visible") void refresh();
+    const checkLatestIfDue = () => {
+      if (document.visibilityState !== "visible" || noticePageCursor.current || inFlight.current) return;
+      const last = lastLatestRequest.current;
+      const now = Date.now();
+      // A visibility change and the regular timer can arrive together.
+      // A recent manual refresh also counts toward the automatic cadence.
+      if (last !== null && now >= last && now - last < alertRefreshInterval) return;
+      void refresh();
+    };
+    const timer = setInterval(checkLatestIfDue, alertRefreshInterval);
+    document.addEventListener("visibilitychange", checkLatestIfDue);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkLatestIfDue);
+    };
   }, [open, refresh, cursor]);
   useEffect(() => {
     if (open) return;
@@ -336,7 +351,7 @@ export default function ReleaseAlerts({ client, library, onError, ref }: {
       )}
       {open && <div id="release-alert-panel" className="mt-4">
         <h2 ref={heading} tabIndex={-1} className="font-semibold">Release alerts</h2>
-        <p className="mt-2 text-sm text-slate-400">Checks the unread badge while this tab is visible. An open history page stays in place without automatic refresh. Release notices require confirmation. Franchise follows can include linked season and movie announcements. Scheduled times can change.</p>
+        <p className="mt-2 text-sm text-slate-400">Checks for new alerts when this tab is visible. An open history page stays in place without automatic refresh. Release notices require confirmation. Franchise follows can include linked season and movie announcements. Scheduled times can change.</p>
         <button disabled={busy} onClick={() => void refresh()} className="mt-3 text-sm underline disabled:opacity-50">{cursor ? "Back to latest alerts" : "Refresh alerts"}</button>
         <p role="status" className="mt-2 text-sm text-slate-400">{busy ? "Loading release alerts…" : message}</p>
         {!cursor && catchingUp && <p className="mt-2 text-sm text-amber-200">More release alerts are waiting. {oldestPendingAt && <>The oldest pending release is from {new Date(oldestPendingAt).toLocaleString()}. </>}Refresh alerts to check the next batch.</p>}

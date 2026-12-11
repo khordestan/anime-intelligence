@@ -73,9 +73,12 @@ Use GET /api/v1/notifications?unreadOnly=true for an unread-only view across all
 
 Notification pages include `unreadCount`, the number of the caller's unread in-app notices across all materialized pages. It is computed from the same database snapshot as the page, regardless of filters or cursors, and excludes release events awaiting materialization.
 
-The dashboard pauses scheduled polling while its tab is hidden. An open history
-page stays in place without automatic refresh. With the panel closed, the
-dashboard checks the unread badge as soon as the verified owner signs in on
+The dashboard pauses scheduled polling while its tab is hidden. Returning
+to an open latest page checks one batch immediately if the last latest check
+was at least a minute ago. The current filters stay selected; the
+visibility check and scheduled timer cannot check the same minute twice.
+An open history page stays in place without automatic refresh. With the
+panel closed, the dashboard checks the unread badge as soon as the verified owner signs in on
 a visible tab, then at most once per minute, including after closing an older
 page. It refreshes on return to a visible tab if a summary is due. Delivery
 when the app is closed still requires a background channel.

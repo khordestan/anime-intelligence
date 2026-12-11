@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 
 const [root, phase] = process.argv.slice(2);
-assert.ok(["setup", "restored", "confirmed", "replayed"].includes(phase));
+assert.ok(["setup", "restored", "foreground", "replayed"].includes(phase));
 const state = join(root, "state");
 const api = "http://127.0.0.1:8080/api/v1";
 const web = "http://127.0.0.1:3000";
 const one = "Local Preview: Sample Season 1";
 const two = "Local Preview: Sample Season 2";
-const released = phase === "confirmed" || phase === "replayed";
+const released = phase === "foreground" || phase === "replayed";
 const accounts = (await readFile(join(state, "synthetic-accounts.txt"), "utf8")).trim().split("\n").map(line => line.split(" "));
 assert.deepEqual(accounts.map(([email]) => email), ["preview@example.test", "preview-second@example.test"]);
 
@@ -21,6 +21,14 @@ try {
   for (const [index, [email, password]] of accounts.entries()) {
     const context = await browser.newContext();
     const page = await context.newPage();
+    if (phase === "foreground" && index === 0) {
+      await page.clock.install();
+      await page.addInitScript(() => {
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true, get: () => document.documentElement?.dataset.visibility ?? "visible",
+        });
+      });
+    }
     await page.goto(web);
     const preview = page.getByRole("complementary", { name: "Retained local rehearsal", exact: true });
     await expect(preview).toContainText("no live alerts are sent");
@@ -89,6 +97,39 @@ try {
     assert.deepEqual(follows.map(f => [f.animeId, f.track, f.scope]).sort(), settings.map(([t, track, scope]) => [exact(t), track, scope]).sort());
     const tracker = (await get("/tracker")).items;
     assert.deepEqual(tracker.map(e => [e.animeId, e.episodesWatched]).sort(), entries.map(e => [e.animeId, e.episodesWatched]).sort());
+    if (phase === "foreground" && index === 0) {
+      // Do not poll notifications from a test client before the UI resumes:
+      // the browser must be the one to materialize the simulated notice.
+      await expect(alerts.getByText("No release notifications yet.", { exact: true })).toBeVisible();
+      const refresh = alerts.getByRole("button", { name: "Refresh alerts", exact: true });
+      await expect(refresh).toBeEnabled();
+      const visibility = value => page.evaluate(next => {
+        document.documentElement.dataset.visibility = next;
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, value);
+      let latestCalls = 0;
+      page.on("request", r => {
+        const url = new URL(r.url());
+        if (url.href.startsWith(api + "/notifications") && url.pathname.endsWith("/notifications") &&
+          !url.searchParams.has("cursor") && r.method() === "GET") latestCalls++;
+      });
+      await visibility("hidden");
+      await writeFile(join(root, "input"), "release\n", { flag: "a" });
+      await expect.poll(async () =>
+        (await readFile(join(root, "output"), "utf8")).includes("Simulated Season 2, episode 1 (SUB)"),
+      ).toBe(true);
+      await page.clock.runFor(95_000);
+      assert.equal(latestCalls, 0);
+      await expect(alerts.getByText("No release notifications yet.", { exact: true })).toBeVisible();
+      await visibility("visible");
+      await expect(alerts.getByText(two + " · Episode 1 (SUB)", { exact: true })).toBeVisible();
+      await expect(refresh).toBeEnabled();
+      await visibility("hidden");
+      await visibility("visible");
+      await page.clock.runFor(30_000);
+      assert.equal(latestCalls, 1);
+      console.log("foreground browser: zero latest checks hidden, one due check at return, no immediate repeat");
+    }
     const notices = (await get("/notifications")).items;
     if (released && index === 0) {
       assert.equal(notices.length, 1);
@@ -105,7 +146,7 @@ try {
       assert.equal(notice.body, two + " · Episode 1 (SUB)");
       await expect(alerts.getByText(notice.body, { exact: true })).toBeVisible();
       const receipt = join(root, "notice-id");
-      if (phase === "confirmed") await writeFile(receipt, notice.id, { flag: "wx", mode: 0o600 });
+      if (phase === "foreground") await writeFile(receipt, notice.id, { flag: "wx", mode: 0o600 });
       else assert.equal(notice.id, await readFile(receipt, "utf8"));
     } else {
       assert.deepEqual(notices, []);
