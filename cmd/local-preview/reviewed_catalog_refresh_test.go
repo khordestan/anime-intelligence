@@ -222,6 +222,8 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 	}{
 		{frierenPreviewProvider, "frieren-s2", "TV", 10, 10}, {blackCloverProvider, "original-tv-2017", "TV", 170, 1},
 		{previewFilmProvider, "chihiro", "MOVIE", 0, 0},
+		{fireForcePreviewProvider, "season-1", "TV", 24, 0},
+		{drStonePreviewProvider, "season-4", "TV", 37, 1},
 		{alternateAdaptationProvider, "hunter-1999", "TV", 62, 0},
 		{edgerunnersPreviewProvider, "original-2022", "ONA", 10, 10}, {edgerunnersPreviewProvider, "followup-2026", "ONA", 10, 10},
 		{overlordPreviewProvider, "season-4", "TV", 13, 0},
@@ -245,6 +247,9 @@ func TestReviewedCatalogRefreshIsAtomicAndPreservesRetainedOwners(t *testing.T) 
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &d) != nil || d.Provider != tc.provider || d.Anime.MediaType != tc.format ||
 			d.Anime.EpisodeCount != tc.total || len(d.ConfirmedEpisodeDates) != tc.dates || len(d.Episodes) != 0 {
 			t.Fatalf("unexpected restricted catalog result: %s (%d)", tc.key, w.Code)
+		}
+		if (tc.provider == fireForcePreviewProvider || tc.provider == drStonePreviewProvider) && len(d.Genres) != 0 {
+			t.Fatal("retained refresh unexpectedly wrote fresh-only genre labels")
 		}
 		if tc.key == "recap-undead-king" || tc.key == "recap-dark-hero" {
 			if len(d.Relations) != 1 || d.Relations[0].Type != "SUMMARY" ||

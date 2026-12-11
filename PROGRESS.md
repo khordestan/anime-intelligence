@@ -5,7 +5,7 @@ Updated 2026-12-08 through [main at e862ef9](https://github.com/khordestan/anime
 ## Current offline beta checkpoint
 
 The disposable catalog now has 135 real editions, with 108 known totals
-across 115 episode-format editions, 55 editions with a genre, and 26 with a
+across 115 episode-format editions, 68 editions with a genre, and 26 with a
 reviewed style. The reviewed fantasy pack distinguishes TV seasons, recap
 films, a new theatrical story and a still-announced sequel film. The exact
 first TV seasons now have sourced style filters: Overlord for dark fantasy

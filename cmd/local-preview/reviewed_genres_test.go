@@ -142,18 +142,31 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		return nil
 	}
 	reviewed := map[string][]string{
-		"Naruto":                  {"Action", "Fantasy"},
-		"Bleach":                  {"Action", "Fantasy"},
-		"Cowboy Bebop":            {"Action", "Sci-Fi"},
-		"Sailor Moon":             {"Action", "Fantasy"},
-		"Neon Genesis Evangelion": {"Action", "Sci-Fi"},
-		"Naruto Shippuden":        {"Action", "Fantasy"},
+		"Mob Psycho 100 II":                       {"Supernatural"},
+		"Mob Psycho 100 III":                      {"Supernatural"},
+		"Sailor Moon R":                           {"Action", "Fantasy"},
+		"Sailor Moon S":                           {"Action", "Fantasy"},
+		"Sailor Moon SuperS":                      {"Action", "Fantasy"},
+		"Sailor Moon Sailor Stars":                {"Action", "Fantasy"},
+		"Fire Force":                              {"Action", "Fantasy"},
+		"Fire Force Season 2":                     {"Action", "Fantasy"},
+		"Fire Force Season 3":                     {"Action", "Fantasy"},
+		"Dr. Stone":                               {"Sci-Fi"},
+		"Dr. Stone: Stone Wars":                   {"Sci-Fi"},
+		"Dr. Stone: New World":                    {"Adventure", "Sci-Fi"},
+		"Dr. Stone: Science Future":               {"Sci-Fi"},
+		"Naruto":                                  {"Action", "Fantasy"},
+		"Bleach":                                  {"Action", "Fantasy"},
+		"Cowboy Bebop":                            {"Action", "Sci-Fi"},
+		"Sailor Moon":                             {"Action", "Fantasy"},
+		"Neon Genesis Evangelion":                 {"Action", "Sci-Fi"},
+		"Naruto Shippuden":                        {"Action", "Fantasy"},
 		"Code Geass: Lelouch of the Rebellion R2": {"Sci-Fi"},
-		"Yu Yu Hakusho":             {"Action", "Fantasy"},
-		"Hikaru no Go":              {"Drama", "Sports"},
-		"Wistoria: Wand and Sword":  {"Action", "Fantasy"},
-		"Mashle: Magic and Muscles": {"Comedy", "Fantasy"},
-		"Little Witch Academia":     {"Fantasy"},
+		"Yu Yu Hakusho":                           {"Action", "Fantasy"},
+		"Hikaru no Go":                            {"Drama", "Sports"},
+		"Wistoria: Wand and Sword":                {"Action", "Fantasy"},
+		"Mashle: Magic and Muscles":               {"Comedy", "Fantasy"},
+		"Little Witch Academia":                   {"Fantasy"},
 		"Is It Wrong to Try to Pick Up Girls in a Dungeon?": {"Adventure", "Fantasy"},
 		"Delicious in Dungeon":                              {"Comedy", "Fantasy"},
 		"Solo Leveling":                                     {"Action", "Fantasy"},
@@ -210,7 +223,7 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		titles       []string
 	}{
 		{" cOmEdY ", "", []string{"Delicious in Dungeon", "Mashle: Magic and Muscles", "Mashle: Magic and Muscles Season 2", "Mob Psycho 100", "Ouran High School Host Club"}},
-		{"Sci-Fi", "", []string{"86 Eighty-Six", "Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Cyberpunk: Edgerunners", "Cyberpunk: Edgerunners 2", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
+		{"Sci-Fi", "", []string{"86 Eighty-Six", "Code Geass: Lelouch of the Rebellion", "Code Geass: Lelouch of the Rebellion R2", "Cowboy Bebop", "Cyberpunk: Edgerunners", "Cyberpunk: Edgerunners 2", "Dr. Stone", "Dr. Stone: New World", "Dr. Stone: Science Future", "Dr. Stone: Stone Wars", "Neon Genesis Evangelion", "Parasyte -the maxim-"}},
 		{"Sports", "", []string{"Hajime no Ippo: Champion Road", "Hajime no Ippo: New Challenger", "Hajime no Ippo: Rising", "Hajime no Ippo: The Fighting!", "Hikaru no Go"}},
 		{"Fantasy", "Leveling outside a game", []string{"Is It Wrong to Try to Pick Up Girls in a Dungeon?", "Solo Leveling", "Solo Leveling Season 2: Arise from the Shadow"}},
 		{"Shonen", "", nil},
@@ -227,6 +240,37 @@ func TestFreshPreviewReviewedGenres(t *testing.T) {
 		if !slices.Equal(actual, c.titles) {
 			t.Fatalf("filter %q/%q = %v, want %v", c.genre, c.style, actual, c.titles)
 		}
+	}
+	// Check the added reviews on public collection filters and the exact
+	// installment IDs, with separate-record controls for adjacent editions.
+	continuations := map[string]map[string][]string{
+		"Supernatural": {classicBatchProvider: {"mob-psycho-ii", "mob-psycho-iii"}},
+		"Fantasy": {
+			classicBatchProvider:     {"sailor-moon-r", "sailor-moon-s", "sailor-moon-supers", "sailor-moon-sailor-stars"},
+			fireForcePreviewProvider: {"season-1", "season-2", "season-3"},
+		},
+		"Sci-Fi": {drStonePreviewProvider: {"season-1", "season-2", "season-3", "season-4"}},
+	}
+	for genre, families := range continuations {
+		items := catalog(url.Values{"genre": {genre}, "mediaType": {"TV"}})
+		for provider, keys := range families {
+			for _, key := range keys {
+				id := previewTitleID(provider, key).String()
+				if !slices.ContainsFunc(items, func(a store.Anime) bool { return a.ID == id }) {
+					t.Fatalf("the %s filter missed the exact reviewed edition %s", genre, key)
+				}
+			}
+		}
+	}
+	for _, key := range []string{"ryusui", "terraforming"} {
+		var d store.CatalogDetails
+		get("/api/v1/anime/"+previewTitleID(drStonePreviewProvider, key).String()+"/details", &d)
+		if len(d.Genres) != 0 {
+			t.Fatal("the special or announced continuation inherited TV genres")
+		}
+	}
+	if added, err := refreshPreviewCatalog(ctx, admin, now.Add(time.Second)); err != nil || added != 0 {
+		t.Fatal("the exact richer fresh seed was not accepted as a no-op refresh", err)
 	}
 	sh := titles["Shangri-La Frontier Season 2"]
 	if sh.SeasonNumber != 2 || !sh.Anime.EpisodeCountKnown || sh.Anime.EpisodeCount != 25 ||

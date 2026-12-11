@@ -333,3 +333,10 @@ observations](evidence/preview-fantasy-franchises/README.md#reviewed-first-seaso
 raising fresh-preview style coverage from **24/135 to 26/135**. The HTTP
 sweep counts the exact editions once each. It does not measure representative
 recommendation quality; the release and count totals above are unchanged.
+
+[Thirteen separately reviewed TV genre editions](evidence/preview-continuation-genres/README.md)
+raise fresh-preview genre coverage from **55/135 to 68/135**. The public
+details audit also counts **59/109 TV** editions with a genre. The installed
+edition count, reviewed styles, historical dates, plans and zero timed
+confirmations are unchanged. This tests each exact edition's positive genre
+evidence and public filter, not representative genre accuracy.

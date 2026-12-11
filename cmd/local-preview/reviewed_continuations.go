@@ -138,6 +138,10 @@ func seedClassicBatch(ctx context.Context, admin *pgx.Conn, now time.Time) error
 	if err != nil {
 		return errClassicBatch
 	}
+	snapshot, err = withPreviewContinuationGenres(snapshot)
+	if err != nil {
+		return errClassicBatch
+	}
 	snapshot, dates, err := withReviewedFinaleDates(snapshot)
 	if err != nil {
 		return errClassicBatch
