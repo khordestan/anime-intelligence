@@ -683,3 +683,60 @@ test("catalog sequel can be followed without adding it to the library", async ({
   await expect(panel.getByRole("button", { name: "Stop alerts Synthetic Movie Sequel", exact: true })).toHaveCount(0);
   expect(api.calls.filter(call => call.path.startsWith("/follows") && call.method !== "GET")).toHaveLength(1);
 });
+
+test("returning to a visible latest alerts page checks one due filtered batch", async ({ page }) => {
+  const api = await mockReleases(page, false, true, false, false, true);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true, get: () => document.documentElement?.dataset.visibility ?? "visible",
+    });
+  });
+  const visibility = (next: "visible" | "hidden") => page.evaluate(state => {
+    document.documentElement.dataset.visibility = state;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, next);
+  await page.goto("/");
+  await login(page, "release-foreground@example.test");
+  const panel = page.getByRole("region", { name: "Release alerts", exact: true });
+  await panel.getByRole("button", { name: "Manage release alerts", exact: true }).click();
+  const refresh = panel.getByRole("button", { name: "Refresh alerts", exact: true });
+  await expect(refresh).toBeEnabled();
+  await panel.getByLabel("Notification type").selectOption("release");
+  const onlyUnread = panel.getByRole("checkbox", { name: "Show unread alerts only" });
+  await onlyUnread.click();
+  await expect(onlyUnread).toBeChecked();
+  await expect(refresh).toBeEnabled();
+  const requests = () => api.calls.filter(call => call.path === "/notifications" && !call.query.includes("cursor="));
+  const before = requests().length;
+
+  await visibility("hidden");
+  await page.clock.runFor(95_000);
+  expect(requests()).toHaveLength(before);
+  await visibility("visible");
+  await expect.poll(() => requests().length).toBe(before + 1);
+  const query = new URLSearchParams(requests().at(-1)?.query);
+  expect(Object.fromEntries(query)).toEqual({ unreadOnly: "true", kind: "release" });
+  await expect(refresh).toBeEnabled();
+  await visibility("hidden");
+  await visibility("visible");
+  // The regularly scheduled tick must not make a second request within
+  // a minute of the due visibility refresh.
+  await page.clock.runFor(30_000);
+  expect(requests()).toHaveLength(before + 1);
+  await expect(onlyUnread).toBeChecked();
+  await expect(panel.getByText("Private synthetic release for account one")).toBeVisible();
+
+  const history = panel.getByRole("button", { name: "Older notifications", exact: true });
+  await history.click();
+  await expect(panel.getByText("Could not refresh release alerts. Try again.", { exact: true })).toBeVisible();
+  await history.click();
+  await expect(panel.getByText("Older synthetic release", { exact: true })).toBeVisible();
+  const allPages = api.calls.filter(call => call.path === "/notifications").length;
+  await visibility("hidden");
+  await page.clock.runFor(95_000);
+  await visibility("visible");
+  await page.clock.runFor(1000);
+  expect(api.calls.filter(call => call.path === "/notifications")).toHaveLength(allPages);
+  await expect(panel.getByText("Older synthetic release", { exact: true })).toBeVisible();
+});
