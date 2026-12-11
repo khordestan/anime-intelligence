@@ -14,7 +14,14 @@ Franchise seasons are separate canonical titles linked by relations, so each has
 
 ## Dashboard
 
-Verified PostgreSQL accounts can use Edit watched episodes on a library title. Count mode starts with an empty editor and explains that episode identities are unknown. Saving explicitly replaces the count with comma-separated exact numbers. Gaps are preserved; empty input clears progress. Exact-mode cards disable +1 episode so the shortcut cannot silently erase selections. Status/rating controls continue to work. The editor resets with account/entry changes and fences late responses.
+Verified PostgreSQL accounts can use Edit watched episodes on a library title. Count mode starts with an empty editor and explains that episode identities are unknown. Saving explicitly replaces the count with exact numbers. Enter individual
+numbers or inclusive ranges, separated by commas: `1-120, 125` records 121
+episodes and leaves 121–124 unwatched. Persian and Arabic digits and the
+`،` comma are accepted (for example, `۱–۱۲۰، ۱۲۵`). Reversed ranges,
+duplicates, overlaps, more than 10,000 selections and numbers beyond the
+known total are rejected before saving. Empty input still clears progress.
+The browser expands the input to the existing integer-array API; it sends
+no new format and applies the selection only to the current tracker entry. Exact-mode cards disable +1 episode so the shortcut cannot silently erase selections. Status/rating controls continue to work. The editor resets with account/entry changes and fences late responses.
 
 Episode reads include watchCycle. Exact PUT and tracker PATCH accept optional expectedCycle and the current dashboard supplies it; stale values return 409 without overwriting the new pass. Legacy clients omitting the field retain unconditional behavior. A rewatch archives the original exact set or aggregate count and starts a new count-mode pass at zero; it never guesses episode identities.
 
