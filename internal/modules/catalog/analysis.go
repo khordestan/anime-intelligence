@@ -253,7 +253,7 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 		item := catalogAnalysisTitle{AnimeID: details.Anime.ID, Title: details.Anime.Title}
 		editionConflict := editionScope.conflicts(details) || analysisNamedRelatedEditionMismatch(namedEditionQuestion, details)
 		for _, field := range fields {
-			if editionConflict && (isReleaseEvidenceField(field) || field == "episodeCount" || field == "releaseYear") {
+			if editionConflict && analysisFieldRequiresMatchingEdition(field) {
 				item.Evidence = append(item.Evidence, catalogAnalysisFact{Field: field, Values: []string{}, EditionScopeMismatch: true})
 				continue
 			}
@@ -288,6 +288,14 @@ func (h *Handler) AnalyzeWithSelector(w http.ResponseWriter, r *http.Request, se
 		Comparisons    []catalogComparison     `json:"comparisons,omitempty"`
 		SharedEvidence []catalogSharedEvidence `json:"sharedEvidence,omitempty"`
 	}{Engine: engine, Model: model, TopicMatched: matched, Items: items, Comparisons: compareAnalysisFacts(items), SharedEvidence: sharedAnalysisEvidence(items)})
+}
+
+// Genre labels and curated observations are scoped to one reviewed edition
+// just like temporal evidence. A caller selecting a different edition must
+// not receive its labels merely because the same franchise is in view.
+func analysisFieldRequiresMatchingEdition(field string) bool {
+	return isReleaseEvidenceField(field) || field == "episodeCount" || field == "releaseYear" ||
+		field == "genres" || field == "curatedFeatures"
 }
 
 func isReleaseEvidenceField(field string) bool {
