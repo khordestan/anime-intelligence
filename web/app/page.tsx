@@ -4,11 +4,6 @@ import SessionManager from "./session-manager";
 import ProviderCredit from "./provider-credit";
 import ReleaseAlerts, { type ReleaseAlertsHandle } from "./release-alerts";
 import ReleaseCalendar from "./release-calendar";
-import EpisodeEditor from "./episode-editor";
-import RewatchManager from "./rewatch-manager";
-import MonthlyViewingHistory from "./monthly-viewing-history";
-import NotesEditor from "./notes-editor";
-import ViewingRelink from "./viewing-relink";
 import CatalogDetails from "./catalog-details";
 import CatalogFilters, { emptyCatalogFilters, type CatalogFilterValues } from "./catalog-filters";
 import GlobalEssentials from "./global-essentials";
@@ -17,6 +12,10 @@ import PasswordManager from "./password-manager";
 import AccountManager from "./account-manager";
 import { downloadJSON } from "../lib/download";
 import { RecoveryFlow, VerificationRequest } from "./identity-actions";
+import LibraryEntryCard from "./library-entry-card";
+import LibraryBulkEdit from "./library-bulk-edit";
+import LibrarySummary, { Stat } from "./library-summary";
+import { isStatusOnlyFilm, labels, statuses, type Anime, type BulkStatusTarget, type Entry } from "../lib/library";
 
 import {
   ApiClient,
@@ -32,53 +31,6 @@ const API =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
 const previewData = process.env.NEXT_PUBLIC_ANIME_PREVIEW_DATA;
 const isPreview = previewData === "retained" || previewData === "disposable";
-type Anime = {
-  id: string;
-  title: string;
-  releaseYear?: number;
-  mediaType: string;
-};
-type Entry = {
-  id: string;
-  mediaType?: string;
-  animeId: string;
-  title: string;
-  watchStatus: string;
-  episodesWatched: number;
-  exactProgress?: boolean;
-  storedEpisodeTotal?: number;
-  watchCycle?: number;
-  totalEpisodes?: number;
-  rating?: number;
-  seasonRating?: number;
-  seasonRatingAvailable?: boolean;
-  updatedAt?: string;
-};
-// Empty episodic data is normal for a film. Keep any existing episodic
-// data editable, and do not infer a film from a title or a missing count.
-function isStatusOnlyFilm(entry: Entry): boolean {
-  return entry.mediaType === "MOVIE" && entry.episodesWatched === 0 && !entry.exactProgress &&
-    !(entry.totalEpisodes && entry.totalEpisodes > 0) && entry.storedEpisodeTotal == null;
-}
-type BulkStatusTarget = { id: string; title: string; expectedUpdatedAt?: string; expectedCycle: number; expectedEpisodesWatched: number; canAdvance: boolean; expectedTotalEpisodes?: number };
-const maxBulkStatusEntries = 25;
-
-const statuses = [
-  "ALL",
-  "PLANNING",
-  "WATCHING",
-  "COMPLETED",
-  "ON_HOLD",
-  "DROPPED",
-];
-const labels: Record<string, string> = {
-  ALL: "All",
-  PLANNING: "Planning",
-  WATCHING: "Watching",
-  COMPLETED: "Completed",
-  ON_HOLD: "On hold",
-  DROPPED: "Dropped",
-};
 
 type WatchListImportCounts = { added: number; skipped: number; redirected?: number };
 
@@ -928,75 +880,18 @@ export default function Home() {
           {!loading && !libraryUnavailable && filtered.length === 0 && <p className="text-sm text-slate-400">{library.length ? "No library titles match these filters." : "Your library is empty. Add anime from the catalog above."}</p>}
         </div>}
         {mode === "postgres" && canEdit && library.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-            <button type="button" disabled={busy} className="underline" onClick={() => {
-              setBulkEntries(bulkEntries === null ? [] : null);
-              setReviewBulkRemoval(false);
-              setBulkStatus("");
-              setBulkRating("");
-            }}>
-              {bulkEntries === null ? "Edit multiple entries" : "Cancel bulk edit"}
-            </button>
-            {bulkEntries !== null && (
-              <>
-                <span role="status">{bulkEntries.length} selected (maximum {maxBulkStatusEntries})</span>
-                {reviewBulkRemoval ? (
-                  <div role="group" aria-label="Review library removals" className="basis-full rounded-lg border border-rose-400/30 p-3">
-                    <p>Remove these titles and their ratings, progress, notes and archived viewing passes?</p>
-                    <ul className="my-2 list-disc space-y-1 pl-5">
-                      {bulkEntries.map(target => <li key={target.id}>{target.title}</li>)}
-                    </ul>
-                    <div className="flex gap-3">
-                      <button type="button" disabled={busy} className="text-rose-300 underline" onClick={() => void applyBulkEdit("remove")}>
-                        Confirm removal of selected entries
-                      </button>
-                      <button type="button" disabled={busy} className="underline" onClick={() => setReviewBulkRemoval(false)}>
-                        Keep selected entries
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <select aria-label="Bulk watch status" disabled={busy} value={bulkStatus} onChange={event => setBulkStatus(event.target.value)}
-                      className="rounded-lg border border-white/10 bg-slate-900 p-2">
-                      <option value="">Choose status</option>
-                      {statuses.slice(1).map(status => <option key={status} value={status}>{labels[status]}</option>)}
-                    </select>
-                    <button type="button" disabled={busy || bulkEntries.length === 0 || !bulkStatus}
-                      onClick={() => void applyBulkEdit("status")} className="rounded-lg bg-violet-300 px-3 py-2 text-slate-950 disabled:opacity-50">
-                      Apply status to selected
-                    </button>
-                    <select aria-label="Bulk series rating" disabled={busy} value={bulkRating}
-                      onChange={event => setBulkRating(event.target.value)}
-                      className="rounded-lg border border-white/10 bg-slate-900 p-2">
-                      <option value="">Choose series rating</option>
-                      <option value="clear">Clear series rating</option>
-                      {[1, 2, 3, 4, 5].map(score => <option key={score} value={score}>{score} / 5</option>)}
-                    </select>
-                    <button type="button" disabled={busy || bulkEntries.length === 0 || !bulkRating}
-                      onClick={() => void applyBulkEdit("rating")} className="rounded-lg bg-violet-300 px-3 py-2 text-slate-950 disabled:opacity-50">
-                      {bulkRating === "clear" ? "Clear rating for selected" : "Apply rating to selected"}
-                    </button>
-                    <button type="button" disabled={busy || bulkEntries.length === 0 || !bulkEntries.every(target => target.canAdvance)}
-                      onClick={() => void applyBulkEdit("progress")} className="rounded-lg bg-violet-300 px-3 py-2 text-slate-950 disabled:opacity-50">
-                      Add one watched episode to selected
-                    </button>
-                    <button type="button" disabled={busy || bulkEntries.length === 0 || !bulkEntries.every(target => target.canAdvance && target.expectedTotalEpisodes !== undefined)}
-                      onClick={() => void applyBulkEdit("progress", true)} className="rounded-lg border border-white/20 px-3 py-2 disabled:opacity-50">
-                      Set selected watched counts to known totals
-                    </button>
-                    {bulkEntries.some(target => !target.canAdvance) && <span className="text-xs text-slate-300">
-                      Bulk progress requires count-mode entries with episodes remaining.
-                    </span>}
-                    <button type="button" disabled={busy || !bulkEntries.length || bulkEntries.some(target => !target.expectedUpdatedAt)}
-                      onClick={() => setReviewBulkRemoval(true)} className="rounded-lg border border-rose-400/30 px-3 py-2 text-rose-300 disabled:opacity-50">
-                      Review selected entries for removal
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-          </div>
+          <LibraryBulkEdit
+            busy={busy}
+            bulkEntries={bulkEntries}
+            setBulkEntries={setBulkEntries}
+            reviewBulkRemoval={reviewBulkRemoval}
+            setReviewBulkRemoval={setReviewBulkRemoval}
+            bulkStatus={bulkStatus}
+            setBulkStatus={setBulkStatus}
+            bulkRating={bulkRating}
+            setBulkRating={setBulkRating}
+            onApply={applyBulkEdit}
+          />
         )}
         {error && (
           <p
@@ -1022,156 +917,29 @@ export default function Home() {
         ) : (
           <div className="mt-5 grid gap-3 md:grid-cols-2">
             {filtered.map((e) => (
-              <article
+              <LibraryEntryCard
                 key={`${session?.user.id ?? "local"}:${e.id}:${e.watchCycle ?? 1}`}
-                className="rounded-2xl border border-white/10 bg-white/[.03] p-5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold">{e.title}</h3>
-                    {mode === "postgres" && canEdit && bulkEntries !== null && (
-                      <label className="mt-2 flex items-center gap-2 text-xs text-slate-300">
-                        <input type="checkbox" aria-label={"Select " + e.title + " for bulk edit"}
-                          checked={bulkEntries.some(target => target.id === e.id)}
-                          disabled={busy || reviewBulkRemoval || (bulkEntries.length >= maxBulkStatusEntries && !bulkEntries.some(target => target.id === e.id))}
-                          onChange={event => {
-                            const checked = event.target.checked;
-                            setBulkEntries(current => {
-                              if (!current) return current;
-                              if (!checked) return current.filter(target => target.id !== e.id);
-                              if (current.length >= maxBulkStatusEntries || current.some(target => target.id === e.id)) return current;
-                              return [...current, {
-                                id: e.id,
-                                title: e.title,
-                                expectedUpdatedAt: e.updatedAt,
-                                expectedCycle: e.watchCycle ?? 1,
-                                expectedEpisodesWatched: e.episodesWatched,
-                                expectedTotalEpisodes: e.totalEpisodes && e.totalEpisodes > e.episodesWatched ? e.totalEpisodes : undefined,
-                                canAdvance: !isStatusOnlyFilm(e) && !e.exactProgress && e.episodesWatched < (e.totalEpisodes || 100000),
-                              }];
-                            });
-                          }} />
-                        Select for bulk edit
-                      </label>
-                    )}
-                    {mode === "postgres" && <p className="mt-1 text-xs text-slate-500">Viewing pass {e.watchCycle ?? 1}</p>}
-                    <p className="mt-1 text-xs text-slate-500">
-                      {isStatusOnlyFilm(e) ? "Film · tracked by watch status" :
-                        <>{e.episodesWatched}{e.totalEpisodes ? "/" + e.totalEpisodes : ""} episodes watched</>}
-                    </p>
-                  </div>
-                  <select
-                    value={e.watchStatus}
-                    disabled={busy}
-                    onChange={(x) =>
-                      void patch(e, { watchStatus: x.target.value })
-                    }
-                    className="rounded-lg border border-white/10 bg-slate-900 p-2 text-xs"
-                  >
-                    {statuses.slice(1).map((s) => (
-                      <option key={s} value={s}>
-                        {labels[s]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <label className="text-xs text-slate-400">{e.seasonRatingAvailable ? "Series rating" : "Rating"}</label>
-                  <select
-                    disabled={busy}
-                    aria-label={"Rating " + e.title}
-                    value={e.rating ?? ""}
-                    onChange={(x) =>
-                      x.target.value && void rate(e, Number(x.target.value))
-                    }
-                    className="rounded-lg border border-white/10 bg-slate-900 p-2 text-xs"
-                  >
-                    <option value="">Not rated</option>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n} / 5
-                      </option>
-                    ))}
-                  </select>
-                  {!isStatusOnlyFilm(e) && <button
-                    disabled={busy || !!e.exactProgress}
-                    title={e.exactProgress ? "Use Edit watched episodes to preserve exact selections." : undefined}
-                    onClick={() =>
-                      void patch(e, { episodesWatched: e.episodesWatched + 1 })
-                    }
-                    className="rounded-lg border border-white/10 px-3 py-2 text-xs"
-                  >
-                    +1 episode
-                  </button>}
-                </div>
-                {mode === "postgres" && e.seasonRatingAvailable && (
-                  <label className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-400">
-                    Season rating
-                    <select
-                      aria-label={"Season rating " + e.title}
-                      disabled={busy || !canEdit}
-                      value={e.seasonRating ?? ""}
-                      onChange={event => void mutate("/tracker/" + e.id + "/season-rating", "PUT", {
-                        score: event.target.value ? Number(event.target.value) : null,
-                        expectedCycle: e.watchCycle ?? 1,
-                      })}
-                      className="rounded-lg border border-white/10 bg-slate-900 p-2"
-                    >
-                      <option value="">Not rated</option>
-                      {[1, 2, 3, 4, 5].map(score => <option key={score} value={score}>{score} / 5</option>)}
-                    </select>
-                  </label>
-                )}
-                {mode === "postgres" && session?.user.emailVerified && (
-                  <button type="button" aria-label={"Open release settings for " + e.title}
-                    onClick={() => releaseAlerts.current?.openSettings({ animeId: e.animeId, title: e.title })}
-                    className="mt-2 text-xs text-violet-200 underline">Release settings</button>
-                )}
-                <CatalogDetails key={`catalog:${session?.user.id ?? "public"}:${e.animeId}`} client={client} id={e.animeId} title={e.title} onError={handleError} assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified} />
-                {mode === "postgres" && session?.user.emailVerified && !isStatusOnlyFilm(e) && (
-                  <EpisodeEditor key={`episodes:${session.user.id}:${e.id}`} client={client} id={e.id} title={e.title} disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
-                )}
-                {mode === "postgres" && session?.user.emailVerified && (
-                  <RewatchManager client={client} id={e.id} title={e.title} completed={e.watchStatus === "COMPLETED"} disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
-                )}
-                {mode === "postgres" && session?.user.emailVerified && (
-                  <NotesEditor client={client} id={e.id} title={e.title} disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
-                )}
-                {mode === "postgres" && session?.user.emailVerified && (e.watchStatus === "PLANNING" || e.watchStatus === "WATCHING" || e.watchStatus === "COMPLETED" || e.watchStatus === "ON_HOLD" || e.watchStatus === "DROPPED") &&
-                  (e.watchStatus !== "PLANNING" || (e.watchCycle ?? 1) === 1) && e.updatedAt && (
-                    <ViewingRelink key={e.watchStatus + ":" + (e.watchCycle ?? 1)} status={e.watchStatus === "WATCHING" && (e.watchCycle ?? 1) > 1 ? "REWATCH" : e.watchStatus} hasArchive={(e.watchCycle ?? 1) > 1} client={client} entryId={e.id} animeId={e.animeId} trackedEntries={trackedEntries} title={e.title} updatedAt={e.updatedAt}
-                      hasProgress={e.episodesWatched > 0 || e.exactProgress === true}
-                      storedEpisodeTotal={e.storedEpisodeTotal}
-                      seriesRating={e.rating} seasonRating={e.seasonRating}
-                      disabled={busy || !canEdit} onSaved={refresh} onError={handleError} />
-                  )}
-                {e.exactProgress && <p className="mt-2 text-xs text-slate-400">Exact episodes tracked; use the episode editor to change your selection.</p>}
-                <div className="mt-4 border-t border-white/10 pt-3">
-                  {removal === e.id ? (
-                    <div role="group" aria-label={"Remove " + e.title}>
-                      <p className="text-sm text-slate-300">
-                        Remove {e.title} from your library? This also deletes its
-                        ratings, progress, notes and archived viewing passes. Adding it again starts fresh.
-                      </p>
-                      <div className="mt-3 flex gap-3">
-                        <button disabled={busy || !canEdit}
-                          onClick={() => void mutate("/tracker/" + e.id, "DELETE")}
-                          className="rounded-lg border border-rose-400/30 px-3 py-2 text-xs text-rose-200 disabled:opacity-50">
-                          {busy ? "Please wait…" : "Confirm removal"}
-                        </button>
-                        <button disabled={busy} onClick={() => setRemoval(null)}
-                          className="text-xs text-slate-300 underline">Cancel</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button disabled={busy || !canEdit} onClick={() => setRemoval(e.id)}
-                      aria-label={"Remove " + e.title}
-                      className="text-xs text-rose-300 underline disabled:opacity-50">
-                      Remove from library
-                    </button>
-                  )}
-                </div>
-              </article>
+                entry={e}
+                mode={mode}
+                canEdit={canEdit}
+                emailVerified={!!session?.user.emailVerified}
+                userId={session?.user.id}
+                busy={busy}
+                client={client}
+                assistedAnalysis={assistedAnalysisAvailable && !!session?.user.emailVerified}
+                trackedEntries={trackedEntries}
+                bulkEntries={bulkEntries}
+                setBulkEntries={setBulkEntries}
+                reviewBulkRemoval={reviewBulkRemoval}
+                removing={removal === e.id}
+                onRemovalChange={setRemoval}
+                onPatch={body => patch(e, body)}
+                onRate={score => rate(e, score)}
+                onMutate={mutate}
+                onOpenReleaseSettings={target => releaseAlerts.current?.openSettings(target)}
+                onSaved={refresh}
+                onError={handleError}
+              />
             ))}
           </div>
         )}
@@ -1182,165 +950,5 @@ export default function Home() {
         <p className="mt-2"><ProviderCredit provider="tvmaze" /></p>
       </footer>
     </main>
-  );
-}
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/[.03] p-5">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}
-
-
-type RatingSummary = { counts: number[]; rated: number; total: number };
-
-function isRating(score: number | undefined): score is number {
-  return score != null && Number.isInteger(score) && score >= 1 && score <= 5;
-}
-
-function summarizeRatings(scores: (number | undefined)[]): RatingSummary {
-  const summary = { counts: [0, 0, 0, 0, 0], rated: 0, total: 0 };
-  for (const score of scores) {
-    if (!isRating(score)) continue;
-    summary.counts[score - 1]++;
-    summary.rated++;
-    summary.total += score;
-  }
-  return summary;
-}
-
-function RatingDistribution({ summary, label }: { summary: RatingSummary; label: string }) {
-  if (!summary.rated) return null;
-  return (
-    <>
-      <p className="text-slate-300">Average {(summary.total / summary.rated).toFixed(1)} out of 5</p>
-      <ul aria-label={label} className="mt-2 space-y-1">
-        {summary.counts.map((count, index) => (
-          <li key={index} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-slate-300">
-            <span>{index + 1} / 5</span>
-            <meter className="w-full" aria-hidden="true" min={0} max={summary.rated} value={count} />
-            <span className="tabular-nums">{count} {count === 1 ? "title" : "titles"}</span>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function LibrarySummary({ entries, historyClient, onError }: {
-  entries: Entry[];
-  historyClient?: ApiClient;
-  onError: (error: unknown) => void;
-}) {
-  const summary = useMemo(() => {
-    const byStatus = new Map<string, number>();
-    const seasonEntries = entries.filter(entry => entry.seasonRatingAvailable);
-    let active = 0;
-    let withTotal = 0;
-    let remaining = 0;
-    let exact = 0;
-    let archivedPasses = 0;
-    let rewatchedTitles = 0;
-    let activeRewatches = 0;
-    for (const entry of entries) {
-      byStatus.set(entry.watchStatus, (byStatus.get(entry.watchStatus) ?? 0) + 1);
-      if (entry.exactProgress) exact++;
-      const cycle = entry.watchCycle ?? 1;
-      const isRewatch = Number.isInteger(cycle) && cycle > 1 && cycle <= 1000;
-      if (isRewatch) {
-        archivedPasses += cycle - 1;
-        rewatchedTitles++;
-      }
-      if (entry.watchStatus !== "WATCHING" && entry.watchStatus !== "ON_HOLD") continue;
-      if (isRewatch) activeRewatches++;
-      active++;
-      if (entry.totalEpisodes != null && entry.totalEpisodes > 0) {
-        withTotal++;
-        remaining += Math.max(entry.totalEpisodes - entry.episodesWatched, 0);
-      }
-    }
-    const pairedRatings = { same: 0, seasonHigher: 0, seriesHigher: 0 };
-    for (const entry of seasonEntries) {
-      if (!isRating(entry.rating) || !isRating(entry.seasonRating)) continue;
-      if (entry.rating === entry.seasonRating) pairedRatings.same++;
-      else if (entry.seasonRating > entry.rating) pairedRatings.seasonHigher++;
-      else pairedRatings.seriesHigher++;
-    }
-    return {
-      byStatus, active, withTotal, remaining, exact, pairedRatings, archivedPasses, rewatchedTitles, activeRewatches,
-      series: summarizeRatings(entries.map(entry => entry.rating)),
-      season: summarizeRatings(seasonEntries.map(entry => entry.seasonRating)),
-      seasonEntries: seasonEntries.length,
-    };
-  }, [entries]);
-
-  const { same, seasonHigher, seriesHigher } = summary.pairedRatings;
-  const paired = same + seasonHigher + seriesHigher;
-
-  return (
-    <details className="mt-4 rounded-xl border border-white/10 bg-white/[.03] p-4">
-      <summary className="cursor-pointer text-sm font-medium">Library summary</summary>
-      <section aria-label="Library summary" className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
-        <div>
-          <h3 className="font-medium">Watch statuses</h3>
-          <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-slate-300">
-            {statuses.slice(1).map(status => (
-              <div key={status} className="contents">
-                <dt>{labels[status]}</dt>
-                <dd className="text-right tabular-nums">{summary.byStatus.get(status) ?? 0}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <section aria-labelledby="series-rating-summary">
-          <h3 id="series-rating-summary" className="font-medium">Series ratings</h3>
-          <p className="mt-2 text-slate-300">{summary.series.rated} of {entries.length} titles rated</p>
-          <RatingDistribution summary={summary.series} label="Rating distribution" />
-        </section>
-        <div>
-          <h3 className="font-medium">Episode progress</h3>
-          <p className="mt-2 text-slate-300">{summary.exact} of {entries.length} titles track exact episodes</p>
-          {summary.active > 0 && (
-            <p className="mt-1 text-slate-300">
-              {summary.withTotal > 0
-                ? `${summary.remaining} episodes left across ${summary.withTotal} titles with recorded totals (${summary.active} watching or on hold)`
-                : "No watching or on-hold titles have a recorded positive episode total"}
-            </p>
-          )}
-        </div>
-        {summary.rewatchedTitles > 0 && (
-          <section aria-labelledby="viewing-pass-summary">
-            <h3 id="viewing-pass-summary" className="font-medium">Viewing passes</h3>
-            <p className="mt-2 text-slate-300">
-              {summary.archivedPasses} previous completed {summary.archivedPasses === 1 ? "pass" : "passes"} across {summary.rewatchedTitles} {summary.rewatchedTitles === 1 ? "title" : "titles"}
-            </p>
-            <p className="mt-1 text-slate-300">
-              {summary.activeRewatches} active or paused {summary.activeRewatches === 1 ? "rewatch" : "rewatches"}
-            </p>
-          </section>
-        )}
-        {summary.seasonEntries > 0 && (
-          <section aria-labelledby="season-rating-summary">
-            <h3 id="season-rating-summary" className="font-medium">Season and split-part ratings</h3>
-            <p className="mt-2 text-slate-300">{summary.season.rated} of {summary.seasonEntries} eligible seasons or parts rated</p>
-            <RatingDistribution summary={summary.season} label="Season rating distribution" />
-            {paired > 0 && (
-              <section aria-labelledby="paired-rating-summary" className="mt-3 text-slate-300">
-                <h4 id="paired-rating-summary" className="font-medium">Rating comparison</h4>
-                <p>{paired} {paired === 1 ? "title has" : "titles have"} both ratings</p>
-                <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
-                  <dt>Series rating higher</dt><dd className="text-right tabular-nums">{seriesHigher}</dd>
-                  <dt>Season or part rating higher</dt><dd className="text-right tabular-nums">{seasonHigher}</dd>
-                  <dt>Same rating</dt><dd className="text-right tabular-nums">{same}</dd>
-                </dl>
-              </section>
-            )}
-          </section>
-        )}
-      </section>
-      {historyClient && <MonthlyViewingHistory client={historyClient} onError={onError} />}
-    </details>
   );
 }
