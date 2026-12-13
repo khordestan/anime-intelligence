@@ -3,12 +3,12 @@
 The first release is a modular monolith. The API and worker are separate processes that share domain packages. Avoid microservices until scale or deployment boundaries justify them.
 
 ## Current runtime
-- HTTP handlers in `internal/modules` implement catalog and tracker use cases.
+- `internal/httpapi` wires versioned REST routes. Domain handlers and ranking logic live in `internal/modules` (`catalog`, `tracker` and `intelligence`). Source-specific normalization lives in `internal/providers` (Wikidata, TVmaze, Jikan, MADB and Shoboi).
 - `internal/platform/store.Repository` is the request-aware persistence boundary; a local JSON adapter is available for single-user development.
-- `internal/platform/postgres` implements catalog, tracker, release subscriptions/notifications, credentials, and session persistence. Every private repository operation resolves a verified bearer token and runs inside a transaction with local RLS context.
+- `internal/platform/postgres` implements catalog, tracker, release follows and notifications, recommendations, analyst budgets, credentials and session persistence. Every private repository operation resolves a verified bearer token and runs inside a transaction with local RLS context.
 - Next.js consumes the versioned REST API.
-- The catalog worker is idle by default and runs approved, explicit-ID Wikidata or TVmaze jobs when configured. Identity mail runs in the API through an encrypted PostgreSQL request inbox (committed before HTTP 202) and an encrypted mail outbox, with leased issuance/delivery workers.
-- PostgreSQL migrations through `000023_personal_match_dismissals` define the canonical data model, auth/session primitives, and forced row-level security policies. The API selects PostgreSQL when `DATABASE_URL` is configured and establishes transaction-scoped identity from server-verified session digests.
+- The catalog worker is idle by default and runs approved, explicit-ID Wikidata or TVmaze jobs when configured. Identity mail runs in the API through an encrypted PostgreSQL request inbox (committed before HTTP 202) and an encrypted mail outbox, with leased issuance/delivery workers. Opt-in release email and browser delivery use their own leased queues.
+- Embedded, checksummed PostgreSQL migrations (`migrations/`, 76 numbered up/down pairs at this checkpoint) define the canonical data model, auth/session primitives, release, recommendation and curation state, and forced row-level security. Startup and `/readyz` require the restricted runtime role and forced RLS on 19 private tables. The API selects PostgreSQL when `DATABASE_URL` is configured and establishes transaction-scoped identity from server-verified session digests. Count the files in `migrations/` rather than relying on this snapshot.
 
 ## Target architecture
 - Go REST API with explicit modules: identity, catalog, tracker, preferences, recommendations, notifications.
