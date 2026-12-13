@@ -26,6 +26,15 @@ Kaiju film has a recorded year-only plan; no notice is generated.
 covers the local sample, not the production catalog.
 
 The [private beta gates](docs/PRIVATE_BETA_READINESS.md) remain open.
+A [gate status ledger](docs/PRIVATE_BETA_READINESS.md#gate-status) now records
+each gate's evidence. Gate 1 has a [proposed scope and field-rights table](docs/PRIVATE_BETA_SCOPE.md)
+awaiting the owner's approval. The [source decision brief](docs/SOURCE_DECISION_BRIEF.md)
+sets out the four source choices that unblock live catalog and alert work.
+The [TVmaze second-source check](docs/evidence/private-beta-offline-cohort/TVMAZE_COMPARISON.md)
+now records a result for all ten cohort editions.
+An [independent security review packet](docs/SECURITY_REVIEW_PACKET.md) and a
+generated [database security inventory](docs/evidence/security-inventory.md)
+prepare gate 4's review. Migrations currently require a superuser owner.
 The preview has no timed release confirmations or real delivery. A limited
 real-account beta still requires an authorized environment and independent
 review of supported source rights, content coverage, isolation and recovery.

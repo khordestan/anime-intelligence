@@ -46,6 +46,25 @@ historical day fields were not scored. Solo Leveling's late-night Japanese
 slot uses the 24:00 convention; do not reconcile that listing to a calendar
 day or add a historical date without scoped first-party evidence.
 
+## Addendum: the four remaining editions
+
+Observed 2026-12-13 through nine public TVmaze API reads (show, season list
+and season episodes for shows 44383, 69956 and 69007). The same rules apply,
+and nothing was imported or mapped. With this addendum, all ten frozen
+editions have a recorded second-source result.
+
+| Frozen edition | TVmaze listing | Result |
+| --- | --- | --- |
+| Dorohedoro Season 2 | [Show 44383 / season 197684][doro2] | **Agrees** on first year (2026), contiguous regular numbers 1–11 and the 11-episode total. All four frozen selected days agree: episodes 1–3 on 2026-04-01 and episode 11 on 2026-05-27. TVmaze files the season under the show's Tokyo MX network. The local edition stays ONA per the publisher's online-series announcement. This is a distribution-label difference, recorded rather than resolved |
+| Dorohedoro Season 3 | Not listed (the show has seasons 1 and 2 only) | **Not corroborated, no conflict.** An absent listing is not evidence that the season does not exist |
+| Frieren: Beyond Journey's End Season 3 | [Show 69956 / season 199382][frieren3] | **No conflict.** TVmaze lists the season with no premiere date, episode order or episodes. The local month-precision plan (2027-10) rests on the publisher citation alone. Both leave the total unknown |
+| Shangri-La Frontier Season 3 | [Show 69007 / season 183914][shangri3] | **Agrees** on the day-precision premiere plan (2027-01-10). TVmaze shows one placeholder "Episode 1" row on that day and no episode order. That row is a forecast, not a total of one and not a confirmation. Both leave the total unknown |
+
+Across the ten editions: seven agree on every compared field, two announced
+editions have no conflicting listing, and one edition carries a recorded
+format-label difference. Timestamps, the placeholder airtime and episode
+names were not compared and are not reproduced.
+
 ## Source and next decision
 
 The observations above are a small manual adaptation credited to TVmaze
@@ -55,8 +74,8 @@ or feed snapshots are redistributed. See TVmaze's [copyright policy][copyright]
 and [API license][license]. The existing [reviewed-season adapter](../../TVMAZE.md)
 has separate controls: it accepts explicit mappings, does not ingest a final
 total, and represents past and future airstamps as schedules with unknown track
-rather than confirmed releases. No API call, new mapping, source row, job or
-delivery was made for this comparison.
+rather than confirmed releases. The original six-edition check made no API call. The addendum made nine
+manual reads. Neither created a mapping, source row, job or delivery.
 
 **Beta decision:** retain this as a reproducible second-source check of the
 limited TV list. Do not treat it as a pass for all ten editions, complete
@@ -72,6 +91,9 @@ Keep public and private production activity off.
 [frieren]: https://www.tvmaze.com/seasons/191260/frieren-beyond-journeys-end-season-2/episodeguide
 [solo]: https://www.tvmaze.com/seasons/178257/solo-leveling-season-2/episodeguide
 [shangri]: https://www.tvmaze.com/seasons/166494/shangri-la-frontier-season-2/episodeguide
+[doro2]: https://www.tvmaze.com/seasons/197684/dorohedoro-season-2/episodeguide
+[frieren3]: https://www.tvmaze.com/seasons/199382/frieren-beyond-journeys-end-season-3/episodeguide
+[shangri3]: https://www.tvmaze.com/seasons/183914/shangri-la-frontier-season-3/episodeguide
 [cc]: https://creativecommons.org/licenses/by-sa/4.0/
 [copyright]: https://www.tvmaze.com/site/copyright
 [license]: https://www.tvmaze.com/api#licensing

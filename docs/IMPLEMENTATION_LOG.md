@@ -1260,3 +1260,28 @@ offline movie facts, with no schedule, notice, provider activation or owner
 data change. The retained PostgreSQL regression checks two synthetic owners
 with different notes, ratings, exact progress and follow settings across a
 restart, late-write rollback, and unchanged observations on repeat.
+
+## Beta decision inputs (2026-12-13)
+
+Drafted the gate-1 [scope and field-rights proposal](PRIVATE_BETA_SCOPE.md)
+over the unchanged frozen cohort, and a [source decision brief](SOURCE_DECISION_BRIEF.md)
+that reduces source activation to four owner decisions. Added a gate status
+ledger to [private-beta readiness](PRIVATE_BETA_READINESS.md#gate-status).
+Nine manual TVmaze API reads extended the second-source check to the online
+and announced editions. Dorohedoro Season 2 agrees on count, year and selected
+days but is filed under a broadcast network. Shangri-La Frontier Season 3
+agrees on its day plan. Frieren Season 3 and Dorohedoro Season 3 have no
+conflicting listing. No mapping, import, source row or job was created.
+Documentation only. No approval follows from these drafts.
+
+Prepared an [independent security review packet](SECURITY_REVIEW_PACKET.md) and
+`scripts/security-inventory.sh`, which builds a fresh database from the
+embedded migrations and role scripts on a disposable server and prints roles,
+RLS, policies, grants and security-definer functions. Local PostgreSQL 16.15
+run: 11 roles, none superuser or BYPASSRLS; 19 forced-RLS tables with 25
+policies; 38 security-definer functions, all with pinned `search_path`.
+The same server showed that migrations need a superuser owner: a
+non-superuser owner fails at `000027`, and with `BYPASSRLS` at `000033`.
+The runtime guide now states this requirement. CI uses PostgreSQL 17, so
+regenerate the inventory there before the review.
+
