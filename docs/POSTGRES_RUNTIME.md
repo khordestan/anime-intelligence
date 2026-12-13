@@ -174,3 +174,9 @@ Apply migration 000015 and reapply runtime-role.sql before the updated API. Star
 ## Public identity lookup grants
 
 Reapply deployments/runtime-role.sql before this API upgrade for SELECT(anime_id,provider,external_id) on anime_external_ids. Startup/readiness verifies the narrow grant. Public details and GET /api/v1/anime/lookup expose exact title identities only, without external URLs or audit payloads. No migration is needed. Use the separately provisioned catalog-mapper role and CATALOG_MAPPING_DATABASE_URL for reviewed links; see [canonical identity review](CATALOG_IDENTITIES.md).
+
+## Expired credential cleanup (migration 000077)
+
+Apply migration 000077 and reapply `deployments/runtime-role.sql` before updating the API. The runtime role gains DELETE on `auth_sessions` and `auth_challenges`. Startup and readiness fail closed until the grant and the six cleanup policies are present. Do not elevate the runtime role.
+
+The API deletes sessions and identity proofs seven days after they expire, are revoked or are consumed. It runs once at startup and then every ten minutes. Each transaction removes at most 500 rows per table, a pass runs at most 20 transactions, and rows held by other transactions are skipped. Forced RLS policies repeat the retention rule under the transaction-local `app.credential_cleanup` context, so the runtime role cannot delete live or recently used credentials. A lock-only UPDATE policy with `WITH CHECK (false)` allows `FOR UPDATE SKIP LOCKED` without allowing changes. Deleting a proof cascades to its completed delivery record. Every replica runs the loop, and concurrent passes skip each other's rows. Failures are logged with a fixed message and retried on the next pass. The seven-day window keeps recent session history visible for incident review. Removed rows are not recoverable, apart from what backups retain.

@@ -87,6 +87,18 @@ func main() {
 			defer delivery.Close()
 		}
 		handler = httpapi.NewPostgresRouterWithPush(logger, db, delivery, essentials, selector, pushSender)
+		{
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				runCredentialCleanup(ctx, db, logger, credentialCleanupInterval)
+			}()
+			defer func() {
+				cancel()
+				<-done
+			}()
+		}
 		if releaseSender != nil {
 			ctx, cancel := context.WithCancel(context.Background())
 			done := make(chan struct{})

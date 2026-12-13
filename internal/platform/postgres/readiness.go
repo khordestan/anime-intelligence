@@ -37,6 +37,14 @@ func checkRuntime(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil || secured != 19 {
 		return errors.New("required forced row-level security is missing; apply schema migrations")
 	}
+	var cleanup bool
+	err = c.QueryRow(ctx, `SELECT has_table_privilege('auth_sessions','DELETE') AND has_table_privilege('auth_challenges','DELETE')
+ AND (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND policyname IN
+  ('auth_sessions_cleanup_select','auth_sessions_cleanup_lock','auth_sessions_cleanup_delete',
+   'auth_challenges_cleanup_select','auth_challenges_cleanup_lock','auth_challenges_cleanup_delete'))=6`).Scan(&cleanup)
+	if err != nil || !cleanup {
+		return errors.New("required credential cleanup policies or grants are missing; apply migrations and runtime grants")
+	}
 	if _, err = c.Exec(ctx, `SELECT login_failure_started_at,release_email_since FROM users LIMIT 0; SELECT user_id,available_at,event_id,attempts,lease FROM release_email_jobs LIMIT 0; SELECT id,user_id,endpoint_digest,subscription_digest,payload,created_at,available_at,event_id,attempts,lease FROM release_push_subscriptions LIMIT 0`); err != nil {
 		return errors.New("required login security schema is missing; apply schema migrations")
 	}

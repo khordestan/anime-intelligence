@@ -271,6 +271,7 @@ Regional streaming offers and the where-to-watch feature are deferred beyond pre
 - [x] Loopback API request counts, response classes, rate-limit counts and latency histograms
 - [x] Browser delivery configuration gauge and inactive alert for disabled marked workers
 - [ ] Production ingress configuration, independent security review and broader observability
+- [x] Bounded removal of sessions and identity proofs seven days after expiry, revocation or use, enforced by forced RLS
 - [x] Synthetic PostgreSQL logical restore/key recovery and offline credential-fencing CI drill
 - [x] Isolated PostgreSQL physical base backup and archived WAL restore across segments to a named recovery point, verifying deletion replay
 - [ ] Real backup/key storage, post-snapshot deletion/security reconciliation, PITR and recovery objectives

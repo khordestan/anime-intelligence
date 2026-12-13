@@ -56,7 +56,8 @@ Only schema, source code, synthetic fixtures, and documentation belong in this p
 - Sessions expire after 24 hours. Refresh atomically revokes the old token and issues a new one. Disabled/locked accounts are checked on every private transaction. Last-used writes are limited to a five-minute cadence.
 - API responses containing credentials/private data carry `Cache-Control: no-store`. CORS allows only the local development origins. Database URLs are not logged by startup failures.
 - Runtime requires forced RLS on implemented private resources and rejects roles that own public tables (including inherited ownership), superusers, and BYPASSRLS roles. Migration credentials are never used by the API.
-- Operational mail/key configuration, queue monitoring, cleanup of expired sessions, TLS/ingress configuration, distributed rate limiting, and independent review remain launch prerequisites.
+- The PostgreSQL API deletes sessions and identity proofs seven days after they expire, are revoked or are consumed (migration 000077). It runs at startup and every ten minutes, removes at most 500 rows per table per transaction and at most 20 batches per pass, and skips rows other transactions hold. Forced RLS policies repeat the retention rule, so the runtime role can only delete rows that are already dead and can never update them through the cleanup context. Deleting a proof also removes its completed delivery record. Failures are logged with a fixed message and retried on the next pass.
+- Operational mail/key configuration, queue monitoring, TLS/ingress configuration, distributed rate limiting, and independent review remain launch prerequisites.
 
 ## Account export and deletion
 
