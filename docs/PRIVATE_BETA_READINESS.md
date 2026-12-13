@@ -67,6 +67,21 @@ synthetic-only while the real-account gate is open. If current release
 confirmations cannot be supported, report that gap rather than advertising
 live alerts. Where-to-watch and the Iran pilot remain deferred.
 
+## Gate status
+
+Recorded 2026-12-13. Update this table whenever a gate's evidence changes.
+"Open" means the gate has not passed. Missing evidence is never a pass.
+
+| Gate | Status | Evidence so far | Next action |
+| --- | --- | --- | --- |
+| 1. Freeze the cohort and rights | Open, proposal drafted | [Proposed scope and field-rights table](PRIVATE_BETA_SCOPE.md) over the frozen ten-edition cohort | Owner approves the promise and records a decision for each "Not reviewed" rights cell |
+| 2. Prove catalog and release paths offline | Open, partially evidenced | Frozen cohort audit; a TVmaze second-source result for all ten editions; MADB and bangumi-data cross-checks of slices | Independent reference comparison for the full cohort. Release claims wait on [decision D3](SOURCE_DECISION_BRIEF.md#the-decisions) |
+| 3. Keep intelligence honest | Not evaluated | Blind Discovery, Personal Match and Global Essentials packets; 16 frozen bilingual analyst questions | Collect blind judgments from a reviewer who has not seen the rankings. Keep the model off |
+| 4. Approved private environment | Blocked on authorization | Synthetic recovery, restricted roles and rollback rehearsals in CI; [security review packet](SECURITY_REVIEW_PACKET.md) ready for a reviewer | Owner authorizes an operator, host and audience, and engages an independent reviewer |
+
+Source choices that affect gates 2 and 4 are summarized in the
+[source decision brief](SOURCE_DECISION_BRIEF.md).
+
 ## Reproduce the offline starting point
 
 The [frozen ten-edition offline cohort](evidence/private-beta-offline-cohort/README.md)
@@ -83,8 +98,11 @@ editions in the cohort, despite the November 2026 package date. Keep the
 recent-edition accuracy and confirmed-release source gates open. A separate
 [TVmaze listing comparison](evidence/private-beta-offline-cohort/TVMAZE_COMPARISON.md)
 agrees on first year and regular numbering/count for the six completed TV
-editions and on six preselected calendar-day fields. The three announced
-editions and the online edition were not evaluated there. The result
+editions and on six preselected calendar-day fields. A [2026-12-13 addendum](evidence/private-beta-offline-cohort/TVMAZE_COMPARISON.md#addendum-the-four-remaining-editions)
+covers the online edition and the three announced editions. Dorohedoro Season 2
+agrees on count, year and four selected days, but TVmaze files it under a
+broadcast network. Shangri-La Frontier Season 3 agrees on its day plan. The
+other two announced editions have no conflicting listing. The result
 corroborates that slice, not broad accuracy or a confirmed-release feed.
 
 The [separate bangumi-data export comparison](evidence/bangumi-data-0.3.239/README.md)
