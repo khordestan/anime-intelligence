@@ -27,7 +27,7 @@ which does not exist yet.
 | Asset | Where it lives | Protection |
 | --- | --- | --- |
 | Passwords | `users.password_hash` | Argon2id (64 MiB, t=3, p=2), with a bounded profile accepted on verify |
-| Bearer sessions | `auth_sessions` | Random opaque tokens. Only SHA-256 digests are stored. 24-hour expiry, single-use refresh |
+| Bearer sessions | `auth_sessions` | Random opaque tokens. Only SHA-256 digests are stored. 24-hour expiry, single-use refresh. Dead rows are deleted after seven days |
 | Recovery and verification proofs | `auth_challenges`, `identity_outbox` | Digests in challenges. Proofs exist only inside AES-256-GCM outbox envelopes, with keys outside PostgreSQL |
 | Private library, ratings, notes, follows, feedback | 19 private tables | Forced RLS, explicit owner predicates, verified-email product gates |
 | Push subscriptions | `release_push_subscriptions` | Encrypted payloads, two-key staged rotation, endpoint digests |
@@ -55,6 +55,7 @@ which does not exist yet.
 | Request-log redaction and response headers | `internal/httpapi/router.go` | `request_logging_test.go`, `response_security_test.go` |
 | CORS | `corsMiddleware` in `router.go`: local development origins only | `router_test.go` |
 | Export and deletion | `internal/platform/postgres/account.go` | Export and deletion integration tests and the full-stack identity browser suite |
+| Dead credential removal | `credential_cleanup.go` in `internal/platform/postgres` and `cmd/api`; migration 000077 policies | `TestPurgeExpiredCredentialsRemovesOnlyStaleRows`, `TestPurgeExpiredCredentialsIsBounded`, `TestReadinessRequiresCredentialCleanupPolicies` |
 | Recovery and credential fencing | `deployments/recovery-fence.sql`, [backup recovery](BACKUP_RECOVERY.md) | Synthetic logical and physical recovery drills in CI |
 | Supply chain | Pinned Go and Node versions, `npm ci`, CodeQL, dependency review, `govulncheck` | The `Security` and `CI` workflows |
 
@@ -71,12 +72,12 @@ INVENTORY_ADMIN_URL='postgres://admin@127.0.0.1:5432/postgres?sslmode=disable' \
 ```
 
 The checked-in [inventory](evidence/security-inventory.md) was generated on
-2026-12-13 from 76 migrations and 11 role scripts on PostgreSQL 16.15. CI uses
+2026-12-13 from 77 migrations and 11 role scripts on PostgreSQL 16.15. CI uses
 PostgreSQL 17, so regenerate it there for the review. In summary:
 
 - 11 application roles. None is a superuser, none bypasses RLS, none can
   create roles or databases, and none inherits.
-- 19 tables have RLS enabled and forced, with 25 policies between them. The
+- 19 tables have RLS enabled and forced, with 31 policies between them. The
   remaining public tables hold catalog, operator and audit data, and their
   access is controlled by grants.
 - 38 security-definer functions. All pin `search_path`, and no application
@@ -128,7 +129,7 @@ weigh, not conclusions.
 
 ## Known gaps already tracked
 
-Expired-session and proof cleanup, distributed rate limiting, TLS and ingress
+Distributed rate limiting, TLS and ingress
 configuration, live monitoring and alert routing, automated secret rotation,
 real backup and key storage with measured recovery objectives, and
 post-snapshot deletion reconciliation. See the [roadmap](../ROADMAP.md),

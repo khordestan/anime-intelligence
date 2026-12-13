@@ -19,6 +19,11 @@ GRANT DELETE ON users TO anime_runtime;
 
 GRANT SELECT, INSERT, UPDATE ON auth_challenges TO anime_runtime;
 
+-- The API's cleanup loop removes credentials that expired, were revoked or
+-- were consumed more than seven days ago. Migration 000077's forced RLS
+-- policies limit these deletes to such rows in the trusted cleanup context.
+GRANT DELETE ON auth_sessions, auth_challenges TO anime_runtime;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity_outbox TO anime_runtime;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity_requests TO anime_runtime;

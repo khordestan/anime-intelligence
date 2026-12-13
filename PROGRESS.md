@@ -35,6 +35,8 @@ now records a result for all ten cohort editions.
 An [independent security review packet](docs/SECURITY_REVIEW_PACKET.md) and a
 generated [database security inventory](docs/evidence/security-inventory.md)
 prepare gate 4's review. Migrations currently require a superuser owner.
+The PostgreSQL API now [removes dead sessions and proofs](docs/POSTGRES_RUNTIME.md#expired-credential-cleanup-migration-000077)
+seven days after expiry, revocation or use (migration 000077).
 The preview has no timed release confirmations or real delivery. A limited
 real-account beta still requires an authorized environment and independent
 review of supported source rights, content coverage, isolation and recovery.

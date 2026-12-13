@@ -1285,3 +1285,29 @@ non-superuser owner fails at `000027`, and with `BYPASSRLS` at `000033`.
 The runtime guide now states this requirement. CI uses PostgreSQL 17, so
 regenerate the inventory there before the review.
 
+## Expired credential cleanup (2026-12-13)
+
+Migration 000077 adds cleanup policies on `auth_sessions` and
+`auth_challenges`. Under the transaction-local `app.credential_cleanup`
+context, the policies expose only rows that expired, were revoked or were
+consumed more than seven days ago. They allow SELECT, a lock-only UPDATE
+(`WITH CHECK (false)`, needed because `FOR UPDATE` checks UPDATE policies)
+and DELETE. The migration also indexes challenge expiry. The runtime role
+gains DELETE on both tables, and startup and readiness require the grant and
+all six policies. The API runs `PurgeExpiredCredentials` at startup and every
+ten minutes: up to 500 rows per table per transaction with
+`FOR UPDATE SKIP LOCKED`, and up to 20 transactions per pass. It takes no
+account locks, so it cannot join the account → session lock order. Proof
+deletion cascades to completed outbox metadata.
+
+Verification on local disposable PostgreSQL 16.15:
+- New integration tests cover the retention boundary, the runtime role with
+  and without the context, refusal to revive a dead row, the outbox cascade,
+  batch bounds and the readiness drift.
+- The full `internal/platform/postgres` suite passes.
+- Applying every migration, running 000077 down twice, reapplying it and then
+  rolling back every migration left a schema identical to the baseline.
+- `make check` passes.
+- The regenerated security inventory shows 31 policies.
+
+Hosted results are recorded on the pull request.
