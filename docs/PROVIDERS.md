@@ -2,6 +2,15 @@
 
 Initial review 2026-11-15; TVmaze review added 2026-11-17 against primary sources. No scheduled external provider is enabled by the application or database seed. A bounded explicit-item Wikidata fetch command is implemented under its CC0 structured-data terms. Adapter code and API/software licenses do not establish a right to build a competing metadata/tracker product or redistribute source content.
 
+**Owner decisions, 2026-12-14.** Wikidata is approved as the catalog-wide baseline
+for identity, labels, year, format and genres. TVmaze is accepted for
+unconfirmed schedule predictions under CC BY-SA 4.0 attribution and
+ShareAlike. No source supplies confirmed releases, and the beta starts without
+live alerts. Jikan, AniList, Annict and the Bangumi platform stay off. See
+the [source decision brief](SOURCE_DECISION_BRIEF.md#recorded-decisions).
+Activation still requires registering the source and its policy URL in the
+target database, which needs an authorized environment.
+
 | Source | Implemented input | Metadata | Relations | Episode schedules | Confirmed availability | Activation |
 | --- | --- | --- | --- | --- | --- | --- |
 | Reviewed neutral feed | Strict version-1 JSON | Rich structured title metadata | Typed canonical resolution | Revisioned by track | Explicit `releasedAt` or reviewed primary calendar dates | Administrator source registration required |

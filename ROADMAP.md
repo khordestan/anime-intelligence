@@ -73,7 +73,7 @@ Build one product for anime tracking and discovery. [PROGRESS.md](PROGRESS.md) d
 ## Milestone 2 — Catalog and data platform
 - [x] Initial feature taxonomy covering story, protagonist, powers, tone, pacing and spoiler-sensitive endings
 - [x] Provider capability/approval registry and initial primary-source review
-- [ ] Production source-use permissions and licensed network activation
+- [ ] Production source-use permissions and licensed network activation (owner approved Wikidata and TVmaze predictions on 2026-12-14; activation needs an authorized environment)
 - [x] Offline reviewed snapshot importer with exact external ID mapping
 - [x] Bounded explicit-item Wikidata CC0 factual fetch adapter with reviewed OVA and ONA series classes and maxlag backoff
 - [x] Bounded reviewed TVmaze season metadata/schedule adapter with attribution and durable source-isolated jobs

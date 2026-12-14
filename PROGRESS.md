@@ -26,6 +26,11 @@ Kaiju film has a recorded year-only plan; no notice is generated.
 covers the local sample, not the production catalog.
 
 The [private beta gates](docs/PRIVATE_BETA_READINESS.md) remain open.
+On 2026-12-14 the owner [decided the source questions](docs/SOURCE_DECISION_BRIEF.md#recorded-decisions)
+and approved gate 1's scope, on condition that source terms are reviewed before the first real
+account. The beta will start without live alerts on managed PostgreSQL for fewer
+than ten invited people, without an independent review. Migrations must first
+apply without a superuser owner.
 A [gate status ledger](docs/PRIVATE_BETA_READINESS.md#gate-status) now records
 each gate's evidence. Gate 1 has a [proposed scope and field-rights table](docs/PRIVATE_BETA_SCOPE.md)
 awaiting the owner's approval. The [source decision brief](docs/SOURCE_DECISION_BRIEF.md)

@@ -114,6 +114,19 @@ weigh, not conclusions.
    for same-origin rehearsal only. HSTS, request size limits at the edge and
    source-IP rate limits are open.
 
+## Owner decisions (2026-12-14)
+
+- **No independent review before the first beta.** The owner accepted the
+  risk of starting a private beta of fewer than ten invited people without an
+  independent reviewer. Nobody independent of the agent that wrote the code
+  will have checked account isolation and authentication before real data
+  exists. This packet stays ready for a later review, which is still required
+  before any wider audience.
+- **Managed PostgreSQL.** The intended host is a managed service (Supabase or
+  Neon), which provides no superuser. Finding 1 therefore blocks the beta:
+  migrations must apply under a non-superuser owner before the environment
+  can be rehearsed.
+
 ## Questions for the reviewer
 
 1. Is the security-definer model acceptable with a superuser owner? If not,

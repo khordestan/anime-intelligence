@@ -69,15 +69,15 @@ live alerts. Where-to-watch and the Iran pilot remain deferred.
 
 ## Gate status
 
-Recorded 2026-12-13. Update this table whenever a gate's evidence changes.
+Recorded 2026-12-13 and updated 2026-12-14 with the owner's decisions. Update this table whenever a gate's evidence changes.
 "Open" means the gate has not passed. Missing evidence is never a pass.
 
 | Gate | Status | Evidence so far | Next action |
 | --- | --- | --- | --- |
-| 1. Freeze the cohort and rights | Open, proposal drafted | [Proposed scope and field-rights table](PRIVATE_BETA_SCOPE.md) over the frozen ten-edition cohort | Owner approves the promise and records a decision for each "Not reviewed" rights cell |
-| 2. Prove catalog and release paths offline | Open, partially evidenced | Frozen cohort audit; a TVmaze second-source result for all ten editions; MADB and bangumi-data cross-checks of slices | Independent reference comparison for the full cohort. Release claims wait on [decision D3](SOURCE_DECISION_BRIEF.md#the-decisions) |
-| 3. Keep intelligence honest | Not evaluated | Blind Discovery, Personal Match and Global Essentials packets; 16 frozen bilingual analyst questions | Collect blind judgments from a reviewer who has not seen the rankings. Keep the model off |
-| 4. Approved private environment | Blocked on authorization | Synthetic recovery, restricted roles and rollback rehearsals in CI; [security review packet](SECURITY_REVIEW_PACKET.md) ready for a reviewer | Owner authorizes an operator, host and audience, and engages an independent reviewer |
+| 1. Freeze the cohort and rights | Approved 2026-12-14, with a condition | [Approved scope and field-rights table](PRIVATE_BETA_SCOPE.md) over the frozen ten-edition cohort | Record a qualified review of source terms before the first real account. Rerun the frozen cohort check on a fresh preview |
+| 2. Prove catalog and release paths offline | Open, partially evidenced | Frozen cohort audit; a TVmaze second-source result for all ten editions; MADB and bangumi-data cross-checks of slices | Independent reference comparison for the full cohort. Under [decision D3](SOURCE_DECISION_BRIEF.md#recorded-decisions) the beta makes no live-alert claim. A manual confirmation pilot measures review effort |
+| 3. Keep intelligence honest | Not evaluated | Blind Discovery, Personal Match and Global Essentials packets; 16 frozen bilingual analyst questions | The owner is finding a reviewer who has not seen the rankings. Until judgments are scored, the beta labels Discovery, Personal Match and Global Essentials as experimental and unevaluated. Keep the model off |
+| 4. Approved private environment | Open, direction chosen 2026-12-14 | Synthetic recovery, restricted roles and rollback rehearsals in CI; [security review packet](SECURITY_REVIEW_PACKET.md) | Owner chose managed PostgreSQL (Supabase or Neon) and fewer than ten invited people, and accepted the risk of no independent review before that beta. Migrations must first work without a superuser owner. Then rehearse on the target and name the operator |
 
 Source choices that affect gates 2 and 4 are summarized in the
 [source decision brief](SOURCE_DECISION_BRIEF.md).

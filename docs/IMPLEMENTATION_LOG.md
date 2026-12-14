@@ -1311,3 +1311,25 @@ Verification on local disposable PostgreSQL 16.15:
 - The regenerated security inventory shows 31 policies.
 
 Hosted results are recorded on the pull request.
+
+## Owner decisions (2026-12-14)
+
+The owner reviewed the source brief and the gate proposals with the agent
+and decided:
+- **Sources (D1–D4).** Wikidata is approved as the baseline. TVmaze is
+  accepted for predictions only, under attribution and ShareAlike. The beta
+  starts without live alerts, with a manual confirmation pilot. Restricted
+  sources stay off.
+- **Gate 1.** The scope is approved. Retaining and displaying hand-reviewed
+  official facts is accepted, on condition that a qualified review of source
+  terms happens before the first real account.
+- **Gate 3.** The owner will find a blind reviewer. Meanwhile the ranked
+  features are labelled experimental.
+- **Gate 4.** Managed PostgreSQL (Supabase or Neon) with fewer than ten
+  invited people. The owner accepted the risk of no independent review before
+  that beta.
+
+The managed host makes security-packet finding 1, superuser-only migrations,
+a beta blocker. Follow-up work: TVmaze notices in exports and the public API
+docs, experimental labels in the dashboard, and migrations that work without
+a superuser. Documentation only in this change.

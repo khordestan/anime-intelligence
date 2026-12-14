@@ -1,6 +1,22 @@
 # Source decision brief
 
-**Status: for the owner's decision. Prepared 2026-12-13. Nothing here approves a source.**
+**Status: decided by the project owner on 2026-12-14. Prepared 2026-12-13.** The
+decisions below approve source use in principle. They don't activate a
+provider, network job or deployment. Activation still requires an authorized
+environment and the registration steps described under each decision.
+
+## Recorded decisions
+
+| # | Owner decision (2026-12-14) |
+| --- | --- |
+| D1 | **Approved as recommended.** Wikidata structured data (CC0) is the catalog-wide baseline for identity, labels, year, format and genres, with field-level provenance. Reviewed totals and season numbers keep authority. Imports stay bounded, previewed batches of explicit items |
+| D2 | **Accepted, predictions only.** TVmaze CC BY-SA 4.0 schedule data may be used for reviewed seasons as unconfirmed predictions, never as confirmations. Exports and public API documentation carry the attribution and ShareAlike notice |
+| D3 | **Beta without live alerts, plus a manual pilot.** No confirmed-release notices for real titles at beta start, and the beta notes say so. A separate pilot reviews official release records for the frozen cohort and measures the effort per episode |
+| D4 | **Keep all off.** Jikan, AniList, Annict and the Bangumi platform API and archive stay off. Revisit only with a written agreement or changed terms |
+
+This is the owner's business decision, not a legal review. Gate 1 records the
+condition that a qualified review of source terms happens before the first
+real account.
 
 Every live-catalog and live-alert item on the [roadmap](../ROADMAP.md) waits on
 one decision: which sources the product may use catalog-wide, for which fields,
