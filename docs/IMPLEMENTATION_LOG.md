@@ -1425,3 +1425,11 @@ effort per episode. The new [runbook](RELEASE_CONFIRMATION_PILOT.md) sets out:
   or four weeks, and a log table.
 
 The readout is input for the owner, not a decision. Documentation only.
+
+## Enforced Go formatting (2026-12-15)
+
+AGENTS.md asks for gofmt on changed Go files, but nothing enforced it, and
+105 files had drifted. This change runs `gofmt -w` on them without any other
+edit. It also adds a `fmt-check` target that `make check` runs first, and a
+formatting step in the CI backend job. A probe file confirmed that
+`fmt-check` fails on unformatted code, and `make check` passes.

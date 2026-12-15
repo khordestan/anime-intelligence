@@ -23,7 +23,7 @@ type Repository interface {
 type Local struct{ *Store }
 
 func (s Local) Catalog(ctx context.Context, q string, l, o int) ([]Anime, error) {
- return s.FilterCatalog(ctx,CatalogFilter{Query:q},l,o)
+	return s.FilterCatalog(ctx, CatalogFilter{Query: q}, l, o)
 }
 func (s Local) GetAnime(_ context.Context, id string) (Anime, bool, error) {
 	a, ok := s.Store.GetAnime(id)

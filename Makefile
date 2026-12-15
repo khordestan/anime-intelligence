@@ -1,4 +1,7 @@
-.PHONY: test test-race vet build run-api run-web check
+.PHONY: fmt-check test test-race vet build run-api run-web check
+
+fmt-check:
+	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then echo "Run gofmt -w on:"; echo "$$unformatted"; exit 1; fi
 
 test:
 	go test ./...
@@ -18,4 +21,4 @@ run-api:
 run-web:
 	cd web && npm run dev
 
-check: test test-race vet build
+check: fmt-check test test-race vet build

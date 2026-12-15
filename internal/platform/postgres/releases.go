@@ -19,12 +19,12 @@ var ErrFollowPageSize = errors.New("invalid follow page size")
 var ErrFollowLimit = errors.New("follow limit reached")
 
 type Follow struct {
-	AnimeID string `json:"animeId"`
-	Title string `json:"title"`
-	Track string `json:"track"`
-	Scope string `json:"scope"`
- ScheduleNotices bool `json:"scheduleNotices"`
-	CreatedAt time.Time `json:"createdAt"`
+	AnimeID         string    `json:"animeId"`
+	Title           string    `json:"title"`
+	Track           string    `json:"track"`
+	Scope           string    `json:"scope"`
+	ScheduleNotices bool      `json:"scheduleNotices"`
+	CreatedAt       time.Time `json:"createdAt"`
 }
 type Notification struct {
 	ID               string     `json:"id"`
@@ -112,6 +112,7 @@ func (r *Repository) FollowPage(ctx context.Context, cursor string, limit int) (
 	}
 	return out, tx.Commit(ctx)
 }
+
 // FollowForTitle resolves the caller's current subscription without paging.
 func (r *Repository) FollowForTitle(ctx context.Context, id string) (Follow, bool, error) {
 	var follow Follow
@@ -134,27 +135,45 @@ func (r *Repository) FollowForTitle(ctx context.Context, id string) (Follow, boo
 	return follow, true, tx.Commit(ctx)
 }
 
-func (r *Repository) Follow(ctx context.Context,id,track string) (bool,error) {
-	return r.FollowScope(ctx,id,track,"ANIME")
+func (r *Repository) Follow(ctx context.Context, id, track string) (bool, error) {
+	return r.FollowScope(ctx, id, track, "ANIME")
 }
-func (r *Repository) FollowScope(ctx context.Context,id,track,scope string) (bool,error) {
+func (r *Repository) FollowScope(ctx context.Context, id, track, scope string) (bool, error) {
 	return r.FollowWithSettings(ctx, id, track, scope, nil)
 }
 
 func (r *Repository) FollowWithSettings(ctx context.Context, id, track, scope string, scheduleNotices *bool) (bool, error) {
-	if scope!="ANIME" && scope!="FRANCHISE" {return false,ErrFollowScope}
-	switch track {case "RAW","SUB","DUB","UNKNOWN","ALL":default:return false,ErrReleaseTrack}
-	tx,u,err:=r.db.productTx(ctx,r.token)
-	if err!=nil {return false,err}
+	if scope != "ANIME" && scope != "FRANCHISE" {
+		return false, ErrFollowScope
+	}
+	switch track {
+	case "RAW", "SUB", "DUB", "UNKNOWN", "ALL":
+	default:
+		return false, ErrReleaseTrack
+	}
+	tx, u, err := r.db.productTx(ctx, r.token)
+	if err != nil {
+		return false, err
+	}
 	defer rollback(tx)
 	var exists bool
-	if err=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM anime WHERE id=$1)`,id).Scan(&exists);err!=nil {return false,err}
-	if !exists {return false,nil}
-	if _,err=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1,742019685))`,u.ID);err!=nil {return false,err}
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM anime WHERE id=$1)`, id).Scan(&exists); err != nil {
+		return false, err
+	}
+	if !exists {
+		return false, nil
+	}
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,742019685))`, u.ID); err != nil {
+		return false, err
+	}
 	var already bool
 	var count int
-	if err=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM user_follows WHERE user_id=$1 AND anime_id=$2), (SELECT count(*) FROM user_follows WHERE user_id=$1)`,u.ID,id).Scan(&already,&count);err!=nil {return false,err}
-	if !already && count>=1000 {return false,ErrFollowLimit}
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_follows WHERE user_id=$1 AND anime_id=$2), (SELECT count(*) FROM user_follows WHERE user_id=$1)`, u.ID, id).Scan(&already, &count); err != nil {
+		return false, err
+	}
+	if !already && count >= 1000 {
+		return false, ErrFollowLimit
+	}
 	var started, now time.Time
 	var since *time.Time
 	var sameSettings bool
@@ -170,66 +189,94 @@ func (r *Repository) FollowWithSettings(ctx context.Context, id, track, scope st
 	} else if (scheduleNotices != nil && since == nil) || (since != nil && !sameSettings) {
 		since = &now
 	}
-	if _,err=tx.Exec(ctx,`DELETE FROM user_follows WHERE user_id=$1 AND anime_id=$2 AND follow_scope<>$3`,u.ID,id,scope);err!=nil {return false,err}
-	_,err=tx.Exec(ctx,`INSERT INTO user_follows(user_id,anime_id,follow_scope,release_track,created_at,schedule_notices_since)
+	if _, err = tx.Exec(ctx, `DELETE FROM user_follows WHERE user_id=$1 AND anime_id=$2 AND follow_scope<>$3`, u.ID, id, scope); err != nil {
+		return false, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO user_follows(user_id,anime_id,follow_scope,release_track,created_at,schedule_notices_since)
 VALUES($1,$2,$3,$4,$5,$6)
 ON CONFLICT(user_id,anime_id,follow_scope) DO UPDATE SET
-  release_track=excluded.release_track,schedule_notices_since=excluded.schedule_notices_since`,u.ID,id,scope,track,started,since)
-	if err!=nil {return false,err}
-	return true,tx.Commit(ctx)
+  release_track=excluded.release_track,schedule_notices_since=excluded.schedule_notices_since`, u.ID, id, scope, track, started, since)
+	if err != nil {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
 }
-func (r *Repository) Unfollow(ctx context.Context,id string) (bool,error) {
-	return r.UnfollowScope(ctx,id,"ANIME")
+func (r *Repository) Unfollow(ctx context.Context, id string) (bool, error) {
+	return r.UnfollowScope(ctx, id, "ANIME")
 }
-func (r *Repository) UnfollowScope(ctx context.Context,id,scope string) (bool,error) {
-	if scope!="ANIME" && scope!="FRANCHISE" {return false,ErrFollowScope}
-	tx,u,err:=r.db.productTx(ctx,r.token)
-	if err!=nil {return false,err}
+func (r *Repository) UnfollowScope(ctx context.Context, id, scope string) (bool, error) {
+	if scope != "ANIME" && scope != "FRANCHISE" {
+		return false, ErrFollowScope
+	}
+	tx, u, err := r.db.productTx(ctx, r.token)
+	if err != nil {
+		return false, err
+	}
 	defer rollback(tx)
-	if _,err=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1,742019685))`,u.ID);err!=nil {return false,err}
-	tag,err:=tx.Exec(ctx,`DELETE FROM user_follows WHERE user_id=$1 AND anime_id=$2 AND follow_scope=$3`,u.ID,id,scope)
-	if err!=nil {return false,err}
-	return tag.RowsAffected()>0,tx.Commit(ctx)
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,742019685))`, u.ID); err != nil {
+		return false, err
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM user_follows WHERE user_id=$1 AND anime_id=$2 AND follow_scope=$3`, u.ID, id, scope)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, tx.Commit(ctx)
 }
 
 type NotificationMaterialization struct {
- Created int `json:"created"`
- HasMore bool `json:"hasMore"`
- OldestPendingAt *time.Time `json:"oldestPendingAt,omitempty"`
+	Created         int        `json:"created"`
+	HasMore         bool       `json:"hasMore"`
+	OldestPendingAt *time.Time `json:"oldestPendingAt,omitempty"`
 }
 type NotificationPage struct {
-	UnreadCount int64 `json:"unreadCount"`
- Materialization *NotificationMaterialization `json:"materialization,omitempty"`
-	Items []Notification `json:"items"`
-	NextCursor string `json:"nextCursor,omitempty"`
+	UnreadCount     int64                        `json:"unreadCount"`
+	Materialization *NotificationMaterialization `json:"materialization,omitempty"`
+	Items           []Notification               `json:"items"`
+	NextCursor      string                       `json:"nextCursor,omitempty"`
 }
+
 func releaseCursor(createdAt time.Time, id string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(createdAt.UTC().Format(time.RFC3339Nano) + "|" + id))
 }
-func parseReleaseCursor(cursor string)(*time.Time,*string,error){
-	if cursor==""{return nil,nil,nil}
-	if len(cursor)>256{return nil,nil,ErrNotificationCursor}
-	b,err:=base64.RawURLEncoding.DecodeString(cursor)
-	if err!=nil{return nil,nil,ErrNotificationCursor}
-	parts:=strings.Split(string(b),"|")
-	if len(parts)!=2{return nil,nil,ErrNotificationCursor}
-	stamp,err:=time.Parse(time.RFC3339Nano,parts[0])
-	if err!=nil||stamp.IsZero(){return nil,nil,ErrNotificationCursor}
-	id:=parts[1]
-	if len(id)!=36||id[8]!='-'||id[13]!='-'||id[18]!='-'||id[23]!='-'{return nil,nil,ErrNotificationCursor}
-	if _,err=hex.DecodeString(strings.ReplaceAll(id,"-",""));err!=nil{return nil,nil,ErrNotificationCursor}
-	return &stamp,&id,nil
+func parseReleaseCursor(cursor string) (*time.Time, *string, error) {
+	if cursor == "" {
+		return nil, nil, nil
+	}
+	if len(cursor) > 256 {
+		return nil, nil, ErrNotificationCursor
+	}
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return nil, nil, ErrNotificationCursor
+	}
+	parts := strings.Split(string(b), "|")
+	if len(parts) != 2 {
+		return nil, nil, ErrNotificationCursor
+	}
+	stamp, err := time.Parse(time.RFC3339Nano, parts[0])
+	if err != nil || stamp.IsZero() {
+		return nil, nil, ErrNotificationCursor
+	}
+	id := parts[1]
+	if len(id) != 36 || id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-' {
+		return nil, nil, ErrNotificationCursor
+	}
+	if _, err = hex.DecodeString(strings.ReplaceAll(id, "-", "")); err != nil {
+		return nil, nil, ErrNotificationCursor
+	}
+	return &stamp, &id, nil
 }
 
 // Notifications preserves the first-page repository interface.
-func (r *Repository) Notifications(ctx context.Context) ([]Notification,error) {
-	page,err:=r.NotificationHistory(ctx,"")
-	return page.Items,err
+func (r *Repository) Notifications(ctx context.Context) ([]Notification, error) {
+	page, err := r.NotificationHistory(ctx, "")
+	return page.Items, err
 }
+
 // NotificationHistory materializes a bounded batch only on the latest page.
 // History pages read already materialized notices with a stable descending
 // timestamp/ID boundary. Cursor data never determines account ownership.
-func (r *Repository) NotificationHistory(ctx context.Context,cursor string) (NotificationPage,error) {
+func (r *Repository) NotificationHistory(ctx context.Context, cursor string) (NotificationPage, error) {
 	return r.FilterNotificationHistory(ctx, cursor, false)
 }
 
@@ -249,20 +296,28 @@ func (r *Repository) NotificationSummary(ctx context.Context) (NotificationPage,
 }
 
 func (r *Repository) readNotificationPage(ctx context.Context, cursor string, unreadOnly bool, kind string, pageLimit int) (NotificationPage, error) {
-	out:=NotificationPage{Items:[]Notification{}}
-	tx,u,err:=r.db.productTx(ctx,r.token)
-	if err!=nil {return out,err}
+	out := NotificationPage{Items: []Notification{}}
+	tx, u, err := r.db.productTx(ctx, r.token)
+	if err != nil {
+		return out, err
+	}
 	defer rollback(tx)
-	before,beforeID,err:=parseReleaseCursor(cursor)
-	if err!=nil{return out,err}
-	if _,err=tx.Exec(ctx,`SET LOCAL statement_timeout='2s'`);err!=nil {return out,err}
-	if cursor=="" {
-	if _,err=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1,742019685))`,u.ID);err!=nil {return out,err}
-	status:=NotificationMaterialization{}
- // For one reachable title, track and scope, an event needs any qualifying
- // subscription. The aggregate retains the earliest follow and consent;
- // the schema ensures that consent cannot precede its own follow.
- err=tx.QueryRow(ctx,releaseTargetsSQL+`, eligible AS MATERIALIZED (
+	before, beforeID, err := parseReleaseCursor(cursor)
+	if err != nil {
+		return out, err
+	}
+	if _, err = tx.Exec(ctx, `SET LOCAL statement_timeout='2s'`); err != nil {
+		return out, err
+	}
+	if cursor == "" {
+		if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,742019685))`, u.ID); err != nil {
+			return out, err
+		}
+		status := NotificationMaterialization{}
+		// For one reachable title, track and scope, an event needs any qualifying
+		// subscription. The aggregate retains the earliest follow and consent;
+		// the schema ensures that consent cannot precede its own follow.
+		err = tx.QueryRow(ctx, releaseTargetsSQL+`, eligible AS MATERIALIZED (
 SELECT DISTINCT e.id AS event_id,
 CASE WHEN e.event_type='SEASON_ANNOUNCED' AND e.payload->>'mediaType'='MOVIE' THEN 'New movie announced'
      WHEN e.event_type='SEASON_ANNOUNCED' THEN 'New season announced'
@@ -304,9 +359,13 @@ RETURNING id
 )
 SELECT (SELECT count(*) FROM inserted), pending.created_at IS NOT NULL, pending.created_at
 FROM (SELECT 1) AS result
-LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id OFFSET 100 LIMIT 1) AS pending ON true`,u.ID).Scan(&status.Created,&status.HasMore,&status.OldestPendingAt)
- if err==nil{out.Materialization=&status}
-	if err!=nil {return out,err}
+LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id OFFSET 100 LIMIT 1) AS pending ON true`, u.ID).Scan(&status.Created, &status.HasMore, &status.OldestPendingAt)
+		if err == nil {
+			out.Materialization = &status
+		}
+		if err != nil {
+			return out, err
+		}
 	}
 	rows, err := tx.Query(ctx, `SELECT page.id::text,page.title,page.body,page.read_at,page.created_at,page.provider,page.anime_id,page.anime_title,page.retracted,page.revised_release_at,total.unread
 	FROM (
@@ -359,19 +418,27 @@ LEFT JOIN LATERAL (SELECT created_at FROM eligible ORDER BY created_at,event_id 
 		}
 	}
 	rows.Close()
-	if err=rows.Err();err!=nil {return out,err}
-	if len(out.Items)>100{out.Items=out.Items[:100];out.NextCursor=releaseCursor(out.Items[99].CreatedAt, out.Items[99].ID)}
-	return out,tx.Commit(ctx)
+	if err = rows.Err(); err != nil {
+		return out, err
+	}
+	if len(out.Items) > 100 {
+		out.Items = out.Items[:100]
+		out.NextCursor = releaseCursor(out.Items[99].CreatedAt, out.Items[99].ID)
+	}
+	return out, tx.Commit(ctx)
 }
-func (r *Repository) ReadNotification(ctx context.Context,id string) (bool,error) {
-	tx,u,err:=r.db.productTx(ctx,r.token)
-	if err!=nil {return false,err}
+func (r *Repository) ReadNotification(ctx context.Context, id string) (bool, error) {
+	tx, u, err := r.db.productTx(ctx, r.token)
+	if err != nil {
+		return false, err
+	}
 	defer rollback(tx)
-	tag,err:=tx.Exec(ctx,`UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE user_id=$1 AND id=$2 AND channel='IN_APP'`,u.ID,id)
-	if err!=nil {return false,err}
-	return tag.RowsAffected()>0,tx.Commit(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE user_id=$1 AND id=$2 AND channel='IN_APP'`, u.ID, id)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, tx.Commit(ctx)
 }
-
 
 func (r *Repository) ReadAllNotifications(ctx context.Context) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
