@@ -72,7 +72,8 @@ INVENTORY_ADMIN_URL='postgres://admin@127.0.0.1:5432/postgres?sslmode=disable' \
 ```
 
 The checked-in [inventory](evidence/security-inventory.md) was generated on
-2026-12-13 from 77 migrations and 11 role scripts on PostgreSQL 16.15. CI uses
+2026-12-15 from 78 migrations and 11 role scripts on PostgreSQL 16.15, built
+by a schema owner without superuser, as on a managed host. CI uses
 PostgreSQL 17, so regenerate it there for the review. In summary:
 
 - 11 application roles. None is a superuser, none bypasses RLS, none can
@@ -80,7 +81,7 @@ PostgreSQL 17, so regenerate it there for the review. In summary:
 - 19 tables have RLS enabled and forced, with 31 policies between them. The
   remaining public tables hold catalog, operator and audit data, and their
   access is controlled by grants.
-- 38 security-definer functions. All pin `search_path`, and no application
+- 38 security-definer functions, none owned by a superuser. All pin `search_path`, and no application
   role can create objects in `public`. 10 of them run with
   `row_security=off`. 31 can be executed by one operator role, the other 7
   only by their owner.
