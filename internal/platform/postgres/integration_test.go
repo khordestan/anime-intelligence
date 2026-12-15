@@ -48,18 +48,43 @@ func testDB(t *testing.T) (*postgres.DB, *pgx.Conn, string, string) {
 		t.Fatal(err)
 	}
 	credential := hex.EncodeToString(secret)
-	if _, err = admin.Exec(ctx, `CREATE ROLE `+pgx.Identifier{role}.Sanitize()+` LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '`+credential+`'`); err != nil {
+	// Managed PostgreSQL hosts provide no superuser, so the schema owner that
+	// applies migrations is a plain role with only the attributes those hosts
+	// grant their owner role.
+	ownerRole := name + "_owner"
+	ownerSecret := make([]byte, 32)
+	if _, err = rand.Read(ownerSecret); err != nil {
+		t.Fatal(err)
+	}
+	ownerCredential := hex.EncodeToString(ownerSecret)
+	if _, err = admin.Exec(ctx, `CREATE ROLE `+pgx.Identifier{ownerRole}.Sanitize()+` LOGIN NOSUPERUSER BYPASSRLS CREATEROLE PASSWORD '`+ownerCredential+`'`); err != nil {
+		t.Fatal(err)
+	}
+	// Tests impersonate the operator roles the owner creates, as an operator
+	// on a managed host would.
+	if _, err = admin.Exec(ctx, `ALTER ROLE `+pgx.Identifier{ownerRole}.Sanitize()+` SET createrole_self_grant = 'set, inherit'`); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		_, _ = admin.Exec(ctx, `DROP DATABASE IF EXISTS `+pgx.Identifier{name}.Sanitize()+` WITH (FORCE)`)
 		_, _ = admin.Exec(ctx, `DROP ROLE IF EXISTS `+pgx.Identifier{role}.Sanitize())
+		_, _ = admin.Exec(ctx, `DROP ROLE IF EXISTS `+pgx.Identifier{ownerRole}.Sanitize())
 		_ = admin.Close(ctx)
 	})
-	if _, err = admin.Exec(ctx, `CREATE DATABASE `+pgx.Identifier{name}.Sanitize()+` TEMPLATE template0 ENCODING 'UTF8'`); err != nil {
+	if _, err = admin.Exec(ctx, `CREATE DATABASE `+pgx.Identifier{name}.Sanitize()+` OWNER `+pgx.Identifier{ownerRole}.Sanitize()+` TEMPLATE template0 ENCODING 'UTF8'`); err != nil {
 		t.Fatal(err)
 	}
 	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.User = url.UserPassword(ownerRole, ownerCredential)
+	provisioner, err := pgx.Connect(ctx, u.String())
+	if err != nil {
+		t.Fatal("connect schema owner:", err)
+	}
+	_, err = provisioner.Exec(ctx, `CREATE ROLE `+pgx.Identifier{role}.Sanitize()+` LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '`+credential+`'`)
+	_ = provisioner.Close(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

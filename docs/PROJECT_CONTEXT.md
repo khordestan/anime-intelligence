@@ -12,7 +12,7 @@ Build a detailed, current anime catalog with personal tracking, explainable tast
 | --- | --- |
 | API | Go 1.26 modular monolith, versioned REST under `/api/v1`; `cmd/api`, `internal/httpapi`, domain handlers in `internal/modules` (`catalog`, `tracker`, `intelligence`) |
 | Persistence | Request-aware `store.Repository`; PostgreSQL via pgx for multi-user runtime, JSON file only for single-user local development |
-| Database | Embedded checksummed transactional migrations in `migrations/` (`000001`–`000077` at the 2026-12-13 checkpoint); advisory migration lock; separate administrator, runtime, curator, worker and diagnostic roles |
+| Database | Embedded checksummed transactional migrations in `migrations/` (`000001`–`000078` at the 2026-12-15 checkpoint); advisory migration lock; separate administrator, runtime, curator, worker and diagnostic roles |
 | Identity | Argon2id passwords; random opaque bearer sessions; database stores digests; transaction-local identity and forced RLS on private tables |
 | Dashboard | Next.js 16 / React 19; in-memory bearer/proof handling, cancellation and account-revision checks prevent stale responses crossing accounts |
 | Mail | Optional certificate-verified implicit-TLS SMTP; AES-256-GCM encrypted PostgreSQL request inbox and mail outbox; admission commits before HTTP 202; leased workers with bounded persisted retries |

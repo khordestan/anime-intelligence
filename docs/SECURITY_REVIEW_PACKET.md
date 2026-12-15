@@ -72,7 +72,8 @@ INVENTORY_ADMIN_URL='postgres://admin@127.0.0.1:5432/postgres?sslmode=disable' \
 ```
 
 The checked-in [inventory](evidence/security-inventory.md) was generated on
-2026-12-13 from 77 migrations and 11 role scripts on PostgreSQL 16.15. CI uses
+2026-12-15 from 78 migrations and 11 role scripts on PostgreSQL 16.15, built
+by a schema owner without superuser, as on a managed host. CI uses
 PostgreSQL 17, so regenerate it there for the review. In summary:
 
 - 11 application roles. None is a superuser, none bypasses RLS, none can
@@ -80,7 +81,7 @@ PostgreSQL 17, so regenerate it there for the review. In summary:
 - 19 tables have RLS enabled and forced, with 31 policies between them. The
   remaining public tables hold catalog, operator and audit data, and their
   access is controlled by grants.
-- 38 security-definer functions. All pin `search_path`, and no application
+- 38 security-definer functions, none owned by a superuser. All pin `search_path`, and no application
   role can create objects in `public`. 10 of them run with
   `row_security=off`. 31 can be executed by one operator role, the other 7
   only by their owner.
@@ -92,16 +93,19 @@ PostgreSQL 17, so regenerate it there for the review. In summary:
 These came up while building the inventory. They are for the reviewer to
 weigh, not conclusions.
 
-1. **Migrations require a superuser owner.** On a disposable server, a
-   non-superuser database owner fails at `000027`, because forced RLS applies
-   to the owner while that migration disables row security. With `BYPASSRLS`
-   added, the owner fails at `000033`, because storing a custom parameter on a
-   function needs superuser. As a result, every security-definer function
-   runs as a superuser. Mitigations: pinned `search_path`, no `CREATE` on
-   `public` for application roles, `EXECUTE` revoked from `PUBLIC`, and grants
-   to single operator roles. Applied migrations can't be edited, so supporting
-   a non-superuser owner would take new migrations and a reviewed ownership
-   transfer.
+1. **Migrations required a superuser owner. Resolved on 2026-12-15.** A
+   non-superuser owner failed at `000027`, because forced RLS applies to the
+   owner while that migration disables row security. With `BYPASSRLS` added,
+   it failed at `000033`, because attaching a custom parameter to a function
+   needs a superuser. With the owner's approval, the redundant function-level
+   setting was removed from 13 applied migrations under a checksum allowlist,
+   and migration 000078 converges older databases. See
+   [the runtime guide](POSTGRES_RUNTIME.md#non-superuser-schema-owner-migration-000078).
+   The schema owner now needs only `BYPASSRLS` and `CREATEROLE`, so
+   security-definer functions no longer run as a superuser. They still run as
+   an owner that bypasses RLS, so the existing mitigations remain essential:
+   pinned `search_path`, no `CREATE` on `public` for application roles,
+   `EXECUTE` revoked from `PUBLIC`, and grants to single operator roles.
 2. **The global password gate can be exhausted.** The process-wide burst of
    ten attempts bounds hashing cost, but one client can deny logins to
    everyone on that instance. Per-account locks can also lock out a known
@@ -123,14 +127,13 @@ weigh, not conclusions.
   exists. This packet stays ready for a later review, which is still required
   before any wider audience.
 - **Managed PostgreSQL.** The intended host is a managed service (Supabase or
-  Neon), which provides no superuser. Finding 1 therefore blocks the beta:
-  migrations must apply under a non-superuser owner before the environment
-  can be rehearsed.
+  Neon), which provides no superuser. Finding 1 blocked the beta until
+  migrations applied under a non-superuser owner. That is now resolved.
 
 ## Questions for the reviewer
 
-1. Is the security-definer model acceptable with a superuser owner? If not,
-   which functions should move first?
+1. Is the security-definer model acceptable with an owner that has
+   `BYPASSRLS`? If not, which functions should move first?
 2. Do the RLS policies, together with the explicit owner predicates, close
    cross-owner access on every private route, including bulk and relink
    endpoints?

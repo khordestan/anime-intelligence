@@ -29,8 +29,8 @@ The [private beta gates](docs/PRIVATE_BETA_READINESS.md) remain open.
 On 2026-12-14 the owner [decided the source questions](docs/SOURCE_DECISION_BRIEF.md#recorded-decisions)
 and approved gate 1's scope, on condition that source terms are reviewed before the first real
 account. The beta will start without live alerts on managed PostgreSQL for fewer
-than ten invited people, without an independent review. Migrations must first
-apply without a superuser owner.
+than ten invited people, without an independent review. Migrations now apply
+as a non-superuser owner with `BYPASSRLS` and `CREATEROLE` (migration 000078).
 A [gate status ledger](docs/PRIVATE_BETA_READINESS.md#gate-status) now records
 each gate's evidence. Gate 1 has a [proposed scope and field-rights table](docs/PRIVATE_BETA_SCOPE.md)
 awaiting the owner's approval. The [source decision brief](docs/SOURCE_DECISION_BRIEF.md)
@@ -39,7 +39,7 @@ The [TVmaze second-source check](docs/evidence/private-beta-offline-cohort/TVMAZ
 now records a result for all ten cohort editions.
 An [independent security review packet](docs/SECURITY_REVIEW_PACKET.md) and a
 generated [database security inventory](docs/evidence/security-inventory.md)
-prepare gate 4's review. Migrations currently require a superuser owner.
+prepare gate 4's review.
 The PostgreSQL API now [removes dead sessions and proofs](docs/POSTGRES_RUNTIME.md#expired-credential-cleanup-migration-000077)
 seven days after expiry, revocation or use (migration 000077).
 The preview has no timed release confirmations or real delivery. A limited

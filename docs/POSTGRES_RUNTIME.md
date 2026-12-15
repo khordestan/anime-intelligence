@@ -5,7 +5,7 @@ This is a local development setup, not permission to deploy publicly. Use synthe
 ## Database setup
 
 1. Use PostgreSQL 17 and Go 1.26+. Create an empty development database.
-2. Supply its administrator/owner connection through `MIGRATION_DATABASE_URL` in your shell or a secret manager, then run `go run ./cmd/migrate`. Do not put credentials in files tracked by Git. The runner embeds all up migrations, records SHA-256 checksums in `schema_migrations`, and applies the schema and ledger atomically under an advisory lock. Re-running it is a no-op. Unknown applied versions, gaps, or edited migration checksums fail closed. Existing databases created with ad hoc SQL need a separately reviewed adoption process; do not fabricate ledger rows. The migration connection currently has to be a superuser. Some migrations disable row security on forced-RLS tables, and some store custom parameters on security-definer functions. A non-superuser owner fails at `000027`, and a non-superuser owner with `BYPASSRLS` fails at `000033`. Those functions therefore run with superuser rights. Keep this connection out of every running service. See the [security review packet](SECURITY_REVIEW_PACKET.md#findings-from-preparing-this-packet).
+2. Supply its administrator/owner connection through `MIGRATION_DATABASE_URL` in your shell or a secret manager, then run `go run ./cmd/migrate`. Do not put credentials in files tracked by Git. The runner embeds all up migrations, records SHA-256 checksums in `schema_migrations`, and applies the schema and ledger atomically under an advisory lock. Re-running it is a no-op. Unknown applied versions, gaps, or edited migration checksums fail closed. Existing databases created with ad hoc SQL need a separately reviewed adoption process; do not fabricate ledger rows. The migration connection does not need a superuser. It must own the database and have `BYPASSRLS` (some migrations disable row security on forced-RLS tables, and some security-definer functions run with `row_security=off`) and `CREATEROLE` (the role scripts create operator roles). This matches the owner role of managed hosts such as Neon. Confirm your provider's owner role has both attributes before the first migration. Keep this connection out of every running service. See [non-superuser schema owner](#non-superuser-schema-owner-migration-000078).
 3. Run `deployments/runtime-role.sql` as the administrator, in that database. It creates `anime_runtime` with only the permissions needed by the implemented API. The script is safe to re-run to apply newly required grants to an existing runtime role. Set its password out of band, for example with interactive psql `\password anime_runtime`. Do not make this role a member of an owner or privileged role.
 4. Supply the restricted role's connection as `DATABASE_URL` and run `go run ./cmd/api`. The default listener is `127.0.0.1:8080`; `HTTP_ADDR` overrides it. Never pass migration-owner credentials to the API. Startup rejects superuser, BYPASSRLS, role/database creation or replication privileges, inherited/public-table ownership, missing forced RLS, and missing required identity/catalog/release/progress schema or grants. Connection failure stops the process without printing the connection URL.
 
@@ -180,3 +180,33 @@ Reapply deployments/runtime-role.sql before this API upgrade for SELECT(anime_id
 Apply migration 000077 and reapply `deployments/runtime-role.sql` before updating the API. The runtime role gains DELETE on `auth_sessions` and `auth_challenges`. Startup and readiness fail closed until the grant and the six cleanup policies are present. Do not elevate the runtime role.
 
 The API deletes sessions and identity proofs seven days after they expire, are revoked or are consumed. It runs once at startup and then every ten minutes. Each transaction removes at most 500 rows per table, a pass runs at most 20 transactions, and rows held by other transactions are skipped. Forced RLS policies repeat the retention rule under the transaction-local `app.credential_cleanup` context, so the runtime role cannot delete live or recently used credentials. A lock-only UPDATE policy with `WITH CHECK (false)` allows `FOR UPDATE SKIP LOCKED` without allowing changes. Deleting a proof cascades to its completed delivery record. Every replica runs the loop, and concurrent passes skip each other's rows. Failures are logged with a fixed message and retried on the next pass. The seven-day window keeps recent session history visible for incident review. Removed rows are not recoverable, apart from what backups retain.
+
+## Non-superuser schema owner (migration 000078)
+
+Managed hosts provide no superuser, so migrations and role scripts must apply
+as an owner with only `BYPASSRLS` and `CREATEROLE`. Migrations `000033`–`000069`
+originally attached `app.catalog_metadata_projection` to the reviewed merge
+functions with a function-level `SET` clause. PostgreSQL 15 and later lets only
+a superuser create that for a custom setting. The clause was redundant: those
+functions run as the schema owner, and `catalog_metadata_projection_guard`
+already admits the table owner's role. On 2026-12-14 the project owner approved
+removing that one line from each of the 13 files. This is the only exception
+to the rule against editing applied migrations.
+
+- The runner records the original checksums in `revisedMigrations` in
+  `migrations/migrate.go`, so databases that applied the original text keep
+  starting. Any other checksum change still fails closed.
+- Migration 000078 removes the setting from functions in databases migrated
+  before the revision. It finds nothing on a fresh install. Its down
+  migration is intentionally empty, because restoring the setting would need
+  a superuser.
+- No runtime grant changes. Existing installations apply 000078 with their
+  usual migration connection.
+
+The PostgreSQL integration suite now applies migrations as a non-superuser
+`BYPASSRLS CREATEROLE` owner. That owner creates the runtime role and sets
+`createrole_self_grant = 'set, inherit'`, so tests can impersonate the
+operator roles it creates. A regression test upgrades a database whose
+ledger holds an original checksum. The [security inventory](evidence/security-inventory.md)
+is generated the same way.
+
