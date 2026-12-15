@@ -1333,3 +1333,37 @@ The managed host makes security-packet finding 1, superuser-only migrations,
 a beta blocker. Follow-up work: TVmaze notices in exports and the public API
 docs, experimental labels in the dashboard, and migrations that work without
 a superuser. Documentation only in this change.
+
+## Migrations without a superuser owner (2026-12-15)
+
+Managed PostgreSQL (the owner's chosen beta host) provides no superuser.
+Probing a non-superuser `BYPASSRLS CREATEROLE` owner showed one remaining
+failure: 13 migrations (`000033`–`000069`) attach
+`app.catalog_metadata_projection` to functions. Since PostgreSQL 15 only a
+superuser can do that, and neither Neon's nor Supabase's owner role can be
+granted `SET` on the parameter. The setting was redundant:
+`catalog_metadata_projection_guard` already admits the table owner's role,
+and the nine affected functions run as that owner. Nothing else reads the
+setting.
+
+With the owner's approval, that one line was removed from each of the 13 up
+files and the 4 down files that restore those functions. The original
+checksums are recorded in `revisedMigrations` in `migrations/migrate.go`, and
+the runner accepts exactly those. Migration 000078 resets the setting on
+databases migrated earlier, and its down migration is intentionally empty.
+`AGENTS.md` now names this as the only exception to the no-edit rule.
+
+The PostgreSQL integration harness now applies migrations as a non-superuser
+`BYPASSRLS CREATEROLE` owner, which also creates the runtime role.
+`scripts/security-inventory.sh` builds the same way.
+
+Verification on local disposable PostgreSQL 16.15:
+- The full `internal/platform/postgres` suite passes under the new owner.
+- `TestRevisedMigrationsAcceptLegacyLedgerAndConverge` covers the upgrade
+  path and the rejection of unlisted checksums.
+- A database migrated by `main`'s runner (77 migrations, nine functions
+  with the setting) upgraded to 78 migrations with none left.
+- A fresh `cmd/migrate` run as the plain owner, with no parameter grants,
+  succeeded, and all 11 role scripts applied as that owner.
+- Security-definer functions now run as an owner with `BYPASSRLS` rather
+  than as a superuser. Packet finding 1 is resolved.

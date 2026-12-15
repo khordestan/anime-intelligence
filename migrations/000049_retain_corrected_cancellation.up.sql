@@ -34,7 +34,6 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 SET TimeZone = 'UTC'
 SET lock_timeout = '3s'
-SET app.catalog_metadata_projection = '1'
 AS $review$
 DECLARE
   redirect anime_redirects%ROWTYPE;
