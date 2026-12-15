@@ -1,8 +1,8 @@
 package store
 
 import (
- "context"
- "errors"
+	"context"
+	"errors"
 )
 
 const MaxBulkStatusEntries = 25
@@ -10,14 +10,14 @@ const MaxBulkStatusEntries = 25
 var ErrBulkStatusInvalid = errors.New("invalid bulk tracker status change")
 
 type BulkStatusTarget struct {
- ID string `json:"id"`
- ExpectedCycle int `json:"expectedCycle"`
+	ID            string `json:"id"`
+	ExpectedCycle int    `json:"expectedCycle"`
 }
 
 type BulkStatusTracker interface {
- UpdateStatuses(context.Context, string, []BulkStatusTarget) ([]Entry, bool, error)
+	UpdateStatuses(context.Context, string, []BulkStatusTarget) ([]Entry, bool, error)
 }
 
 type BulkRatingTracker interface {
- UpdateRatings(context.Context, int, []BulkStatusTarget) ([]Entry, bool, error)
+	UpdateRatings(context.Context, int, []BulkStatusTarget) ([]Entry, bool, error)
 }

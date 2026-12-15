@@ -9,26 +9,34 @@ func ValidateContinuity(titles []Title) error {
 		for _, r := range t.Relations {
 			switch r.Type {
 			case "SEQUEL":
-				edges[t.ExternalID] = append(edges[t.ExternalID],r.ExternalID)
+				edges[t.ExternalID] = append(edges[t.ExternalID], r.ExternalID)
 			case "PREQUEL":
-				edges[r.ExternalID] = append(edges[r.ExternalID],t.ExternalID)
+				edges[r.ExternalID] = append(edges[r.ExternalID], t.ExternalID)
 			}
 		}
 	}
 	state := map[string]uint8{}
 	var visit func(string) bool
 	visit = func(id string) bool {
-		if state[id] == 1 { return false }
-		if state[id] == 2 { return true }
+		if state[id] == 1 {
+			return false
+		}
+		if state[id] == 2 {
+			return true
+		}
 		state[id] = 1
 		for _, target := range edges[id] {
-			if !visit(target) { return false }
+			if !visit(target) {
+				return false
+			}
 		}
 		state[id] = 2
 		return true
 	}
 	for _, t := range titles {
-		if !visit(t.ExternalID) { return ErrInvalid }
+		if !visit(t.ExternalID) {
+			return ErrInvalid
+		}
 	}
 	return nil
 }
