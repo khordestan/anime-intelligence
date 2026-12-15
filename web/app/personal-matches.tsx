@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import RecommendationTitleRelink, { type RecommendationTarget } from "./recommendation-title-relink";
 import { ApiClient, ApiError } from "../lib/api";
+import ExperimentalNote from "./experimental-note";
 
 type Preference = { key: string; name: string; category: string; weight: number | null };
 type RatingExample = { animeId: string; title: string; score: number };
@@ -445,6 +446,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
         </details>
       )}
       <h3 className="mt-5 font-semibold">Personal matches</h3>
+      <ExperimentalNote feature="Personal Match" />
       <label className="mt-2 block text-sm">Personal Match results limit
         <select value={matchLimit} disabled={busy} onChange={event => void changeMatchLimit(Number(event.target.value))}
           className="ml-2 rounded-lg border border-white/10 bg-slate-950 p-2">
@@ -489,6 +491,7 @@ export default function PersonalMatches({ client, onError, onLibraryChange }: { 
       </ul>
       <div className="mt-5 border-t border-white/10 pt-4">
         <h3 className="font-semibold">Discovery</h3>
+        <ExperimentalNote feature="Discovery" />
         <button type="button" disabled={busy} aria-expanded={discovery !== null}
           onClick={() => { if (discovery !== null) { setDiscovery(null); setFailedReads(previous => ({ ...previous, discovery: false })); } else void load(hidden !== null, true); }}
           className="mt-2 text-xs underline disabled:opacity-50">{discovery !== null ? "Close Discovery" : "Explore titles"}</button>

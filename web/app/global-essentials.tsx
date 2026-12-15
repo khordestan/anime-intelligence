@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import CatalogDetails from "./catalog-details";
 import { ApiClient } from "../lib/api";
+import ExperimentalNote from "./experimental-note";
 
 type Evidence = {
   kind: "JURIED_AWARD_WIN" | "INSTITUTIONAL_SELECTION";
@@ -39,6 +40,7 @@ export default function GlobalEssentials({ baseURL }: { baseURL: string }) {
   return (
     <section aria-labelledby="global-essentials-title" className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
       <h2 id="global-essentials-title" className="font-semibold">Global Essentials</h2>
+      <ExperimentalNote feature="Global Essentials" />
       <p className="mt-1 text-sm text-slate-300">Everyone sees the same list. Titles with more kinds of reviewed award or preservation evidence appear first, then those recognized by more independent organizations. Ties use catalog ID, so their order says nothing about quality.</p>
       {items === null && (
         <button type="button" disabled={busy} onClick={load} className="mt-3 rounded-lg border border-white/20 px-3 py-2 text-sm">
