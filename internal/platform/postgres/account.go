@@ -20,6 +20,30 @@ type AccountExport struct {
 	ReleasePushSince  *time.Time                 `json:"releasePushSince,omitempty"`
 	ReleaseEmailSince *time.Time                 `json:"releaseEmailSince,omitempty"`
 	Data              map[string]json.RawMessage `json:"data"`
+	DataNotices       []DataNotice               `json:"dataNotices,omitempty"`
+}
+
+// DataNotice is the attribution and license notice that must travel with
+// exported third-party data. Only fixed, reviewed text and links are used.
+type DataNotice struct {
+	Provider   string   `json:"provider"`
+	AppliesTo  []string `json:"appliesTo"`
+	Credit     string   `json:"credit"`
+	SourceURL  string   `json:"sourceUrl"`
+	License    string   `json:"license"`
+	LicenseURL string   `json:"licenseUrl"`
+	Notice     string   `json:"notice"`
+}
+
+// tvmazeNotice covers schedule notices whose dates were adapted from TVmaze.
+var tvmazeNotice = DataNotice{
+	Provider:   "tvmaze",
+	AppliesTo:  []string{"notifications"},
+	Credit:     "TVmaze",
+	SourceURL:  "https://www.tvmaze.com/",
+	License:    "CC BY-SA 4.0",
+	LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+	Notice:     "Some exported notifications contain schedule data from TVmaze, adapted under CC BY-SA 4.0. Schedules are unconfirmed predictions. If you share this data, keep this credit and license link, say that it was adapted, and share adaptations under the same license.",
 }
 
 func (d *DB) ExportAccount(ctx context.Context, token string) (AccountExport, error) {
@@ -65,6 +89,16 @@ func (d *DB) exportAccountSnapshot(ctx context.Context, token string) (AccountEx
 			return AccountExport{}, err
 		}
 		out.Data[table.key] = data
+	}
+	// Schedule-change notices quote provider dates. Release confirmations never
+	// come from TVmaze, so the linked event's provider is the deciding fact.
+	var tvmaze bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM notifications n JOIN domain_events e ON e.id=n.event_id
+		WHERE n.user_id=$1 AND e.payload->>'provider'='tvmaze')`, u.ID).Scan(&tvmaze); err != nil {
+		return AccountExport{}, err
+	}
+	if tvmaze {
+		out.DataNotices = []DataNotice{tvmazeNotice}
 	}
 	return out, tx.Commit(ctx)
 }

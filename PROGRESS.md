@@ -37,6 +37,8 @@ awaiting the owner's approval. The [source decision brief](docs/SOURCE_DECISION_
 sets out the four source choices that unblock live catalog and alert work.
 The [TVmaze second-source check](docs/evidence/private-beta-offline-cohort/TVMAZE_COMPARISON.md)
 now records a result for all ten cohort editions.
+TVmaze-derived data now carries its CC BY-SA 4.0 notice in the OpenAPI
+description and, when present, in the account export's `dataNotices`.
 An [independent security review packet](docs/SECURITY_REVIEW_PACKET.md) and a
 generated [database security inventory](docs/evidence/security-inventory.md)
 prepare gate 4's review.

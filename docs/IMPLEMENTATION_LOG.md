@@ -1376,3 +1376,36 @@ ranking hasn't been checked against independent judgments and that its order
 is not a measure of quality. Browser tests assert all three notes. Local
 results: npm test (29 passed), typecheck and build pass, and Playwright passed
 102 of 102.
+
+## TVmaze notices in exports and the API description (2026-12-15)
+
+Decision D2 accepted TVmaze schedule predictions on condition that exports
+and the public API documentation carry the attribution and ShareAlike
+notice. The dashboard already credited TVmaze wherever it shows that data.
+- **API description.** The OpenAPI `info.description` now states that any
+  value whose `provider` is `tvmaze`, and any notice built from it, is
+  adapted from TVmaze under CC BY-SA 4.0, and what redistributors must keep.
+  The calendar, release notice and analyst provider fields point to it.
+- **Account export.** Schedule-change notifications quote TVmaze dates when
+  their event came from TVmaze. The export adds a `dataNotices` entry with
+  fixed credit, source and license links and the ShareAlike terms only when
+  such a notification is present. The field is additive and omitted
+  otherwise. TVmaze never confirms releases, so other notices need nothing.
+- **Watch-list export.** It holds only canonical IDs and personal tracking
+  data, so it is unchanged.
+
+Verification:
+- A new PostgreSQL test shows the notice is absent with no notifications or
+  only non-TVmaze notifications, and that another account's TVmaze notice
+  does not leak into the export.
+- `make check` passes.
+
+## Frozen cohort rerun after gate 1 approval (2026-12-15)
+
+Step 4 of gate 1 asks for the frozen cohort check to be rerun on a fresh
+preview after approval. The Apple Silicon local preview workflow seeds a
+fresh preview and runs `TestFreshPreviewPrivateBetaOfflineCohort` on every
+change. It passed on the final commit of the non-superuser migrations
+change ([run 49522647653](https://github.com/khordestan/anime-intelligence/actions/runs/49522647653)),
+together with the analyst evidence, coverage audit and stock private-beta
+rehearsal tests. The manifest is unchanged, so no new version is needed.

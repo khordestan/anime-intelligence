@@ -92,7 +92,8 @@ Sources: [provider registry](PROVIDERS.md), [MADB scope check](evidence/private-
   Reviewed manual totals and season numbers keep authority through reviewed
   field choices.
 - **D2 accepted.** Add the attribution and ShareAlike notice to exports and
-  public API docs. Enable TVmaze schedules-only imports for reviewed seasons.
+  public API docs (done on 2026-12-15: the OpenAPI description and the
+  account export's `dataNotices`). Enable TVmaze schedules-only imports for reviewed seasons.
   The calendar keeps labelling them unconfirmed.
 - **D3: beta without live alerts.** Keep notices off for real titles and say
   so in the beta notes. For the pilot, review official release records for

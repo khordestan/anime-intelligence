@@ -2,7 +2,17 @@ openapi: 3.1.0
 info:
   title: Anime Intelligence API
   version: 1.0.0
-  description: Development API. PostgreSQL mode supports bearer sessions and user-scoped tracking; JSON mode is unauthenticated and single-user. Neither mode is ready for public deployment.
+  description: >-
+    Development API. PostgreSQL mode supports bearer sessions and user-scoped tracking; JSON mode is unauthenticated
+    and single-user. Neither mode is ready for public deployment.
+
+
+    Third-party data notice: values whose provider or providers field is tvmaze, and notices built from them,
+    contain data from TVmaze (https://www.tvmaze.com/), adapted under CC BY-SA 4.0
+    (https://creativecommons.org/licenses/by-sa/4.0/). TVmaze schedules are unconfirmed predictions, never release
+    confirmations. Anyone who redistributes that data must keep the TVmaze credit and license link, say that it was
+    adapted, and share adaptations under the same license. The account export adds a matching dataNotices entry when
+    it contains such notices.
 servers:
   - url: http://localhost:8080
 paths:
@@ -961,7 +971,7 @@ paths:
           name: days
           schema: { type: integer, minimum: 1, maximum: 31, default: 14 }
       responses:
-        "200": { description: from/to window (end exclusive), items with animeId/title/number/track/scheduledAt/revision and optional provider/verifiedAt, limit and truncated }
+        "200": { description: "from/to window (end exclusive), items with animeId/title/number/track/scheduledAt/revision and optional provider/verifiedAt, limit and truncated. Items with provider tvmaze carry the CC BY-SA 4.0 notice in the API description." }
         "400": { description: Invalid UTC date/window }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }
@@ -1012,7 +1022,7 @@ paths:
           schema: { type: string, enum: [release, announcement, schedule] }
           description: Filter returned notices by event kind before pagination. Omit for all kinds. The unread total remains account-wide.
       responses:
-        "200": { description: Owned items with id/title/body/createdAt, optional readAt, retracted flag, revisedReleaseAt and canonical animeId/animeTitle, count, account-wide unreadCount, limit=100 and nextCursor (empty at end) }
+        "200": { description: "Owned items with id/title/body/createdAt, optional readAt, provider, retracted flag, revisedReleaseAt and canonical animeId/animeTitle, count, account-wide unreadCount, limit=100 and nextCursor (empty at end). Schedule notices with provider tvmaze carry the CC BY-SA 4.0 notice in the API description." }
         "400": { description: Invalid notification cursor or filter }
         "401": { description: Missing or invalid session }
         "403": { description: Verified email required }
@@ -1758,6 +1768,20 @@ paths:
                     additionalProperties:
                       type: array
                       items: { type: object }
+                  dataNotices:
+                    type: array
+                    description: Attribution and license notices for third-party data in this export. Present only when the export contains such data, currently schedule notifications adapted from TVmaze. Keep each notice with the data it applies to.
+                    items:
+                      type: object
+                      required: [provider, appliesTo, credit, sourceUrl, license, licenseUrl, notice]
+                      properties:
+                        provider: { type: string, enum: [tvmaze] }
+                        appliesTo: { type: array, items: { type: string }, description: Keys under data that contain this provider's material. }
+                        credit: { type: string }
+                        sourceUrl: { type: string, format: uri }
+                        license: { type: string }
+                        licenseUrl: { type: string, format: uri }
+                        notice: { type: string }
         "401": { description: Missing or invalid session }
   /api/v1/auth/account:
     delete:
@@ -2127,7 +2151,7 @@ components:
               number: { type: integer, minimum: 1, maximum: 100000 }
               track: { type: string, enum: [RAW, SUB, DUB, UNKNOWN] }
               time: { type: string, format: date-time }
-              provider: { type: string }
+              provider: { type: string, description: Source key. tvmaze values carry the CC BY-SA 4.0 notice in the API description. }
         continuityFacts:
           type: array
           maxItems: 20
