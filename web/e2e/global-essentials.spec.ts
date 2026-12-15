@@ -29,6 +29,7 @@ test("signed-out Essentials opens exact catalog details and retains sibling evid
   });
   await page.goto("/");
   const lane = page.getByRole("region", { name: "Global Essentials" });
+  await expect(lane.getByText(/Global Essentials hasn’t been checked against independent judgments yet/)).toBeVisible();
   await lane.getByRole("button", { name: "Browse Global Essentials" }).click();
   await expect(lane.getByText(/Ties use catalog ID/)).toBeVisible();
   const trigger = lane.getByRole("button", { name: "View catalog details Example II", exact: true });

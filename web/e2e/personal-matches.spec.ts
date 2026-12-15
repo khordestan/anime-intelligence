@@ -192,6 +192,9 @@ test("Discovery works before adding preferences and respects hidden titles", asy
   const panel = page.getByRole("region", { name: "Personal Match", exact: true });
   await panel.getByRole("button", { name: "Personal Match settings", exact: true }).click();
   await expect(panel.getByText(/No supported matches yet/)).toBeVisible();
+  // Gate 3: both rankings are labelled until blind judgments are scored.
+  await expect(panel.getByText(/Personal Match hasn’t been checked against independent judgments yet/)).toBeVisible();
+  await expect(panel.getByText(/Discovery hasn’t been checked against independent judgments yet/)).toBeVisible();
   await panel.getByRole("button", { name: "Explore titles", exact: true }).click();
   const discovery = panel.getByRole("region", { name: "Discovery titles" });
   await expect(discovery.getByText("1 supported feature")).toBeVisible();

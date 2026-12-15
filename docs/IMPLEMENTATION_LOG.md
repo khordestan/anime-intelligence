@@ -1367,3 +1367,12 @@ Verification on local disposable PostgreSQL 16.15:
   succeeded, and all 11 role scripts applied as that owner.
 - Security-definer functions now run as an owner with `BYPASSRLS` rather
   than as a superuser. Packet finding 1 is resolved.
+
+## Experimental labels for unevaluated rankings (2026-12-15)
+
+Following the owner's gate 3 decision, the dashboard shows an "Experimental"
+note under Personal Match, Discovery and Global Essentials. The note says the
+ranking hasn't been checked against independent judgments and that its order
+is not a measure of quality. Browser tests assert all three notes. Local
+results: npm test (29 passed), typecheck and build pass, and Playwright passed
+102 of 102.

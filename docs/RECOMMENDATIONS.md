@@ -1,5 +1,10 @@
 # Evidence-backed Personal Match API
 
+**Beta status.** The dashboard labels Personal Match, Discovery and Global
+Essentials as experimental. Their rankings haven't been scored against blind,
+independent judgments (gate 3 of [private-beta readiness](PRIVATE_BETA_READINESS.md#gate-status)).
+Remove a label only after that feature's blind review passes.
+
 PostgreSQL mode exposes GET /api/v1/preferences, PUT/DELETE /api/v1/preferences/{featureKey}, and GET /api/v1/recommendations?limit=20. Every route requires a verified authenticated account. The API never accepts a target user ID. Reapply deployments/runtime-role.sql for feature-evidence reads and owner-scoped preference writes; startup checks the new evidence read grants.
 
 Preference lists include active non-spoiler-sensitive features, ordered by key and bounded to 256. Weight=null means no declared preference. PUT accepts a finite weight from -1 (avoid) to +1 (prefer), including explicit neutral zero, with declared confidence one. DELETE removes only DECLARED origin; ratings remain intact. Existing export and account-deletion boundaries cover these preferences.
