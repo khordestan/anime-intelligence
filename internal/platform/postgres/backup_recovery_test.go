@@ -508,7 +508,13 @@ func restoreSyntheticArchive(t *testing.T, ctx context.Context, archive, ownerDS
 		_, _ = admin.Exec(cleanup, `DROP DATABASE IF EXISTS `+pgx.Identifier{name}.Sanitize()+` WITH (FORCE)`)
 		_ = admin.Close(cleanup)
 	})
-	if _, err = admin.Exec(ctx, `CREATE DATABASE `+pgx.Identifier{name}.Sanitize()+` TEMPLATE template0 ENCODING 'UTF8'`); err != nil {
+	// The restore runs as the same non-superuser schema owner that applied the
+	// source migrations, so the isolated database must belong to that role.
+	ownerURL, err := url.Parse(ownerDSN)
+	if err != nil {
+		t.Fatal("parse recovery owner")
+	}
+	if _, err = admin.Exec(ctx, `CREATE DATABASE `+pgx.Identifier{name}.Sanitize()+` OWNER `+pgx.Identifier{ownerURL.User.Username()}.Sanitize()+` TEMPLATE template0 ENCODING 'UTF8'`); err != nil {
 		t.Fatal("create isolated recovery database")
 	}
 	restoredDSN := recoveryRuntimeDSN(t, ownerDSN, name)
