@@ -2,7 +2,7 @@
 
 Primary sources reviewed 2026-11-17: [TVmaze API](https://www.tvmaze.com/api), [copyright policy](https://www.tvmaze.com/site/copyright), and the API's linked [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). TVmaze permits reuse subject to attribution and ShareAlike. The public service documents one-hour response caching and at least 20 requests per ten seconds per IP; this adapter serializes requests at one per second and backs off on 429/503. Cached API observations may lag edits.
 
-TVmaze-derived normalized data is adapted under CC BY-SA 4.0. Preserve TVmaze credit, the license link and the adaptation notice when distributing that data. The dashboard includes these links in catalog details and its footer. Downstream exports/publications must retain the same notices.
+TVmaze-derived normalized data is adapted under CC BY-SA 4.0. Preserve TVmaze credit, the license link and the adaptation notice when distributing that data. The dashboard includes these links in catalog details, schedule history, release notices and its footer. The [OpenAPI description](../api/openapi.yaml) carries the same notice for every `provider` value of `tvmaze`. When an account export contains schedule notifications built from TVmaze data, it adds a `dataNotices` entry with the credit, source link, license link and ShareAlike terms. The watch-list export holds only canonical IDs and personal tracking data, so it needs no notice. Downstream exports and publications must keep the same notices.
 
 ## Explicit identity and scope
 
