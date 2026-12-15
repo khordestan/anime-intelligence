@@ -1399,3 +1399,13 @@ Verification:
   only non-TVmaze notifications, and that another account's TVmaze notice
   does not leak into the export.
 - `make check` passes.
+
+## Frozen cohort rerun after gate 1 approval (2026-12-15)
+
+Step 4 of gate 1 asks for the frozen cohort check to be rerun on a fresh
+preview after approval. The Apple Silicon local preview workflow seeds a
+fresh preview and runs `TestFreshPreviewPrivateBetaOfflineCohort` on every
+change. It passed on the final commit of the non-superuser migrations
+change ([run 49522647653](https://github.com/khordestan/anime-intelligence/actions/runs/49522647653)),
+together with the analyst evidence, coverage audit and stock private-beta
+rehearsal tests. The manifest is unchanged, so no new version is needed.

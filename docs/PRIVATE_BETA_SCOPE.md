@@ -123,5 +123,8 @@ Shoboi, bangumi-data and others) is a separate decision. See the
    and any attribution form. Withheld fields leave the promise.
 3. Record the approved version and date at the top of this file, and mark
    gate 1 in [private-beta readiness](PRIVATE_BETA_READINESS.md#gate-status).
-4. Rerun the frozen cohort check on a fresh preview. Changing the scored
+4. Rerun the frozen cohort check on a fresh preview. Done on 2026-12-15:
+   `TestFreshPreviewPrivateBetaOfflineCohort` passed on a freshly seeded
+   preview in the [Apple Silicon workflow](https://github.com/khordestan/anime-intelligence/actions/runs/49522647653), on the commit that made
+   migrations work without a superuser owner. Changing the scored
    cohort after scoring starts requires a new manifest version.
