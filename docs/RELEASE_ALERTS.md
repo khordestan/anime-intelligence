@@ -2,6 +2,8 @@
 
 Migration 000012 adds per-follow track preferences and durable per-user/event/channel notification uniqueness. Reapply deployments/runtime-role.sql before starting the updated API. All private operations require a valid bearer session and verified email, use explicit owner predicates and run under existing forced RLS. No client user ID is accepted.
 
+The private beta starts with these alerts off for real titles under [decision D3](SOURCE_DECISION_BRIEF.md#recorded-decisions). The [manual confirmation pilot](RELEASE_CONFIRMATION_PILOT.md) measures whether reviewed official records could support them later.
+
 ## API
 
 - PUT /api/v1/follows/{animeId} with {"track":"SUB"} subscribes; RAW, DUB, UNKNOWN and ALL are also supported.

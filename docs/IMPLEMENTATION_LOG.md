@@ -1409,3 +1409,19 @@ change. It passed on the final commit of the non-superuser migrations
 change ([run 49522647653](https://github.com/khordestan/anime-intelligence/actions/runs/49522647653)),
 together with the analyst evidence, coverage audit and stock private-beta
 rehearsal tests. The manifest is unchanged, so no new version is needed.
+
+## Manual release confirmation pilot runbook (2026-12-15)
+
+Decision D3 starts the beta without live alerts and asks for a pilot that
+reviews official release records for the frozen cohort and measures the
+effort per episode. The new [runbook](RELEASE_CONFIRMATION_PILOT.md) sets out:
+- **Scope.** The three cohort editions that haven't aired. Shangri-La
+  Frontier Season 3 is first, planned for 2027-01-10.
+- **Evidence.** What counts as a confirmation, and what doesn't: schedules,
+  TVmaze airstamps and unofficial sources.
+- **Where it runs.** A disposable preview only, with no release events,
+  notifications or delivery jobs. The two existing date-only paths are used.
+- **Measurement.** Lag and effort per episode, a readout after six episodes
+  or four weeks, and a log table.
+
+The readout is input for the owner, not a decision. Documentation only.

@@ -96,7 +96,8 @@ Sources: [provider registry](PROVIDERS.md), [MADB scope check](evidence/private-
   account export's `dataNotices`). Enable TVmaze schedules-only imports for reviewed seasons.
   The calendar keeps labelling them unconfirmed.
 - **D3: beta without live alerts.** Keep notices off for real titles and say
-  so in the beta notes. For the pilot, review official release records for
+  so in the beta notes. The [pilot runbook](RELEASE_CONFIRMATION_PILOT.md)
+  is ready. For the pilot, review official release records for
   frozen-cohort episodes after they air. Use the existing date-review and
   confirmation paths, and measure the effort per episode before committing
   to a schedule.
